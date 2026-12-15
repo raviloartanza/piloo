@@ -4,15 +4,17 @@
 
 ## About
 
-<!-- One paragraph: what this application is, who it is for, and which problem it solves. -->
+Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the applications they have built, their skills, and how to reach them for custom application work. It is the main application of the workspace, served at the domain itself, and the hub that leads to every other application at `<app>.piloo.site`. It is built for prospective clients and hiring managers, and it aims to be an experience worth coming back to: a terminal loader, a living pixel background, and a resident cat.
 
 ## Install
 
-<!-- Prerequisites only (the Node.js version). The commands are in the Commands table of [CLAUDE.md](CLAUDE.md) and are not repeated here. -->
+Node.js on its active LTS line, the version named in `engines.node` of `package.json`. The commands are in the Commands table of [CLAUDE.md](CLAUDE.md).
 
 ## Usage
 
-<!-- The production address, and how to use the main features. -->
+Production: https://piloo.site
+
+Open the site, then click, tap, or press Enter on `ready to launch.` when the loader finishes. Use the navigation (01 Projects, 02 Skills, 03 Contacts) or scroll. Drag or swipe the Projects carousel; select a skill card to turn it over. The FX switch in the header turns animations off and on.
 
 ## Documentation
 
@@ -26,4 +28,4 @@
 
 ## License
 
-<!-- "All rights reserved" while the repository is private. When the PO makes it public, the PO picks the license and a ticket adds the LICENSE file. -->
+All rights reserved.

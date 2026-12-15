@@ -4,38 +4,54 @@
 
 ## Assets and Threats
 
-<!-- What is valuable (data, accounts, services), who might attack, and what they are after. -->
+- **The PO's contact details** (email address, WhatsApp number, Instagram handle) are public by the PO's choice, but scrapers harvest addresses from page source for spam. Defence: the links are assembled by script at runtime (Input Validation).
+- **The site's integrity:** an attacker who altered a dependency or injected script could deface the PO's main application or serve malicious code under the domain. Defences: the baseline's lockfile and audit, the Content Security Policy below, and no third-party script.
+- **The domain's reputation:** the site is the hub to every other application at `<app>.piloo.site`, so a compromise reaches the whole workspace's trust.
+- **No visitor data** is collected, so none can leak.
 
 ## Trust Boundaries
 
-<!-- The points where data moves from an untrusted party to a trusted one, and the check at each point. -->
+- **Repository content to the build:** `content/` files are written through reviewed pull requests; the build still validates every field (Input Validation) before rendering.
+- **Visitor's device to the page:** the two stored values (`localStorage` FX choice, `sessionStorage` loader flag) can be edited by the visitor; the page accepts only the expected values and treats anything else as absent.
+- **Page to outside sites:** outbound links to WhatsApp, Instagram, project addresses, and repositories open in a new tab with `rel="noopener noreferrer"`.
 
 ## Authentication and Authorization
 
-<!-- How users are identified, how sessions are kept safe, and who may do what. -->
+Not applicable: the site has no accounts, sign-in, or protected content.
 
 ## Data Protection
 
-<!-- Data classification, encryption at rest and in transit, retention, and deletion. -->
+- No personal data of visitors is collected, stored, or sent; there is no form, cookie, analytics script, or third-party request.
+- The only stored values are the FX choice and the loader flag, on the visitor's own device, holding no personal data.
+- Traffic is encrypted by Cloudflare's TLS and the baseline's HTTPS redirect and HSTS.
 
 ## Secrets Management
 
-<!-- Where keys and passwords are stored, who can reach them, and how they are rotated. Secrets never enter the repository. -->
+Not applicable: the application uses no key, token, or password, and `.env.example` lists no variable.
 
 ## Input Validation
 
-<!-- The validation rules for every external input, and the injection defense for each kind of output. -->
+- **Content files:** every field is checked at build time against its type in the data model (`docs/ARCHITECTURE.md`); text is rendered as text, never as HTML; `url` and `repo` must be absolute `https:` addresses; image paths must point inside `public/projects/<slug>/`; skill levels and groups must be one of the listed values; an invalid file fails the build.
+- **Contact links:** the source and the static HTML never hold a complete `mailto:` address or WhatsApp link. Each channel is stored as parts (for email: user and domain), and a client script joins them into the link after the page loads. Without script the address shows as readable text with its separator spelled out, so a person can still use it.
+- **Stored values:** `localStorage` and `sessionStorage` values are compared with an allow-list (`on`, `off`, `seen`).
+- **Content Security Policy,** set in the Next.js configuration and replacing the host's: `default-src 'self'`; `script-src 'self' 'unsafe-inline'`, because a statically rendered page cannot carry a per-request nonce for Next.js's inline scripts, a risk accepted since no visitor input reaches the page and no third-party script is loaded; `style-src 'self' 'unsafe-inline'`; `img-src 'self' data: blob:`; `font-src 'self'`; `connect-src 'self'`; `worker-src 'self' blob:`; `object-src 'none'`; `base-uri 'none'`; `form-action 'none'`; `frame-ancestors 'none'`.
+- **Permissions Policy:** camera, microphone, geolocation, and payment are off.
 
 ## Dependencies
 
-<!-- Only what this application adds to the baseline: a dependency that needs special care, and why. -->
+- **three** (MIT) and **gsap** (GreenSock's no-charge standard licence): pinned in the lockfile like every dependency; a major upgrade is its own ticket, checked against `TOOLKIT.md`.
+- **simple-icons:** each icon carries its own licence and brand guidelines; the logos used are drawn in a single colour with `currentColor`, and a ticket that adds a skill checks the icon's `license` and `guidelines` before using it.
 
 ## Logging and Audit
 
-<!-- Which events are logged, which data must never be logged, and who can read the logs. -->
+The application writes no logs. Requests are seen only by the host's own logs and Cloudflare's dashboard, which the PO alone can read. No personal data is logged because none is collected.
 
 ## Review Checklist
 
-<!-- What the Reviewer checks on every pull request of this application, beyond the baseline. Each item has a yes or no answer. -->
-
-- [ ] 
+- [ ] No complete email address or WhatsApp link appears in the source, the built HTML, or the content files.
+- [ ] Every outbound link that opens a new tab has `rel="noopener noreferrer"`.
+- [ ] No content field is rendered as HTML (`dangerouslySetInnerHTML` is absent).
+- [ ] The content validation rejects a non-`https:` address and an unknown level or group, shown by a test.
+- [ ] The Content Security Policy and Permissions Policy headers are present on the built page and match this document.
+- [ ] No request leaves the site's own origin when the page loads and is used (checked in the end-to-end network log).
+- [ ] Stored values outside the allow-list are ignored, shown by a test.

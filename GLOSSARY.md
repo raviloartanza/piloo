@@ -4,4 +4,22 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-|  |  |  |
+| Loader | The terminal screen that runs on the first page load of a tab session, before the page opens | Splash, preloader, intro screen, gate |
+| Launch line | The `ready to launch.` line that ends the loader; clicking, tapping, or pressing Enter on it opens the page | Prompt, continue button, start button |
+| Rift | The Pixelated Rift form of Pixel Transition that opens the page from the loader's last frame | Crack transition, split, page transition |
+| FX switch | The header control that turns the site's animations on and off | Motion switch, motion toggle, animation toggle |
+| Motion off | The state in which the FX switch is off or the reduced-motion preference is set: every element shows its final state at once | Static mode, no-animation mode |
+| Entrance | An element's first-appearance animation, played once per visit when it first comes into view | Intro, reveal animation, appear animation |
+| Hero | The first section after the header: the name, the role bubble, the tagline, the buttons, and the cat | Banner, landing, top section |
+| Role bubble | The speech bubble above the hero name that cycles the PO's roles | Typing bubble, role rotator |
+| Background | The fixed WebGL layer behind every section: dither, ASCII field, particles, and shooting stars | Backdrop, canvas, scene |
+| Cat | The voxel Scottish Fold that lives in the hero | Pet, mascot, kitty |
+| Project | An application the PO has released, shown in one slot of Projects | App card, work, portfolio item |
+| Slot | One of the ten places in the Projects carousel; empty or holding one project | Card, tile, item |
+| Project panel | The panel that opens from the right with a project's details | Drawer, modal, popup |
+| Skill | One technology with its level, shown as a skill card | Tech, tool, competency |
+| Skill group | One of the five groups that skills belong to | Category, section |
+| Level | How well the PO knows a skill: Core, Proficient, or Familiar | Rating, score, proficiency |
+| Skill dialog | The dialog in which a skill card opens, turned over to its back | Flip modal, skill popup |
+| Contact channel | One way to reach the PO: email, WhatsApp, or Instagram | Social link, contact method |
+| Wordmark | The name PILOO set in Antonio beside the logo | Logo text, brand name |

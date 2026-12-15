@@ -22,6 +22,16 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 
 Conventions a reader cannot infer from the code or the tooling: naming, module boundaries, error handling, patterns to prefer. Anything a linter enforces stays out. The Tech Lead seeds this before the first ticket; it grows from the Engineers' `DOCS:` lines.
 
+- **Names** in code follow [GLOSSARY.md](GLOSSARY.md): `loader`, `launchLine`, `rift`, `fxSwitch`, `slot`, `skillGroup`, never their synonyms.
+- **One module per effect** in `src/effects/`, its file named after the `TOOLKIT.md` entry in kebab case (`sliding-highlight.ts`). It exports a setup function that returns a cleanup function, and it takes its timings from named constants at its top, in seconds, matching the Settings column of `DESIGN.md`.
+- **Motion state has one owner:** the motion engine module. Effects ask it whether motion is on and register their GSAP work in its `gsap.matchMedia()` context; no other module reads `prefers-reduced-motion` or the FX switch.
+- **Every animated unit has a final-state function** that sets the finished look at once. It runs on motion off, on `focusin`, when the unit is scrolled past, at the end of the unit, and on an uncaught error, so nothing is ever left hidden.
+- **Hidden start states** exist only in CSS under the root's motion-on state set by the pre-paint script; markup is always rendered at its final size and place.
+- **Animate `transform` and `opacity` only;** set `will-change` when a unit starts and clear it when it ends; snap edges to device pixels through the shared helper, never by hand.
+- **Server components by default;** a client component only for something interactive or animated, kept as small as the interaction.
+- **Content** is read only through `src/content/`; a section never imports a JSON file directly.
+- **Check-only parameters** of the prototype (`?autostart`, `?hold`, `?debug`, `?fps`) never ship in the production build.
+
 ## Agent skills
 
 ### Issue tracker
