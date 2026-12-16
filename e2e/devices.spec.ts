@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const devices: Record<string, { width: number; height: number; touch: boolean }> = {
   laptop: { width: 1440, height: 900, touch: false },

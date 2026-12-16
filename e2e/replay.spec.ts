@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { entrances, placeHeading, recordEntrances, scrollByViewport, scrollGently, titleOpacity, whenSettled } from "./support";
+import { entrances, expect, placeHeading, recordEntrances, scrollByViewport, scrollGently, test, titleOpacity, whenSettled } from "./support";
 
 // Entrances replay (DESIGN.md, Motion, Replay): each time a heading comes into view it plays, and
 // once wholly out of view it is back at its hidden start state, so it never vanishes in sight.

@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { entrances, insertOtherOriginScript, placeHeading, recordEntrances, scrollGently, titleOpacity, whenSettled } from "./support";
+import { entrances, expect, insertOtherOriginScript, placeHeading, recordEntrances, scrollGently, test, titleOpacity, whenSettled } from "./support";
 
 // A script another party inserted into the page, such as the web analytics beacon a CDN in front of
 // the site adds to its HTML, is not the page's own: the Content Security Policy blocks it, and the

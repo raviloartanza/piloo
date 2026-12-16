@@ -1,5 +1,7 @@
 /** The `localStorage` key of the FX choice. The value is `on` or `off`; anything else is ignored. */
 export const FX_KEY = "piloo-fx";
+/** The `sessionStorage` key of the loader flag. The value is `seen`; anything else is ignored. */
+export const LOADER_KEY = "piloo-loader";
 
 type Root = {
   setAttribute(name: string, value: string): void;
@@ -10,6 +12,7 @@ type Root = {
 export type Failure = { target: unknown; filename?: string };
 type Win = {
   readonly localStorage: { getItem(key: string): string | null };
+  readonly sessionStorage: { getItem(key: string): string | null };
   readonly location: { readonly origin: string };
   matchMedia(query: string): { matches: boolean };
   addEventListener(type: "error", listener: (event: Failure) => void, capture: boolean): void;
@@ -38,7 +41,9 @@ export function ownFailure(event: Failure, origin: string) {
  * Sets the motion state on the root element: `data-fx` holds the visitor's choice and
  * `data-motion` what the page does, which is `off` under the reduced-motion preference whatever the
  * choice. The stylesheet hides a start state only under `data-motion="on"`, so a page whose script
- * never runs shows every final state.
+ * never runs shows every final state. With motion on and the loader not yet seen in this tab,
+ * `data-loader` is `on`: the loader shows and the page behind it waits, until the motion engine
+ * opens the page.
  *
  * It is also the failsafe of that promise, because it runs before the page's own scripts can fail.
  * An uncaught error in the page's own code, or one of the page's own scripts failing to load, takes
@@ -51,26 +56,33 @@ export function ownFailure(event: Failure, origin: string) {
  * It is stringified into the page (`prePaintScript`) and runs before first paint, so it refers to
  * nothing outside itself: `ownFailure` is handed to it.
  */
-export function prePaint(root: Root, win: Win, key: string, own: typeof ownFailure) {
+export function prePaint(root: Root, win: Win, key: string, own: typeof ownFailure, loaderKey: string) {
   let choice = "on";
   try {
     if (win.localStorage.getItem(key) === "off") choice = "off";
   } catch {
     // Storage is blocked: the default stands.
   }
+  const motion = win.matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : choice;
   root.setAttribute("data-fx", choice);
-  root.setAttribute(
-    "data-motion",
-    win.matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : choice,
-  );
+  root.setAttribute("data-motion", motion);
+  let seen = false;
+  try {
+    seen = win.sessionStorage.getItem(loaderKey) === "seen";
+  } catch {
+    // Storage is blocked: the loader has not been seen.
+  }
+  if (motion === "on" && !seen) root.setAttribute("data-loader", "on");
   win.addEventListener(
     "error",
     (event) => {
       if (root.hasAttribute("data-engine")) return;
-      if (own(event, win.location.origin)) root.removeAttribute("data-motion");
+      if (!own(event, win.location.origin)) return;
+      root.removeAttribute("data-motion");
+      root.removeAttribute("data-loader");
     },
     true,
   );
 }
 
-export const prePaintScript = `(${prePaint})(document.documentElement,window,${JSON.stringify(FX_KEY)},${ownFailure})`;
+export const prePaintScript = `(${prePaint})(document.documentElement,window,${JSON.stringify(FX_KEY)},${ownFailure},${JSON.stringify(LOADER_KEY)})`;

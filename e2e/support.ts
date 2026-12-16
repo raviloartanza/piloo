@@ -1,5 +1,22 @@
-import { expect, type Page } from "@playwright/test";
-import { FX_KEY } from "../src/effects/pre-paint.ts";
+import { expect, test as base, type Page } from "@playwright/test";
+import { FX_KEY, LOADER_KEY } from "../src/effects/pre-paint.ts";
+
+export { expect };
+
+/**
+ * Every spec imports `test` from here, not from Playwright (lint says so). A new browser context
+ * is a new tab session, which would show the loader and hold the page shut behind it, so each test
+ * starts as a tab that has seen it. A test about the loader runs it with `test.use({ loader: "run" })`.
+ */
+export const test = base.extend<{ loader: "skip" | "run" }>({
+  loader: ["skip", { option: true }],
+  context: async ({ context, loader }, provide) => {
+    if (loader === "skip") {
+      await context.addInitScript((key) => sessionStorage.setItem(key, "seen"), LOADER_KEY);
+    }
+    await provide(context);
+  },
+});
 
 /** The `data-entrance` states each unit went through, in order, by unit name: `wait`, `run`, `done`. */
 export type Entrances = Record<string, string[]>;

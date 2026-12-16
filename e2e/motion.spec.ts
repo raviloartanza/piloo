@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { entrances, placeHeading, recordEntrances, scrollGently, storeFx, titleOpacity, whenSettled } from "./support";
+import type { Page } from "@playwright/test";
+import { entrances, expect, placeHeading, recordEntrances, scrollGently, storeFx, test, titleOpacity, whenSettled } from "./support";
 
 /** Every element of the page, as the visitor sees it once nothing is left to animate. */
 async function expectFinalState(page: Page) {

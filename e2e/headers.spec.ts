@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 // docs/SECURITY.md, Input Validation.
 const contentSecurityPolicy = [

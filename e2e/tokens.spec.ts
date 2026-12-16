@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 // DESIGN.md, Color: each token's name in CSS and its value as the document gives it.
 const tokens: Record<string, string> = {

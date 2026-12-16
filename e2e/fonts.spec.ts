@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 test("serves the four typefaces from its own origin as WOFF2, 250 KB or less together", async ({
   page,

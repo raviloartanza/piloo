@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { recordEntrances, rect, storeFx, whenSettled } from "./support";
+import { expect, recordEntrances, rect, storeFx, test, whenSettled } from "./support";
 
 const nav = [
   ["01 Projects", "projects"],

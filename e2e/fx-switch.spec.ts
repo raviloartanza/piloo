@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { FX_KEY } from "../src/effects/pre-paint.ts";
-import { storeFx } from "./support";
+import { expect, storeFx, test } from "./support";
 
 const stored = (page: import("@playwright/test").Page) =>
   page.evaluate((key) => localStorage.getItem(key), FX_KEY);
