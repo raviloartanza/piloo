@@ -511,6 +511,16 @@ html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance]) .b
   margin-top: 28px;
 }
 
+/*
+ * With motion on, the panel's text waits in the system's monospace face until `data-fonts` marks the
+ * panel ready (late-fonts.ts), so JetBrains Mono is not fetched with the first screen. The swap
+ * happens while the panel is at its hidden start state. With motion off or no script the face is
+ * asked for at once.
+ */
+html[data-motion="on"] .contact-panel:not([data-fonts]) {
+  --font-mono: monospace;
+}
+
 /* Clipped, so the rows that slide in from the right never widen the page. */
 .contact-panel {
   display: grid;

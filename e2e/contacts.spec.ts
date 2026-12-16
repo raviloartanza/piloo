@@ -160,6 +160,68 @@ test.describe("the Contacts section", () => {
   });
 });
 
+test.describe("the panel's typeface", () => {
+  // JetBrains Mono is below the fold here: it is asked for once the page has loaded and settled, so
+  // its two faces (44 kB) are not fetched with the first screen, whose LCP is near its bar.
+  /** Timers of two seconds or more never fire, so a test sees the page before it settles. */
+  const holdLongTimers = (page: Page) =>
+    page.addInitScript(() => {
+      const set = window.setTimeout.bind(window);
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) =>
+        (delay ?? 0) >= 2000 ? 0 : set(handler, delay, ...rest)) as typeof window.setTimeout;
+    });
+  const statement = (page: Page) => panel(page).locator(".contact-statement");
+  const family = (page: Page) => css(statement(page), "font-family");
+  const jetbrains = (page: Page) =>
+    page.evaluate(() => {
+      const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      const faces = performance.getEntriesByType("resource").filter((entry) => /jetbrains/i.test(entry.name));
+      return { loadStart: navigation.loadEventStart, starts: faces.map((face) => face.startTime) };
+    });
+
+  test("asks for JetBrains Mono only after the page has loaded and settled", async ({ page }) => {
+    await page.goto("/");
+    await expect(panel(page)).toHaveAttribute("data-fonts", "ready", { timeout: 10_000 });
+    await expect.poll(async () => (await jetbrains(page)).starts.length).toBe(2);
+    const { loadStart, starts } = await jetbrains(page);
+    // A lower bound only: a slow runner asks later, never sooner.
+    for (const start of starts) expect(start).toBeGreaterThanOrEqual(loadStart + 2400);
+    expect(await family(page)).toMatch(/jetbrains/i);
+  });
+
+  test("waits in the system's monospace face until the page has settled or is scrolled, then switches", async ({ page }) => {
+    await holdLongTimers(page);
+    await page.goto("/");
+    await whenSettled(page);
+    await page.waitForTimeout(500);
+    expect(await family(page)).not.toMatch(/jetbrains/i);
+    expect((await jetbrains(page)).starts).toEqual([]);
+    await expect(panel(page)).not.toHaveAttribute("data-fonts", /.*/);
+
+    await scrollGently(page, 0.04);
+    await expect(panel(page)).toHaveAttribute("data-fonts", "ready");
+    expect(await family(page)).toMatch(/jetbrains/i);
+    await expect.poll(async () => (await jetbrains(page)).starts.length).toBe(2);
+  });
+
+  test("uses JetBrains Mono at once when motion is off, because nothing hides the swap", async ({ page }) => {
+    await storeFx(page, "off");
+    await holdLongTimers(page);
+    await page.goto("/");
+    await whenSettled(page);
+    expect(await family(page)).toMatch(/jetbrains/i);
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("uses JetBrains Mono", async ({ page }) => {
+      await page.goto("/");
+      expect(await family(page)).toMatch(/jetbrains/i);
+    });
+  });
+});
+
 test.describe("what the built site holds", () => {
   const needles = [`${USER}@${DOMAIN}`, `mailto:${USER}`, CHAT.join(""), `wa.me/${CHAT[0]}`];
   const files = (folder: string): string[] =>
