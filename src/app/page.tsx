@@ -1,11 +1,17 @@
-import Image from "next/image";
+import { Contacts } from "@/components/contacts/contacts";
+import { Header } from "@/components/header/header";
+import { Projects } from "@/components/projects/projects";
+import { Skills } from "@/components/skills/skills";
 
-// A page with nothing to paint gets no Lighthouse score, so the logo stands here until the
-// header and the hero take its place.
 export default function Home() {
   return (
-    <main className="grid min-h-dvh place-items-center">
-      <Image src="/piloo_white.svg" alt="Piloo" width={96} height={96} loading="eager" unoptimized />
-    </main>
+    <>
+      <Header />
+      <main id="main" tabIndex={-1} className="focus:outline-none">
+        <Projects />
+        <Skills />
+        <Contacts />
+      </main>
+    </>
   );
 }

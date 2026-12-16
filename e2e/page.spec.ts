@@ -85,13 +85,13 @@ test("knows the version of the site", async ({ page }) => {
   expect(siteVersion()).toMatch(/^v\d+\.\d+\.\d+$/);
 });
 
-// An empty body paints nothing, and Lighthouse then reports no First or Largest Contentful Paint
-// at all, so `test:perf` could not pass. The logo stands on the page until the sections arrive.
-test("paints the logo, and nothing else, on the dark page", async ({ page }) => {
+// An empty page paints nothing, and Lighthouse then reports no First or Largest Contentful Paint
+// at all, so `test:perf` could not pass. The logo of the header is always painted, before any entrance.
+test("paints the logo of the header on the dark page", async ({ page }) => {
   await page.goto("/");
 
-  const logo = page.getByRole("img", { name: "Piloo" });
+  const logo = page.locator("header img");
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.locator("main > *")).toHaveCount(1);
+  expect(await logo.evaluate((img) => getComputedStyle(img.closest("header a")!).opacity)).toBe("1");
 });
