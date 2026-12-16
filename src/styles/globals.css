@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* The colour tokens of DESIGN.md (Color). `static` writes every one to :root, used or not. */
+@theme static {
+  --color-*: initial;
+  --color-black: #120e0c;
+  --color-white: #ebe7df;
+  --color-panel: oklch(0.225 0.008 55);
+  --color-panel-2: oklch(0.27 0.009 55);
+  --color-line: oklch(0.4 0.01 60);
+  --color-line-dim: oklch(0.3 0.008 60);
+  --color-ink-dim: oklch(0.77 0.012 80);
+  --color-ink-mute: oklch(0.66 0.012 75);
+  --color-red: oklch(0.68 0.2 27);
+  --color-red-text: oklch(0.72 0.16 27);
+  --color-red-dim: oklch(0.4 0.12 27);
+  --color-orange: oklch(0.79 0.14 62);
+  --color-button-dark: oklch(0.2 0.01 50);
+  --color-dither-a: oklch(0.275 0.035 40);
+  --color-dither-b: oklch(0.315 0.05 40);
+}
+
+/* The typefaces of DESIGN.md (Typography), by role; the faces are declared in fonts.ts. */
+@theme inline {
+  --font-pixel: var(--font-pixelify);
+  --font-label: var(--font-departure);
+  --font-mono: var(--font-jetbrains);
+  --font-wordmark: var(--font-antonio);
+}
+
+:root {
+  color-scheme: dark;
+}
