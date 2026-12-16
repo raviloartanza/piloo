@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { storeFx, whenSettled } from "./support";
+import { expect, storeFx, test, whenSettled } from "./support";
 
 const items = [
   ["projects", "01 Projects"],

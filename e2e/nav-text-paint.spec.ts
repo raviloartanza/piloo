@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { whenSettled } from "./support";
+import { expect, test, whenSettled } from "./support";
 
 // The text of the navigation outside the Sliding Highlight's block must reach the screen on every
 // path the browser may paint it by. A visitor's Chrome with hardware acceleration composites and
