@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { prePaintScript } from "@/effects/pre-paint";
 import { siteVersion } from "@/version";
 import { fontVariables } from "@/styles/fonts";
 import "@/styles/globals.css";
@@ -18,7 +19,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={fontVariables}>
+    // The pre-paint script sets the motion state on this element, which React did not render.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script>{prePaintScript}</script>
+      </head>
       <body className="min-h-dvh bg-black font-mono text-white">{children}</body>
     </html>
   );
