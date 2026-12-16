@@ -81,3 +81,34 @@ export async function scrollGently(page: Page, share: number) {
 /** The computed opacity of a section's title. */
 export const titleOpacity = (page: Page, id: string) =>
   page.locator(`#${id}-title`).evaluate((e) => getComputedStyle(e).opacity);
+
+/**
+ * Inserts a `<script>` from another origin before `</body>` of the page's HTML, as a CDN in front of
+ * the site can (a web analytics beacon, for one), and records the `error` of every script that
+ * fails to load or is blocked, so a test can tell the failure happened. Returns what was recorded.
+ */
+export async function insertOtherOriginScript(page: Page, src: string) {
+  await page.addInitScript(() => {
+    const failed: string[] = [];
+    Object.assign(window, { __failedScripts: failed });
+    addEventListener(
+      "error",
+      (event) => {
+        const target = event.target as HTMLScriptElement | null;
+        if (target?.tagName === "SCRIPT") failed.push(target.src);
+      },
+      true,
+    );
+  });
+  await page.route(
+    (url) => url.pathname === "/",
+    async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace("</body>", `<script defer src="${src}"></script></body>`);
+      const headers = { ...response.headers() };
+      delete headers["content-length"];
+      await route.fulfill({ response, headers, body: html });
+    },
+  );
+  return () => page.evaluate(() => (window as unknown as { __failedScripts: string[] }).__failedScripts);
+}

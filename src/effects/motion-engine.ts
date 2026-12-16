@@ -1,6 +1,6 @@
 import { gsap } from "gsap";
 import type { ScrollTrigger } from "gsap/ScrollTrigger";
-import { FX_KEY } from "./pre-paint";
+import { FX_KEY, ownFailure, type Failure } from "./pre-paint";
 import { stepFor, type Step } from "./replay";
 
 export { gsap };
@@ -94,7 +94,10 @@ function guard() {
   guarded = true;
   // From here the engine shows the final states itself; until now `pre-paint.ts` was the failsafe.
   root().setAttribute("data-engine", "");
-  addEventListener("error", bail);
+  // Only an uncaught error in the page's own code: one from a script another party inserted changes nothing.
+  addEventListener("error", (event: Failure) => {
+    if (ownFailure(event, location.origin)) bail();
+  });
   addEventListener("unhandledrejection", bail);
 }
 
