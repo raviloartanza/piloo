@@ -149,7 +149,10 @@ test.describe("navigation", () => {
       stops.push(
         await page.evaluate(() => {
           const e = document.activeElement!;
-          return e.getAttribute("aria-label") ?? e.textContent!.trim();
+          // A scrambling label keeps a copy for the eye, which is hidden from assistive technology.
+          const read = e.cloneNode(true) as Element;
+          read.querySelectorAll("[aria-hidden='true']").forEach((hidden) => hidden.remove());
+          return e.getAttribute("aria-label") ?? read.textContent!.trim();
         }),
       );
     }

@@ -37,6 +37,18 @@ describe("the header as the server renders it", () => {
     ]);
   });
 
+  it("holds the highlight's block ahead of the navigation, hidden from assistive technology, with no link current", () => {
+    const block = /<i\b([^>]*\bclass="nav-highlight"[^>]*)><\/i>/.exec(markup)!;
+    expect(attribute(block[1], "aria-hidden")).toBe("true");
+    expect(markup.indexOf(block[0])).toBeLessThan(markup.indexOf("<nav"));
+    expect(markup).not.toContain("aria-current");
+  });
+
+  it("marks each navigation label and the FX label for Text Scramble, and leaves their text as it is", () => {
+    const labels = [...markup.matchAll(/<span\b([^>]*\bdata-scramble\b[^>]*)>(.*?)<\/span>/gs)].map(([, , text]) => text);
+    expect(labels).toEqual(["Projects", "Skills", "Contacts", "FX"]);
+  });
+
   it("holds the clock, empty until the browser knows the visitor's time", () => {
     expect(markup).toMatch(/<time\b[^>]*><\/time>/);
   });

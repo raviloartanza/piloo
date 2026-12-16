@@ -3,6 +3,7 @@ import { sections } from "../sections";
 import { Clock } from "./clock";
 import { FxSwitch } from "./fx-switch";
 import { HeaderEntrance } from "./header-entrance";
+import { SiteNav } from "./site-nav";
 
 /** The fixed header: logo and wordmark, the navigation, the live clock, and the FX switch. */
 export function Header() {
@@ -18,13 +19,16 @@ export function Header() {
             Piloo
           </span>
         </a>
-        <nav aria-label="Sections" className="site-nav">
+        <SiteNav>
           {sections.map(({ id, number, title }) => (
             <a key={id} href={`#${id}`} data-nav-item className="nav-item">
-              <span className="nav-number">{number}</span> <span className="nav-label">{title}</span>
+              <span className="nav-number">{number}</span>{" "}
+              <span data-scramble className="nav-label">
+                {title}
+              </span>
             </a>
           ))}
-        </nav>
+        </SiteNav>
         <div className="site-tools">
           <Clock />
           <FxSwitch />

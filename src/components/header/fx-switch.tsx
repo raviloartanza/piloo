@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { onFinePointer } from "@/effects/fine-pointer";
 import { getMotionState, serverMotionState, setFx, subscribeMotion } from "@/effects/motion-engine";
 
 /**
@@ -10,9 +11,20 @@ import { getMotionState, serverMotionState, setFx, subscribeMotion } from "@/eff
  */
 export function FxSwitch() {
   const { fx, reduced } = useSyncExternalStore(subscribeMotion, getMotionState, () => serverMotionState);
+  const button = useRef<HTMLButtonElement>(null);
+
+  // Text Scramble on the label, loaded only under a hovering, fine pointer.
+  useEffect(() => {
+    const host = button.current!;
+    const label = host.querySelector<HTMLElement>("[data-scramble]")!;
+    return onFinePointer(() =>
+      import("@/effects/text-scramble").then(({ setupTextScramble }) => setupTextScramble([{ host, label }])),
+    );
+  }, []);
 
   return (
     <button
+      ref={button}
       type="button"
       role="switch"
       aria-checked={fx && !reduced}
@@ -24,7 +36,7 @@ export function FxSwitch() {
         if (!reduced) setFx(!fx);
       }}
     >
-      <span>FX</span>
+      <span data-scramble>FX</span>
       <span data-fx-track aria-hidden="true" className="fx-track">
         <i className="fx-knob" />
       </span>
