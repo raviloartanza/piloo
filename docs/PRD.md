@@ -11,7 +11,7 @@ Piloo is the personal portfolio of Ravilo Artanza (nickname Piloo), served at `p
 - **G1.** A visitor learns who the PO is (name, roles, one-line pitch) from the first screen after the loader, with no scrolling.
 - **G2.** Every application the PO has released in the workspace appears in Projects with its name, category, version, and a link to its address.
 - **G3.** A visitor reaches every contact channel (email, WhatsApp, Instagram) in one click from the hero, the Contacts section, or the footer.
-- **G4.** The site is memorable: a terminal loader, a living pixel background, a resident cat, and a first-appearance entrance for every element make it an experience worth returning to, while the reduced-motion preference and the motion switch keep it calm and fully usable for anyone who wants less motion.
+- **G4.** The site is memorable: a terminal loader, a living pixel background, a resident cat, and an entrance for every element each time it comes into view make it an experience worth returning to, while the reduced-motion preference and the motion switch keep it calm and fully usable for anyone who wants less motion.
 
 ## Non-Goals
 
@@ -54,7 +54,7 @@ The owner, who adds each newly released application to Projects and keeps skills
 | FR-11 | Contacts shows the "Open for new projects" statement, a Start a project button, and one row each for email, WhatsApp, and Instagram, each opening that channel. | Prospective client | Must |
 | FR-12 | The footer shows the logo and wordmark, the section links, the contact links, and the copyright line. | All | Must |
 | FR-13 | On devices with a fine pointer, the cursor is the thinking orb, which turns into a labelled ring over anything clickable. | All | Should |
-| FR-14 | Every element has a first-appearance entrance that plays once per visit when it first comes into view; the background is excluded. | All | Should |
+| FR-14 | Every element has an entrance that plays each time it comes into view, scrolling down or up, and returns to its hidden start state once it is wholly out of view. The header plays its entrance once after the launch, the cat's hop-in plays once per visit, the loader and the rift once per tab session, and the background has none. | All | Should |
 | FR-15 | Each page has a title ("Piloo \| Portfolio"), a description, a favicon and icon set derived from the logo, and a link preview image. | All | Must |
 
 ## Non-Functional Requirements

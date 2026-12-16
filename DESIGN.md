@@ -45,7 +45,7 @@ The PO's own place on the web: a warm, hand-made pixel world that boots like a m
 
 - **One grid, whole pixels.** Edges, blocks, and cells land on device pixels at every display scaling; nothing is blurred or half a pixel off.
 - **Dark and warm.** The page is the workspace Black with warm greys; White is the only light, red the only loud colour, orange the second accent.
-- **Motion earns its place.** Every element arrives once, smoothly, and then holds still; nothing loops in front of the content except the background and the cat.
+- **Motion earns its place.** Every element arrives smoothly each time it comes into view, and then holds still; nothing loops in front of the content except the background and the cat.
 - **Hard edges.** Square corners, 2 px borders, and offset shadows with no blur, like printed pixel art.
 - **Calm on request.** With FX off or reduced motion, the site is complete and still.
 
@@ -121,7 +121,8 @@ Laptop first: the page is designed at 1440 × 900 and adapts at the widths of th
 - **Entrances:** 0.5 to 0.9 s on `power3.out` or `expo.out`; bars on `power2.inOut`; no `steps()` and no `clip-path` sweeps; parts of a unit overlap.
 - **Hover and focus responses:** 0.15 to 0.35 s on `power2.out`. Effects that need a hovering pointer run only under `(hover: hover) and (pointer: fine)`; a touch screen gets the counterpart in the last column of Effects.
 - **Sequence after launch:** the rift (3.7 to 4.4 s), a 200 ms beat with only the background, then the header and hero as one timeline of about 1.15 s, the cat landing within about 1 s.
-- **Once:** each element's entrance plays once per visit, when its top reaches 88% of the viewport; an element scrolled past at speed shows its final state.
+- **Replay:** each element's entrance plays each time it comes into view: scrolling down, when its top reaches 88% of the viewport; scrolling up, when its bottom reaches 12%. Once wholly out of view it returns to its hidden start state, so nothing ever vanishes in sight, and an element scrolled past at speed shows its final state. Scrolling back to the hero replays its part of the launch timeline. Played once only: the header's entrance, after the launch; the cat's hop-in, once per visit; the loader and the rift, once per tab session. The background has no entrance.
+- **FX switched on again:** what is in view keeps its final state, and everything out of view returns to its hidden start state, ready to play as it comes into view.
 - **FX off and reduced motion:** every element shows its final state at once; the loader and the rift are skipped; the background draws a still frame and redraws only on scroll; the role bubble shows "UI/UX Designer" with no cursor; the cat sits still; the native cursor returns under reduced motion, while FX off keeps the orb with no swirl or burst.
 
 ## Effects
