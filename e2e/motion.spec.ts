@@ -43,7 +43,7 @@ test.describe("with FX off", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "contacts-panel", "header", "projects", "skills"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
   });
 
@@ -75,7 +75,7 @@ test.describe("under reduced motion", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "contacts-panel", "header", "projects", "skills"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
   });
@@ -157,7 +157,7 @@ test.describe("with FX on", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
     const before = runs(await entrances(page));
-    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, skills: 0 });
+    expect(before).toEqual({ contacts: 0, "contacts-panel": 0, header: 0, projects: 0, skills: 0 });
 
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");

@@ -1,0 +1,5 @@
+[
+  { "kind": "email", "label": "Email", "user": "ravilo.divanil", "domain": "gmail.com" },
+  { "kind": "whatsapp", "label": "WhatsApp", "country": "62", "number": ["811", "117", "791"] },
+  { "kind": "instagram", "label": "Instagram", "handle": "raviloartanza" }
+]

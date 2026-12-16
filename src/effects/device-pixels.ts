@@ -8,3 +8,12 @@ export const snap = (cssPixels: number, dpr: number) => Math.round(cssPixels * d
 
 /** A stroke of `cssPixels` in whole device pixels, at least one. */
 export const stroke = (cssPixels: number, dpr: number) => Math.max(1, Math.round(cssPixels * dpr));
+
+/**
+ * The edges, in device pixels, of `count` cells that share `size` CSS pixels: `count + 1` whole
+ * numbers from 0 to the whole length, so neighbours share an edge and no two cells differ by more
+ * than one device pixel.
+ */
+export function gridEdges(count: number, size: number, dpr: number) {
+  return Array.from({ length: count + 1 }, (_, at) => snap((at * size) / count, dpr));
+}

@@ -304,6 +304,384 @@ html[data-motion="on"] .site-head:not([data-entrance]) .head-rule {
   transform: scaleX(0);
 }
 
+/* ---- Pixel Icons ---- */
+
+.pixel-sprite {
+  position: absolute;
+}
+
+/*
+ * One grid cell is 1/12 of 1.05em, so a 12 x 12 icon is 1.05em square and the 7 x 6 heart keeps its
+ * cell. The grid is not an inline style, because an entrance clears a unit's inline styles when it ends.
+ */
+.pixel-icon {
+  --cols: 12;
+  --rows: 12;
+  --cell: calc(1.05em / 12);
+  flex: none;
+  width: calc(var(--cols) * var(--cell));
+  height: calc(var(--rows) * var(--cell));
+  shape-rendering: crispEdges;
+}
+
+.pixel-icon[data-icon="heart"] {
+  --cols: 7;
+  --rows: 6;
+}
+
+/* ---- Buttons ---- */
+
+/*
+ * Primary (Red fill, Black label) and outlined (White frame and label); `btn-large` is the Contacts
+ * call to action. The hard shadow is two layers, 4 px and 6 px, that cross-fade on opacity, so
+ * only transform and opacity ever change. `--btn-shadow-in` is the entrance's way to drop the
+ * shadow in; it is not set once the unit has finished.
+ */
+.btn {
+  --btn-line: var(--color-white);
+  --btn-fill: transparent;
+  --btn-ink: var(--color-white);
+  --btn-pixel: var(--color-white);
+  --btn-on-pixel: var(--color-black);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  padding-inline: 24px;
+  border: 2px solid var(--btn-line);
+  background: var(--btn-fill);
+  color: var(--btn-ink);
+  font: 700 13px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: translate 0.15s cubic-bezier(0.5, 1, 0.89, 1);
+}
+
+.btn-primary {
+  --btn-line: var(--color-red);
+  --btn-fill: var(--color-red);
+  --btn-ink: var(--color-black);
+  --btn-pixel: var(--color-orange);
+}
+
+.btn-large {
+  height: 60px;
+  padding-inline: 30px;
+  font-size: 14px;
+}
+
+.btn::before,
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.15s cubic-bezier(0.5, 1, 0.89, 1);
+}
+
+.btn::before {
+  box-shadow: 4px 4px 0 var(--color-line);
+  opacity: var(--btn-shadow-in, 1);
+}
+
+.btn::after {
+  box-shadow: 6px 6px 0 var(--color-line);
+  opacity: 0;
+}
+
+/* Hover (a hovering pointer only, so a tap leaves no lifted button behind) and focus lift it 2 px up and left, to a 6 px shadow. */
+@media (hover: hover) {
+  .btn:hover {
+    translate: -2px -2px;
+  }
+
+  .btn:hover::before {
+    opacity: 0;
+  }
+
+  .btn:hover::after {
+    opacity: 1;
+  }
+}
+
+.btn:focus-visible {
+  translate: -2px -2px;
+}
+
+.btn:focus-visible::before {
+  opacity: 0;
+}
+
+.btn:focus-visible::after {
+  opacity: 1;
+}
+
+/* Pressed: 2 px down and right, with no shadow. */
+.btn:active {
+  translate: 2px 2px;
+}
+
+.btn:active::before,
+.btn:active::after {
+  opacity: 0;
+}
+
+html[data-motion="off"] :is(.btn, .btn::before, .btn::after) {
+  transition: none;
+}
+
+.btn-in {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The Magnetic Button's pull: the module writes the custom properties, in px, and these read them. */
+.btn[data-magnetic] {
+  transform: translate(calc(var(--pull-x, 0) * 1px), calc(var(--pull-y, 0) * 1px));
+}
+
+.btn[data-magnetic] .btn-in {
+  transform: translate(calc(var(--label-x, 0) * 1px), calc(var(--label-y, 0) * 1px));
+}
+
+/* The pixel fill's canvas covers the border box. It sits under the label, except on the outlined button, whose light label it draws a dark copy of. */
+.btn-pixels {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.btn-outlined .btn-pixels {
+  z-index: 2;
+}
+
+/* The layers that stand in for the border and the fill while an entrance builds the button. */
+.btn-fill,
+.btn-frame {
+  display: none;
+  position: absolute;
+  inset: -2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.btn-fill {
+  background: var(--btn-fill);
+}
+
+.btn-frame {
+  border: 2px solid var(--btn-line);
+}
+
+/* The start state of a button under a unit that builds it: no border, no fill, no label, no shadow. */
+html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance="done"]) .btn {
+  border-color: transparent;
+  background: transparent;
+}
+
+html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance="done"]) :is(.btn-fill, .btn-frame) {
+  display: block;
+}
+
+html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance]) .btn {
+  --btn-shadow-in: 0;
+}
+
+html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance]) .btn-fill {
+  transform: scaleX(0);
+}
+
+html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance]) .btn-frame {
+  transform: scaleY(0);
+  opacity: 0;
+}
+
+/* ---- Contacts ---- */
+
+.contact-wrap {
+  margin-top: 28px;
+}
+
+/* Clipped, so the rows that slide in from the right never widen the page. */
+.contact-panel {
+  display: grid;
+  gap: clamp(28px, 4.4vw, 64px);
+  padding: clamp(24px, 4.4vw, 60px);
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  overflow: clip;
+}
+
+.contact-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(20px, 2.2vw, 28px);
+}
+
+.contact-statement {
+  font: 700 clamp(34px, 4.8vw, 72px) / 1.06 var(--font-mono);
+  letter-spacing: -0.035em;
+}
+
+.contact-statement > span {
+  display: block;
+}
+
+.contact-lead {
+  max-width: 28em;
+  color: var(--color-ink-dim);
+  font: 500 clamp(15px, 1.3vw, 18px) / 1.55 var(--font-mono);
+}
+
+.contact-rows {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--color-line);
+  background: color-mix(in oklab, var(--color-black) 90%, transparent);
+}
+
+.contact-rows li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.contact-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  height: 100%;
+  padding: 18px 22px;
+}
+
+.contact-row:focus-visible {
+  z-index: 1;
+}
+
+.row-label {
+  color: var(--color-ink-mute);
+  font: 400 12px/1 var(--font-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.row-address {
+  font: 500 17px/1.2 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* The arrow shifts 3 px up and right on hover and focus; a touch screen has no hover, so only focus shifts it. */
+.contact-row .pixel-icon {
+  transition: translate 0.2s cubic-bezier(0.5, 1, 0.89, 1);
+}
+
+html[data-motion="off"] .contact-row .pixel-icon {
+  transition: none;
+}
+
+.contact-row:focus-visible .pixel-icon {
+  translate: 3px -3px;
+}
+
+@media (hover: hover) {
+  .contact-row:hover .pixel-icon {
+    translate: 3px -3px;
+  }
+}
+
+/* On a touch screen a row keeps only its pressed state: White fill, Black text. */
+.contact-row:active {
+  background: var(--color-white);
+}
+
+/* Stripe Wipe: 12 strips, each a fixed window holding a White fill and a dark copy of the row, both slid by script. */
+.wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.wipe-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+.wipe-wiper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.wipe-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-white);
+}
+
+.wipe-copy {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  user-select: none;
+}
+
+.contact-row:active,
+.contact-row:active .row-label,
+.wipe-row,
+.wipe-row * {
+  color: var(--color-black);
+}
+
+@media (min-width: 1100px) {
+  .contact-panel {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  }
+}
+
+/* On the phone a row stacks its label over its address, with the icon on the right. */
+@media (max-width: 767.98px) {
+  .contact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 16px 14px;
+  }
+
+  .row-label,
+  .row-address {
+    grid-column: 1;
+  }
+
+  .row-address {
+    font-size: 15px;
+    letter-spacing: -0.03em;
+  }
+
+  .contact-row .pixel-icon {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+/* The start state of the panel's parts: only with motion on, and only until the entrance begins. */
+html[data-motion="on"] .contact-panel:not([data-entrance]) :is([data-line], [data-row], .btn-label, .btn .pixel-icon) {
+  opacity: 0;
+}
+
 /* ---- Sections ---- */
 
 .section {
