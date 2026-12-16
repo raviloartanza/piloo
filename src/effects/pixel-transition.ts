@@ -1,4 +1,4 @@
-import { gridEdges } from "./device-pixels";
+import { gridEdges, snap } from "./device-pixels";
 import { ICONS, type PixelIconName } from "./pixel-icons";
 import { gsap, registerSetup } from "./motion-engine";
 import { onUnitChange, unitReady } from "./unit-ready";
@@ -129,7 +129,7 @@ export function setupPixelFill(button: HTMLElement) {
           // The icon's own rectangles, cut on whole device pixels like its real copy.
           context.setTransform(1, 0, 0, 1, 0, 0);
           const { cols, rows, rects } = ICONS[item.name];
-          const [x0, y0] = [Math.round((ox + item.dx) * dpr), Math.round((oy + item.dy) * dpr)];
+          const [x0, y0] = [snap(ox + item.dx, dpr), snap(oy + item.dy, dpr)];
           const [xs, ys] = [gridEdges(cols, item.width, dpr), gridEdges(rows, item.height, dpr)];
           for (const [x, y, w, h] of rects) context.fillRect(x0 + xs[x], y0 + ys[y], xs[x + w] - xs[x], ys[y + h] - ys[y]);
         }
@@ -165,8 +165,8 @@ export function setupPixelFill(button: HTMLElement) {
       }
       const box = button.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(box.width * dpr);
-      canvas.height = Math.round(box.height * dpr);
+      canvas.width = snap(box.width, dpr);
+      canvas.height = snap(box.height, dpr);
       // Drawn one to one: a canvas stretched by a fraction of a device pixel blurs its cell edges.
       canvas.style.width = `${canvas.width / dpr}px`;
       canvas.style.height = `${canvas.height / dpr}px`;

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entrances, recordEntrances, scrollGently, storeFx, whenSettled } from "./support";
+import { type Locator, type Page } from "@playwright/test";
+import { entrances, expect, recordEntrances, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // The address is written in pieces here too: the source holds no complete address.
 const USER = "ravilo.divanil";
@@ -57,6 +57,17 @@ async function decode(page: Page, png: Buffer) {
     await blank.close();
   }
 }
+
+/** A colour token as the browser paints it, in the form `getComputedStyle` gives. */
+const token = (page: Page, name: string) =>
+  page.evaluate((colour) => {
+    const probe = document.createElement("i");
+    probe.style.backgroundColor = `var(--color-${colour})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return value;
+  }, name);
 
 const css = (locator: Locator, property: string) => locator.evaluate((e, name) => getComputedStyle(e).getPropertyValue(name), property);
 
@@ -160,68 +171,6 @@ test.describe("the Contacts section", () => {
   });
 });
 
-test.describe("the panel's typeface", () => {
-  // JetBrains Mono is below the fold here: it is asked for once the page has loaded and settled, so
-  // its two faces (44 kB) are not fetched with the first screen, whose LCP is near its bar.
-  /** Timers of two seconds or more never fire, so a test sees the page before it settles. */
-  const holdLongTimers = (page: Page) =>
-    page.addInitScript(() => {
-      const set = window.setTimeout.bind(window);
-      window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) =>
-        (delay ?? 0) >= 2000 ? 0 : set(handler, delay, ...rest)) as typeof window.setTimeout;
-    });
-  const statement = (page: Page) => panel(page).locator(".contact-statement");
-  const family = (page: Page) => css(statement(page), "font-family");
-  const jetbrains = (page: Page) =>
-    page.evaluate(() => {
-      const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-      const faces = performance.getEntriesByType("resource").filter((entry) => /jetbrains/i.test(entry.name));
-      return { loadStart: navigation.loadEventStart, starts: faces.map((face) => face.startTime) };
-    });
-
-  test("asks for JetBrains Mono only after the page has loaded and settled", async ({ page }) => {
-    await page.goto("/");
-    await expect(panel(page)).toHaveAttribute("data-fonts", "ready", { timeout: 10_000 });
-    await expect.poll(async () => (await jetbrains(page)).starts.length).toBe(2);
-    const { loadStart, starts } = await jetbrains(page);
-    // A lower bound only: a slow runner asks later, never sooner.
-    for (const start of starts) expect(start).toBeGreaterThanOrEqual(loadStart + 2400);
-    expect(await family(page)).toMatch(/jetbrains/i);
-  });
-
-  test("waits in the system's monospace face until the page has settled or is scrolled, then switches", async ({ page }) => {
-    await holdLongTimers(page);
-    await page.goto("/");
-    await whenSettled(page);
-    await page.waitForTimeout(500);
-    expect(await family(page)).not.toMatch(/jetbrains/i);
-    expect((await jetbrains(page)).starts).toEqual([]);
-    await expect(panel(page)).not.toHaveAttribute("data-fonts", /.*/);
-
-    await scrollGently(page, 0.04);
-    await expect(panel(page)).toHaveAttribute("data-fonts", "ready");
-    expect(await family(page)).toMatch(/jetbrains/i);
-    await expect.poll(async () => (await jetbrains(page)).starts.length).toBe(2);
-  });
-
-  test("uses JetBrains Mono at once when motion is off, because nothing hides the swap", async ({ page }) => {
-    await storeFx(page, "off");
-    await holdLongTimers(page);
-    await page.goto("/");
-    await whenSettled(page);
-    expect(await family(page)).toMatch(/jetbrains/i);
-  });
-
-  test.describe("without JavaScript", () => {
-    test.use({ javaScriptEnabled: false });
-
-    test("uses JetBrains Mono", async ({ page }) => {
-      await page.goto("/");
-      expect(await family(page)).toMatch(/jetbrains/i);
-    });
-  });
-});
-
 test.describe("what the built site holds", () => {
   const needles = [`${USER}@${DOMAIN}`, `mailto:${USER}`, CHAT.join(""), `wa.me/${CHAT[0]}`];
   const files = (folder: string): string[] =>
@@ -282,15 +231,22 @@ test.describe("the Start a project button", () => {
     expect(style.weight).toBe("700");
     expect(style.font).toMatch(/jetbrains/i);
     // The fill is the Red token as the browser paints it.
-    const red = await page.evaluate(() => {
-      const probe = document.createElement("i");
-      probe.style.backgroundColor = "var(--color-red)";
-      document.body.append(probe);
-      const value = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return value;
-    });
-    expect(style.fill).toBe(red);
+    expect(style.fill).toBe(await token(page, "red"));
+  });
+
+  test("casts a Red dim shadow when primary and a Line dim one when outlined, 4 px at rest and 6 px lifted", async ({ page }) => {
+    await openContacts(page);
+    const shadows = () => button(page).evaluate((e) => ["::before", "::after"].map((layer) => getComputedStyle(e, layer).boxShadow));
+    const [rest, lifted] = await shadows();
+    expect(rest).toContain(await token(page, "red-dim"));
+    expect(rest).toMatch(/4px 4px 0px/);
+    expect(lifted).toContain(await token(page, "red-dim"));
+    expect(lifted).toMatch(/6px 6px 0px/);
+
+    await button(page).evaluate((e) => e.classList.replace("btn-primary", "btn-outlined"));
+    const [outlinedRest, outlinedLifted] = await shadows();
+    expect(outlinedRest).toContain(await token(page, "line-dim"));
+    expect(outlinedLifted).toContain(await token(page, "line-dim"));
   });
 
   test("moves down and right by 2 px, with no shadow, while it is pressed", async ({ page }) => {

@@ -333,9 +333,10 @@ html[data-motion="on"] .site-head:not([data-entrance]) .head-rule {
 
 /*
  * Primary (Red fill, Black label) and outlined (White frame and label); `btn-large` is the Contacts
- * call to action. The hard shadow is two layers, 4 px and 6 px, that cross-fade on opacity, so
- * only transform and opacity ever change. `--btn-shadow-in` is the entrance's way to drop the
- * shadow in; it is not set once the unit has finished.
+ * call to action. The hard shadow, Red dim under the primary and Line dim under the outlined, is
+ * two layers, 4 px and 6 px, that cross-fade on opacity, so only transform and opacity ever change.
+ * `--btn-shadow-in` is the entrance's way to drop the shadow in; it is not set once the unit has
+ * finished.
  */
 .btn {
   --btn-line: var(--color-white);
@@ -343,6 +344,7 @@ html[data-motion="on"] .site-head:not([data-entrance]) .head-rule {
   --btn-ink: var(--color-white);
   --btn-pixel: var(--color-white);
   --btn-on-pixel: var(--color-black);
+  --btn-shadow: var(--color-line-dim);
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -365,6 +367,7 @@ html[data-motion="on"] .site-head:not([data-entrance]) .head-rule {
   --btn-fill: var(--color-red);
   --btn-ink: var(--color-black);
   --btn-pixel: var(--color-orange);
+  --btn-shadow: var(--color-red-dim);
 }
 
 .btn-large {
@@ -384,12 +387,12 @@ html[data-motion="on"] .site-head:not([data-entrance]) .head-rule {
 }
 
 .btn::before {
-  box-shadow: 4px 4px 0 var(--color-line);
+  box-shadow: 4px 4px 0 var(--btn-shadow);
   opacity: var(--btn-shadow-in, 1);
 }
 
 .btn::after {
-  box-shadow: 6px 6px 0 var(--color-line);
+  box-shadow: 6px 6px 0 var(--btn-shadow);
   opacity: 0;
 }
 
@@ -509,16 +512,6 @@ html[data-motion="on"] :is([data-unit="contacts-panel"]):not([data-entrance]) .b
 
 .contact-wrap {
   margin-top: 28px;
-}
-
-/*
- * With motion on, the panel's text waits in the system's monospace face until `data-fonts` marks the
- * panel ready (late-fonts.ts), so JetBrains Mono is not fetched with the first screen. The swap
- * happens while the panel is at its hidden start state. With motion off or no script the face is
- * asked for at once.
- */
-html[data-motion="on"] .contact-panel:not([data-fonts]) {
-  --font-mono: monospace;
 }
 
 /* Clipped, so the rows that slide in from the right never widen the page. */
