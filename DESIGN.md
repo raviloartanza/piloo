@@ -22,6 +22,25 @@ Piloo, read as it is spelled: the PO's own nickname, so the portfolio carries th
 - Icon background: Black (`#120E0C`), with `piloo_white.svg` on it.
 - Beside the logo (header, footer, loader title bar), the name is set as the wordmark PILOO in Antonio 700, uppercase, in the same White, its cap height 60% of the logo's height.
 
+## Theme and Art Direction
+
+### Theme
+
+Pixel Art leads, combined with Terminal.
+
+- **Pixel Art** shapes every surface: the hero name and the section headings, square corners, solid borders, offset shadows, the icons, the buttons' fills, the rift out of the loader, the heading reveals, the dithered layers, and the voxel cat.
+- **Terminal** speaks through text: the loader, the ASCII layers of the background, the monospace labels, navigation, and body text, the role bubble's typing, the scrambling labels, and the ASCII numbers of the empty project slots.
+
+### Art Direction
+
+The PO's own place on the web: a warm, hand-made pixel world that boots like a machine, made to impress on first sight and to reward a second visit, and personal enough to carry the PO's nickname and a pet.
+
+- **Pushes:** one huge pixel name and a single loud red; whole-pixel precision on every edge; a living background of dither and ASCII; small things to play with (the cat, the loader's commands, the living numbers in empty slots).
+- **Softens:** the terminal's coldness, with warm blacks and off-whites and plain words in the content, keeping terminal flavour to the loader and the labels; Pixel Art's stepped motion, since every entrance is smooth (Motion).
+- **Leaves out:** a light mode, green-on-black, invented jargon in the content, rounded corners, blurred shadows, and gradients that are not dithered.
+- **Mood:** dark, warm, playful, and confident; loud only in the red.
+- **It is not:** a retro game, a costume of an old computer, a hacker cliché, or an agency site.
+
 ## Design Principles
 
 - **One grid, whole pixels.** Edges, blocks, and cells land on device pixels at every display scaling; nothing is blurred or half a pixel off.

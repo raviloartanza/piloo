@@ -1,6 +1,6 @@
 # Research: Lucide and Simple Icons tool entries
 
-Draft TOOLKIT.md tool entries, researched for Piloo during discovery (December 2026). They wait for a maintenance session, because the workspace tests pin the list of tools and the number of kinds. In that session, add both entries to TOOLKIT.md as written here (Lucide before Matter.js, Simple Icons before Three.js) and update tests/test_toolkit.py (test_the_tools_the_po_named_are_documented, test_tools_that_overlap_share_a_kind).
+TOOLKIT.md tool entries, researched for Piloo during discovery (December 2026). Both entries are now in TOOLKIT.md, which is their home; this note keeps the research they rest on.
 
 Lucide was named by the PO. Simple Icons was proposed by the Tech Lead and accepted by the PO, for official logos only.
 
