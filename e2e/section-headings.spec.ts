@@ -132,7 +132,9 @@ test.describe("Block Reveal", () => {
     const plugin: string[] = [];
     page.on("response", async (response) => {
       if (response.request().resourceType() !== "script") return;
-      if ((await response.text()).includes("scrollerProxy")) plugin.push(response.url());
+      // A script that arrives as the test ends (the background's scene is one) has no body left to read.
+      const body = await response.text().catch(() => "");
+      if (body.includes("scrollerProxy")) plugin.push(response.url());
     });
     await page.goto("/");
     await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
