@@ -230,6 +230,29 @@ test.describe("Text Scramble", () => {
     });
   }
 
+  test("shows each frame of a scramble in the Black copy over the block too, so the text under the block never differs", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "laptop", "a fine pointer is the laptop's");
+    await page.goto("/");
+    await whenSettled(page);
+    // Projects is the section in view at the top, so the block is over the label being hovered.
+    await expect(page.getByRole("link", { name: "01 Projects" })).toHaveAttribute("aria-current", "location");
+    await page.evaluate(() => {
+      const animated = document.querySelector("header nav a[href='#projects'] [data-scramble] [aria-hidden='true']")!;
+      const mirror = document.querySelector("header .nav-ink .nav-label")!;
+      const frames: [string, string][] = [];
+      (window as unknown as { __frames: typeof frames }).__frames = frames;
+      const options = { childList: true, characterData: true, subtree: true };
+      const note = () => frames.push([animated.textContent ?? "", mirror.textContent ?? ""]);
+      new MutationObserver(note).observe(animated, options);
+      new MutationObserver(note).observe(mirror, options);
+    });
+    await page.locator("header nav a[href='#projects']").hover();
+    const frames = () => page.evaluate(() => (window as unknown as { __frames: [string, string][] }).__frames);
+    await expect.poll(async () => (await frames()).some(([shown]) => shown !== "Projects")).toBe(true);
+    await expect.poll(async () => (await frames()).at(-1)).toEqual(["Projects", "Projects"]);
+    for (const [animated, mirror] of await frames()) expect(mirror).toBe(animated);
+  });
+
   test("keeps the label's real text in the DOM for screen readers, and hides the animated copy", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "laptop", "a fine pointer is the laptop's");
     await page.goto("/");

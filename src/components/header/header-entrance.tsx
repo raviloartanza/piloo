@@ -21,8 +21,10 @@ export function HeaderEntrance({ children }: { children: ReactNode }) {
     const head = header.current!;
     const rule = head.querySelector("[data-rule]")!;
     const items = [...head.querySelectorAll("[data-nav-item]")];
+    // The Black copy of the items, which the block shows, drops in with them, item for item.
+    const inks = [...head.querySelectorAll("[data-nav-ink-item]")];
     const clock = head.querySelector<HTMLElement>("[data-clock]")!;
-    const parts = [rule, ...items, clock];
+    const parts = [rule, ...items, ...inks, clock];
 
     return registerSetup(({ anim, ctx }) => {
       const unit = createUnit("header", head, () => {
@@ -42,6 +44,7 @@ export function HeaderEntrance({ children }: { children: ReactNode }) {
           const timeline = gsap.timeline({ onComplete: unit.final });
           drawRule(timeline, rule, 0);
           dropIn(timeline, items, ITEMS_AT);
+          dropIn(timeline, inks, ITEMS_AT);
           fadeIn(timeline, clock, CLOCK_AT);
           rollDigits(timeline, localClockText, (text) => void (clock.textContent = text), CLOCK_AT);
         });

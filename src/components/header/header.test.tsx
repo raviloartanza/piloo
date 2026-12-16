@@ -37,10 +37,22 @@ describe("the header as the server renders it", () => {
     ]);
   });
 
-  it("holds the highlight's block ahead of the navigation, hidden from assistive technology, with no link current", () => {
+  it("holds the highlight's block and the Black copy of the navigation after it, hidden from assistive technology", () => {
     const block = /<i\b([^>]*\bclass="nav-highlight"[^>]*)><\/i>/.exec(markup)!;
     expect(attribute(block[1], "aria-hidden")).toBe("true");
-    expect(markup.indexOf(block[0])).toBeLessThan(markup.indexOf("<nav"));
+    expect(markup.indexOf("</nav>")).toBeLessThan(markup.indexOf(block[0]));
+
+    const copy = /<div\b([^>]*\bclass="site-nav nav-ink"[^>]*)>(.*?)<\/div>/s.exec(markup)!;
+    expect(markup.indexOf(block[0])).toBeLessThan(markup.indexOf(copy[0]));
+    expect(attribute(copy[1], "aria-hidden")).toBe("true");
+    expect(copy[1]).toMatch(/\binert\b/);
+    // The same three items, with no link in them to reach or to name.
+    expect([...copy[2].matchAll(/<span\b[^>]*\bdata-nav-ink-item\b[^>]*>(.*?)<\/span><\/span>/gs)].map(([, inner]) => stripTags(inner))).toEqual([
+      "01Projects",
+      "02Skills",
+      "03Contacts",
+    ]);
+    expect(copy[2]).not.toMatch(/<a\b|href=|tabindex/);
     expect(markup).not.toContain("aria-current");
   });
 

@@ -45,8 +45,12 @@ export function scrambledText(text: string, plan: Plan, elapsed: number) {
     .join("");
 }
 
-/** A label to scramble and the element whose hover starts it. */
-export type ScrambleTarget = { host: HTMLElement; label: HTMLElement };
+/**
+ * A label to scramble and the element whose hover starts it. A `mirror` is another element that
+ * shows the label's text and shows each frame of the scramble too (the Black copy the Sliding
+ * Highlight lays over its block).
+ */
+export type ScrambleTarget = { host: HTMLElement; label: HTMLElement; mirror?: HTMLElement };
 
 /**
  * Arms every target. Motion off arms nothing, so no label scrambles. Each label is rebuilt as the
@@ -61,7 +65,7 @@ export function setupTextScramble(targets: ScrambleTarget[]) {
   });
 }
 
-function arm({ host, label }: ScrambleTarget) {
+function arm({ host, label, mirror }: ScrambleTarget) {
   const text = label.textContent ?? "";
   const real = document.createElement("span");
   real.className = "sr-only";
@@ -71,11 +75,16 @@ function arm({ host, label }: ScrambleTarget) {
   copy.textContent = text;
   label.replaceChildren(real, copy);
 
+  const show = (shown: string) => {
+    copy.textContent = shown;
+    if (mirror) mirror.textContent = shown;
+  };
+
   let frame = 0;
   const settle = () => {
     cancelAnimationFrame(frame);
     frame = 0;
-    copy.textContent = text;
+    show(text);
   };
   const play = (event: PointerEvent) => {
     // A touch is no hover; one scramble runs at a time.
@@ -85,7 +94,7 @@ function arm({ host, label }: ScrambleTarget) {
     const step = (now: number) => {
       const elapsed = now - started;
       if (elapsed >= DURATION * 1000) return settle();
-      copy.textContent = scrambledText(text, plan, elapsed);
+      show(scrambledText(text, plan, elapsed));
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);

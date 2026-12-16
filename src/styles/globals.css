@@ -134,10 +134,7 @@ html[data-motion="on"] {
   margin-inline: -8px;
 }
 
-/* Above the Sliding Highlight's block, so the label and the focus ring are never under it. */
 .nav-item {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -160,16 +157,26 @@ html[data-motion="on"] {
 }
 
 /*
- * The Sliding Highlight (TOOLKIT.md): one Red block behind the item of the section in view. It is a
- * child of the fixed header, so its edges are the window's, and the script sizes and places it with
- * `transform` alone, from the boxes it measured. It shows only while the script has set it up.
+ * The Sliding Highlight (TOOLKIT.md) is three layers in the header, from the bottom: the
+ * navigation, painted as plain text in its own colours; the Red block over it; and a copy of the
+ * navigation's text in Black (`.nav-ink`) over the block, clipped to the block's edges, so each
+ * letter turns Black at the pixel the block reaches it. Nothing outside the block depends on a
+ * clipped background, a gradient, or a transition: it is the text as the page paints any text.
+ * The block is a child of the fixed header, so its edges are the window's, and the script sizes
+ * and places it with `transform` alone, from the boxes it measured. It shows only while the script
+ * has set it up.
  */
+.site-nav {
+  z-index: 0;
+}
+
 /*
  * The script moves the navigation by a fraction of a pixel, so its text's baseline is on a whole
  * device pixel. It is a layout offset, not a transform: a transform is painted apart from the
- * layout and rounded again, which can land the text a pixel off.
+ * layout and rounded again, which can land the text a pixel off. The copy moves the same way.
  */
-.site-nav[data-highlight] {
+.site-nav[data-highlight],
+.nav-ink {
   position: relative;
   top: var(--ny, 0px);
 }
@@ -178,7 +185,7 @@ html[data-motion="on"] {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 0;
+  z-index: 1;
   background: var(--color-red);
   transform: scale(0);
   transform-origin: 0 0;
@@ -194,49 +201,29 @@ html[data-motion="on"] {
   will-change: transform;
 }
 
-/*
- * With the highlight armed, the number and the label are painted by a hard-edged gradient clipped to
- * their glyphs: their own colour outside the block and Black inside it, so each letter turns dark
- * at the pixel the block reaches it. `--hl-l` and `--hl-r` are the block's edges, `--x` the part's
- * own left edge, all in window pixels. Hover and focus change the colour through `--nav-ink`,
- * which is registered so it can transition.
- */
-@property --nav-ink {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
+/* The copy has the navigation's own layout and text, in Black, and shows only through the block. */
+.nav-ink {
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  clip-path: inset(0 100% 0 0);
+  color: var(--color-black);
 }
 
-.site-nav[data-highlight] :is(.nav-number, .nav-label) {
-  display: inline-block;
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--nav-ink) calc(var(--hl-l, 0px) - var(--x, 0px)),
-    var(--color-black) calc(var(--hl-l, 0px) - var(--x, 0px)) calc(var(--hl-r, 0px) - var(--x, 0px)),
-    var(--nav-ink) calc(var(--hl-r, 0px) - var(--x, 0px))
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  transition: --nav-ink 0.15s ease-out;
+.nav-ink :is(.nav-item, .nav-number) {
+  color: var(--color-black);
 }
 
-.site-nav[data-highlight] .nav-number {
-  --nav-ink: var(--color-red-text);
-}
-
-.site-nav[data-highlight] .nav-label {
-  --nav-ink: var(--color-ink-dim);
-}
-
-.site-nav[data-highlight] .nav-item:is(:hover, :focus-visible) .nav-label {
-  --nav-ink: var(--color-white);
+.site-nav[data-highlight] ~ .nav-ink {
+  visibility: visible;
 }
 
 /* In forced colours the block's fill is replaced, so the item in view is underlined instead. */
 @media (forced-colors: active) {
-  .site-nav[data-highlight] :is(.nav-number, .nav-label) {
-    background-image: none;
+  .nav-highlight,
+  .nav-ink {
+    display: none;
   }
 
   .nav-item[aria-current="location"] {
@@ -384,7 +371,7 @@ html[data-motion="on"] .fx-knob {
 }
 
 /* The entrance's start state: only with motion on, and only until the header's entrance begins. */
-html[data-motion="on"] .site-head:not([data-entrance]) :is([data-nav-item], .clock) {
+html[data-motion="on"] .site-head:not([data-entrance]) :is([data-nav-item], [data-nav-ink-item], .clock) {
   opacity: 0;
 }
 

@@ -19,7 +19,14 @@ export function Header() {
             Piloo
           </span>
         </a>
-        <SiteNav>
+        <SiteNav
+          ink={sections.map(({ id, number, title }) => (
+            <span key={id} data-nav-ink-item className="nav-item">
+              <span className="nav-number">{number}</span>
+              <span className="nav-label">{title}</span>
+            </span>
+          ))}
+        >
           {sections.map(({ id, number, title }) => (
             <a key={id} href={`#${id}`} data-nav-item className="nav-item">
               <span className="nav-number">{number}</span>{" "}

@@ -1,10 +1,11 @@
 import { activeIndex, baselineShift, blockBox, blockEdges, layoutUnit, type Edges } from "./highlight-geometry";
 import { gsap, registerSetup } from "./motion-engine";
 
-// Sliding Highlight (TOOLKIT.md) on the header's navigation: one Red block behind the item of the
+// Sliding Highlight (TOOLKIT.md) on the header's navigation: one Red block over the item of the
 // section in view. It grows from the item's left edge, slides to the next item (its leading edge
 // first), and retracts to the left when the hero is back in view. The block moves by `transform`
-// alone; the text under it turns Black through two custom properties that hold its edges.
+// alone. The navigation's text stays plain text; a Black copy of it lies over the block and is
+// clipped to the block's edges, so the text inside the block is Black and the rest is untouched.
 
 /** Seconds, as in `DESIGN.md` (Effects, Sliding Highlight). */
 export const GROW = 0.45;
@@ -62,12 +63,13 @@ function capHeight(pen: CanvasRenderingContext2D, element: HTMLElement) {
 }
 
 /**
- * Arms the block behind `nav`'s links, one for each section in `ids`, in page order. `block` is the
+ * Arms the block over `nav`'s links, one for each section in `ids`, in page order. `block` is the
  * `aria-hidden` element the highlight moves; it is a child of the fixed header, whose left edge is
- * the window's, so every edge is a window position. Motion off places the block at once. Returns
- * the cleanup.
+ * the window's, so every edge is a window position. `ink` is the `aria-hidden` Black copy of the
+ * navigation that lies over the block, laid out as the navigation is; its clip is the block. Motion
+ * off places the block at once. Returns the cleanup.
  */
-export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids: readonly string[]) {
+export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ink: HTMLElement, ids: readonly string[]) {
   const header = block.parentElement!;
   const items = ids.flatMap((id) => {
     const section = document.getElementById(id);
@@ -84,6 +86,8 @@ export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids:
     /** Each item's block, as last measured, and the top and height all of them share. */
     let blocks: Edges[] = [];
     let box = { top: 0, height: 0 };
+    /** The copy's left edge in the window and its width, as last measured. */
+    let copy = { left: 0, width: 0 };
     /** Whether each section's top has passed the line in the middle of the viewport, as last read. */
     const passed = items.map(() => false);
     let active = -1;
@@ -101,6 +105,11 @@ export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids:
     probe.style.cssText = "display:inline-block;width:0;height:0";
     items[0].number.append(probe);
 
+    const setOffset = (value: string) => {
+      nav.style.setProperty("--ny", value);
+      ink.style.setProperty("--ny", value);
+    };
+
     /** Reads the boxes the browser laid the text out in, and works out every item's block from them. */
     const measure = () => {
       const dpr = devicePixelRatio || 1;
@@ -116,31 +125,28 @@ export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids:
           dpr,
         );
       });
-      // The text under the block turns dark from each part's own left edge.
-      for (const { number, label } of items) {
-        for (const part of [number, label]) {
-          part.style.setProperty("--x", `${part.getBoundingClientRect().left - origin.left}px`);
-        }
-      }
       // An item's top is the navigation's top, so the baseline holds whatever the item is doing.
-      // The text's own baseline is put on a whole device pixel (`--ny` moves the navigation by the
-      // difference), and the block is centred on the capitals standing on it.
-      nav.style.setProperty("--ny", "0px");
+      // The text's own baseline is put on a whole device pixel (`--ny` moves the navigation, and
+      // the copy with it, by the difference), and the block is centred on the capitals standing on it.
+      setOffset("0px");
       const { link, label } = items[0];
       const baseline = layoutUnit(
         nav.getBoundingClientRect().top - origin.top + (probe.getBoundingClientRect().top - link.getBoundingClientRect().top),
       );
       const shift = baselineShift(baseline, dpr);
-      nav.style.setProperty("--ny", `${shift}px`);
+      setOffset(`${shift}px`);
       box = blockBox(baseline + shift, capHeight(pen, label), dpr);
+      const { left, width } = ink.getBoundingClientRect();
+      copy = { left: left - origin.left, width };
     };
 
     const render = () => {
       const width = Math.max(0, edges.right - edges.left);
       block.toggleAttribute("data-shown", width > GONE);
       block.style.transform = `translate(${edges.left}px, ${box.top}px) scale(${width / BASE_WIDTH}, ${box.height / BASE_HEIGHT})`;
-      nav.style.setProperty("--hl-l", `${edges.left}px`);
-      nav.style.setProperty("--hl-r", `${edges.right}px`);
+      // The copy shows through a window with the block's edges (the copy's own box starts at `copy.left`).
+      // The window is tall enough to hold an item that is still dropping in.
+      ink.style.clipPath = `inset(-30px ${copy.width - (edges.right - copy.left)}px -30px ${edges.left - copy.left}px)`;
     };
 
     /** The final state: the block where it belongs for `index`, at once. */
@@ -204,7 +210,7 @@ export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids:
     document.fonts.addEventListener("loadingdone", sync);
     addEventListener("resize", sync);
     const sizes = new ResizeObserver(sync);
-    [nav, ...items.flatMap(({ link, number, label }) => [link, number, label])].forEach((e) => sizes.observe(e));
+    [nav, ink, ...items.flatMap(({ link, number, label }) => [link, number, label])].forEach((e) => sizes.observe(e));
     // A media query on the current ratio reports a change of it, and is armed again for the new one.
     let scaling: MediaQueryList;
     const scalingChanged = () => {
@@ -231,9 +237,9 @@ export function setupSlidingHighlight(nav: HTMLElement, block: HTMLElement, ids:
       block.removeAttribute("data-shown");
       block.removeAttribute("data-moving");
       nav.removeAttribute("data-highlight");
-      nav.style.removeProperty("--hl-l");
-      nav.style.removeProperty("--hl-r");
       nav.style.removeProperty("--ny");
+      ink.style.removeProperty("--ny");
+      ink.style.removeProperty("clip-path");
     };
   });
 }
