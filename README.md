@@ -8,7 +8,7 @@ Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the app
 
 ## Install
 
-Node.js on its active LTS line, the version named in `engines.node` of `package.json`. The commands are in the Commands table of [CLAUDE.md](CLAUDE.md).
+Node.js on its active LTS line, the version named in `engines.node` of `package.json`. Run `npx playwright install chromium` once before the end-to-end and performance tests. The commands are in the Commands table of [CLAUDE.md](CLAUDE.md).
 
 ## Usage
 

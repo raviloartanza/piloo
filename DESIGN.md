@@ -19,7 +19,7 @@ Piloo, read as it is spelled: the PO's own nickname, so the portfolio carries th
 ### Logo
 
 - `piloo_black.svg` on light backgrounds, `piloo_white.svg` on dark backgrounds, from the workspace's `logos/` folder.
-- Icon background: Black (`#120E0C`), with `piloo_white.svg` on it.
+- Icon background: Black (`#120E0C`), with `piloo_white.svg` on it. The icons keep the logo's cells on whole pixels: the favicon sets the logo at 3/4 of its width, centred (12 px at 16 px, in cells of 3 px), since a larger logo would be cut by the rounded corners; the iOS icon at 2/3 of its width (a margin of one sixth); the link preview image as a centred 360 px square.
 - Beside the logo (header, footer, loader title bar), the name is set as the wordmark PILOO in Antonio 700, uppercase, in the same White, its cap height 60% of the logo's height.
 
 ## Theme and Art Direction

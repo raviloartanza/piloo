@@ -18,6 +18,13 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 | Lint | `npm run lint` |
 | Typecheck | `npm run typecheck` |
 | Build | `npm run build` |
+| Derive icons | `npm run icons` |
+
+- `test:e2e` and `test:perf` run against the build: run `npm run build` first. Each starts the standalone build itself (`npm start`, with `HOSTNAME` and `PORT`).
+- Run `npx playwright install chromium` once. Playwright's Chromium also serves Lighthouse.
+- `npm run icons` derives the icons again from `public/piloo_white.svg` into `src/app/` ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Icon set). Run it after the PO replaces a logo file.
+- `npm run dev` sends no Content Security Policy, because `next dev` needs `eval`; only a build sends it.
+- Impeccable's detector and `shot` need `IMPECCABLE_BROWSER` set to an executable that starts Playwright's Chromium with `--no-sandbox`, for example a one-line script `exec <path> --no-sandbox "$@"`, where `<path>` is `chromium.executablePath()` from `@playwright/test`. Chromium does not start on this machine without the flag.
 
 ## Code conventions
 
