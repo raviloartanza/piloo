@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { entrances, placeHeading, recordEntrances, scrollByViewport, scrollGently, titleOpacity } from "./support";
+import type { Page } from "@playwright/test";
+import { entrances, expect, placeHeading, recordEntrances, scrollByViewport, scrollGently, test, titleOpacity } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },

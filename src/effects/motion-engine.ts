@@ -168,16 +168,40 @@ export type SetupArgs = {
   ctx: gsap.Context;
 };
 
+// While the loader runs, the root carries `data-loader` (set by `pre-paint.ts`) and the page behind
+// it is closed: no setup starts, so no entrance plays unseen. The loader opens the page when the
+// visitor launches it, or when motion goes off or an uncaught error shows every final state.
+
+/** Whether the page is open: the loader is not running, or was never due. */
+export const pageOpen = () => !root().hasAttribute("data-loader");
+
+const waitingForPage = new Set<() => void>();
+
+/** Opens the page: the setups that waited for it start, in the order they were registered. */
+export function openPage() {
+  root().removeAttribute("data-loader");
+  const starts = [...waitingForPage];
+  waitingForPage.clear();
+  starts.forEach((start) => start());
+}
+
 /**
  * Registers an effect's setup. It runs now and again each time the FX switch or the preference
  * changes; GSAP reverts what the previous run made first. Returns the cleanup to call on unmount.
+ * The first run waits until the page is open, unless the setup is `early`, as the loader's own is.
  */
-export function registerSetup(setup: (args: SetupArgs) => void | (() => void)) {
+export function registerSetup(setup: (args: SetupArgs) => void | (() => void), { early = false } = {}) {
   const media = gsap.matchMedia();
-  media.add({ reduce: REDUCED, ok: "(prefers-reduced-motion: no-preference)" }, (ctx) =>
-    setup({ anim: !!ctx.conditions?.ok && root().dataset.fx !== "off", ctx }),
-  );
-  return () => media.revert();
+  const start = () =>
+    media.add({ reduce: REDUCED, ok: "(prefers-reduced-motion: no-preference)" }, (ctx) =>
+      setup({ anim: !!ctx.conditions?.ok && root().dataset.fx !== "off", ctx }),
+    );
+  if (early || pageOpen()) start();
+  else waitingForPage.add(start);
+  return () => {
+    waitingForPage.delete(start);
+    media.revert();
+  };
 }
 
 // ---- entrances on scroll
