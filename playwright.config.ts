@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { portFromEnv } from "./scripts/test-port.ts";
 
 /** The three sizes every test runs at (`STACK.md`, Quality bar). */
 const projects = [
@@ -7,7 +8,8 @@ const projects = [
   { name: "phone", viewport: { width: 390, height: 844 }, touch: true },
 ];
 
-const port = 3100;
+/** Port 3100 unless `E2E_PORT` names another, so worktrees can run this suite side by side. */
+const port = portFromEnv("E2E_PORT", 3100);
 
 export default defineConfig({
   testDir: "e2e",
