@@ -84,7 +84,7 @@ The loader uses Red as its only accent; Orange does not appear in it.
 | Bubbles | JetBrains Mono | 17 px; the role bubble 14 px below 1024 px | 500 | 1 | Role bubble and cat bubbles |
 | Labels, nav, numbers | Departure Mono | 11 to 13 px | 400 | 1 to 1.5 | Uppercase, letter-spacing 0.08 to 0.14 em |
 | Wordmark | Antonio | Cap height 60% of the logo | 700 | 1 | Uppercase, letter-spacing 0.08 em; only beside the logo |
-| Terminal | JetBrains Mono | Whole-pixel character cell of 5 to 11 px | 400 | Font's own | Loader only |
+| Terminal | Departure Mono | Whole-pixel character cell of 5 to 11 px | 400 | Font's own | Loader only; the frame, the banner, and the progress cells are drawn as rectangles on a whole-device-pixel grid, not as box-drawing or block glyphs |
 
 Fonts are self-hosted WOFF2 files, Latin subset: Pixelify Sans 400 and 700, Departure Mono 400, JetBrains Mono 400, 500, and 700, Antonio 700.
 
