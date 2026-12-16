@@ -12,6 +12,7 @@
 | Runtime and packages | Node.js active LTS, npm | Workspace standard |
 | Unit and component tests | Vitest | Workspace standard |
 | End-to-end tests | Playwright | Workspace standard |
+| Performance checks | Lighthouse CI | Workspace standard |
 | Static checks | ESLint, `tsc --noEmit` | Workspace standard |
 | Repository and CI | GitHub, GitHub Actions | Workspace standard |
 | Hosting | This machine through Cloudflare, as the main application at `piloo.site` | Workspace standard |
@@ -31,6 +32,7 @@ No outside service, database, or secret is used.
 - **Loader and rift:** client components shown only when the root says the loader plays; the loader hands its last frame to the rift, and the rift removes both when the page is open.
 - **Sections:** Header, Hero, Projects, Skills, Contacts, Footer. Each is a server component for its markup and content, with client islands only for its interactive parts (carousel, dialogs, FX switch, clock, contact links).
 - **Content loader:** reads and validates `content/` at build time and hands typed data to the sections. Invalid content fails the build with the file and field named.
+- **Loading order:** the first paint needs only the page shell, the server-rendered sections, and the loader. The Three.js scene (background and cat) is its own chunk, loaded after first paint, so the loader and the hero's text never wait for it, and the cat's model and rig load only on the laptop. Modules of effects that need a hovering pointer (Thinking Orb Cursor, Magnetic Button, Tilt Card, Text Scramble, and the hover forms of Pixel Transition and Stripe Wipe) load only under `(hover: hover) and (pointer: fine)`. Reason: prototype E, shipped as one 258 KB compressed bundle evaluated before the page settled, scored 100 on Lighthouse's desktop preset but about 76 on its mobile preset, under the Quality bar's 90 (`STACK.md`).
 - **Icon set:** a script derives the favicon, iOS icon, and link preview image from `logos/piloo_white.svg` on Black (`STACK.md`, Project conventions).
 
 ## Data Model
@@ -64,8 +66,8 @@ None: the site has no server route and calls no outside API. Outbound links open
 
 - **Unit (Vitest):** content validation (every rule, with a failing example each), the progress glide and timing helpers of the loader, the geometry helpers of the Sliding Highlight, the Typewriter's sequencing, the motion state rules (FX persistence, reduced motion, loader once per tab), and the contact link assembly.
 - **Component (Vitest):** each section renders its content from fixture data, including the empty project slot and a filled one.
-- **End-to-end (Playwright, against the build):** the loader runs, waits, and launches by click, tap, and Enter; a second load in the same tab skips it; reduced motion and FX off show every final state with no loader; keyboard reaches every control in order and dialogs trap and return focus; the carousel moves by drag, swipe, and arrow keys; contact links open the right addresses; no layout shift after content appears; screenshots at device scale factors 1, 1.25, and 1.5 show no seams in the loader, the nav highlight covering each label, and the hero name not moving after its entrance; with JavaScript off every section's content is present.
-- **Performance:** a Playwright performance trace after launch reports no task longer than 50 ms during the rift, the hero entrance, and a scroll through the page (NFR-05).
+- **End-to-end (Playwright, against the build),** every test at the three sizes of the Quality bar (`STACK.md`): the loader runs, waits, and launches by click, tap, and Enter; a second load in the same tab skips it; reduced motion and FX off show every final state with no loader; keyboard reaches every control in order and dialogs trap and return focus; the carousel moves by drag, swipe, and arrow keys; contact links open the right addresses; no layout shift after content appears; screenshots at device scale factors 1, 1.25, and 1.5 show no seams in the loader, the nav highlight covering each label, and the hero name not moving after its entrance; with JavaScript off every section's content is present; on the tablet and the phone the cat is absent, the native cursor stays, and hover effects do not run.
+- **Performance:** `test:perf` runs Lighthouse CI on the page as the Quality bar says, on the mobile and desktop presets. Beyond it, a Playwright performance trace after launch reports no task longer than 50 ms during the rift, the hero entrance, and a scroll through the page (NFR-05).
 
 ## Directory Structure
 

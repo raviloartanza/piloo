@@ -6,7 +6,7 @@
 
 ### Name
 
-Piloo, said "PEE-loo": the PO's own nickname, so the portfolio carries the name people already call them by.
+Piloo, read as it is spelled: the PO's own nickname, so the portfolio carries the name people already call them by.
 
 ### Personality
 
@@ -58,11 +58,11 @@ The loader uses Red as its only accent; Orange does not appear in it.
 | Role | Typeface | Size | Weight | Line height | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Hero name | Pixelify Sans | `clamp(104px, 17.4vw, 268px)`; below 1024 px `clamp(96px, 39vw, 420px)` | 700 | 0.84 | Red hard shadow of 0.05 em |
-| Section title | Pixelify Sans | `clamp(44px, 5.2vw, 76px)`; 44 px below 560 px | 700 | 1 | |
-| Tagline | JetBrains Mono | `clamp(19px, 1.9vw, 28px)` | 500 | 1.34 | Letter-spacing −0.02 em, at most 21 em wide |
+| Section title | Pixelify Sans | `clamp(44px, 5.2vw, 76px)`; 44 px on the phone | 700 | 1 | |
+| Tagline | JetBrains Mono | `clamp(19px, 1.9vw, 28px)`; below 1024 px `clamp(22px, 5.6vw, 38px)` | 500 | 1.34 | Letter-spacing −0.02 em, at most 21 em wide (16 em below 1024 px) |
 | Body | JetBrains Mono | 15 px | 400 | 1.6 | |
 | Buttons | JetBrains Mono | 13 px | 700 | 1 | Uppercase, letter-spacing 0.06 em |
-| Bubbles | JetBrains Mono | 17 px | 500 | 1 | Role bubble and cat bubbles |
+| Bubbles | JetBrains Mono | 17 px; the role bubble 14 px below 1024 px | 500 | 1 | Role bubble and cat bubbles |
 | Labels, nav, numbers | Departure Mono | 11 to 13 px | 400 | 1 to 1.5 | Uppercase, letter-spacing 0.08 to 0.14 em |
 | Wordmark | Antonio | Cap height 60% of the logo | 700 | 1 | Uppercase, letter-spacing 0.08 em; only beside the logo |
 | Terminal | JetBrains Mono | Whole-pixel character cell of 5 to 11 px | 400 | Font's own | Loader only |
@@ -71,14 +71,16 @@ Fonts are self-hosted WOFF2 files, Latin subset: Pixelify Sans 400 and 700, Depa
 
 ## Layout and Spacing
 
-- **Content width:** `min(1280px, 100% − 64px)`; `100% − 40px` on narrow screens.
-- **Header:** 56 px tall, fixed. The navigation sits at the true centre of the window from 1021 px; the clock hides below 1180 px.
-- **Breakpoints:** 1180 px, 1100 px, 1024 px (the cat shows only at 1024 px and wider), 1021 px, 900 px, 560 px.
+Laptop first: the page is designed at 1440 × 900 and adapts at the widths of the workspace Quality bar (`STACK.md`): the laptop from 1024 px, the tablet from 768 to 1023 px, the phone below 768 px. Type, colours, and effects stay the same on all three; the layout and the way into a feature change. The page works from 360 px wide.
+
+- **Laptop (1024 px and wider).** Content width `min(1280px, 100% − 64px)`. The header is one row, 56 px tall and fixed: logo and wordmark on the left, the navigation at the true centre of the window, the clock and FX switch on the right; the clock shows from 1180 px, where it has room beside the centred navigation. The hero has two columns: name, role bubble, tagline, and buttons on the left, the cat on the right. Skill groups, the skill dialog, and the footer's top row are two columns from 1100 px and one column below. Project cards are 16:10.
+- **Tablet (768 to 1023 px).** Content width `100% − 40px`. The header has two rows, 96 px in all: logo and wordmark with the FX switch on the first, the navigation spread across the second; no clock. The hero is one column with the larger name and the smaller role bubble (Typography), and no cat (Effects, Virtual Pet). Project cards are `min(80vw, 720px)` wide and their panel covers 62% of the card. Skill groups, the skill dialog, and the footer's top row are one column.
+- **Phone (below 768 px).** As the tablet, and: 14 px header padding with 11 px labels; skill cards in columns at least 104 px wide; the level bar under the Projects heading is hidden while the counter stays; project cards are 9:14 and 84vw wide, their panel covers 64% with smaller type; contact rows stack the label over the address with the icon on the right.
 - **Spacing:** multiples of 2 px, mostly 4, 8, 12, 14, 18, 20, 24, 28, 38, and 40 px; 20 px between a section's legend or counter and its content.
 - **Radii:** none; every corner is square.
 - **Borders:** 2 px solid White or Line; dashed for empty states.
 - **Shadows:** hard offsets with no blur: 4 px 4 px in Line on buttons (6 px on hover, 0 when pressed), 3 px 3 px in Line dim on small panels.
-- **Project cards:** 16:10, a 38 px top bar with a dashed bottom border; on narrow screens `min(80vw, 720px)` wide.
+- **Project cards:** a 38 px top bar with a dashed bottom border.
 
 ## Interface Components
 
@@ -98,44 +100,45 @@ Fonts are self-hosted WOFF2 files, Latin subset: Pixelify Sans 400 and 700, Depa
 ## Motion
 
 - **Entrances:** 0.5 to 0.9 s on `power3.out` or `expo.out`; bars on `power2.inOut`; no `steps()` and no `clip-path` sweeps; parts of a unit overlap.
-- **Hover and focus responses:** 0.15 to 0.35 s on `power2.out`.
+- **Hover and focus responses:** 0.15 to 0.35 s on `power2.out`. Effects that need a hovering pointer run only under `(hover: hover) and (pointer: fine)`; a touch screen gets the counterpart in the last column of Effects.
 - **Sequence after launch:** the rift (3.7 to 4.4 s), a 200 ms beat with only the background, then the header and hero as one timeline of about 1.15 s, the cat landing within about 1 s.
 - **Once:** each element's entrance plays once per visit, when its top reaches 88% of the viewport; an element scrolled past at speed shows its final state.
 - **FX off and reduced motion:** every element shows its final state at once; the loader and the rift are skipped; the background draws a still frame and redraws only on scroll; the role bubble shows "UI/UX Designer" with no cursor; the cat sits still; the native cursor returns under reduced motion, while FX off keeps the orb with no swirl or burst.
 
 ## Effects
 
-<!-- The effects this application uses, by their names in the workspace's TOOLKIT.md, which holds what each one is, which tools build it, and how. Never describe an effect or its tools here: write only where this application uses it and the settings that are its own (colours, timing, intensity). Several effects on one element or one moment are one row, their names joined by `+`, with their order and timing under Settings. An effect missing from TOOLKIT.md is listed here only once the Tech Lead has tried it in a prototype, the PO has approved it, and its entry is in TOOLKIT.md. -->
+<!-- The effects this application uses, by their names in the workspace's TOOLKIT.md, which holds what each one is, which tools build it, and how. Never describe an effect or its tools here: write only where this application uses it and the settings that are its own (colours, timing, intensity). Several effects on one element or one moment are one row, their names joined by `+`, with their order and timing under Settings. The last column says what the effect becomes on a tablet and a phone: the same, its touch counterpart, or the lighter form its entry gives (the workspace's STACK.md, Quality bar). An effect missing from TOOLKIT.md is listed here only once the Tech Lead has tried it in a prototype, the PO has approved it, and its entry is in TOOLKIT.md. -->
 
-| Effect | Where it is used | Settings |
-| --- | --- | --- |
-| Terminal Boot Loader | First page load of each tab session | Black veil at 76% over the live background, 1 px scanlines every 4 px at 3% White. Commands: `guest@piloo:~$ ./piloo.sh --version`, dim answer `piloo v1.0.0`, a gap of about one row, then `./piloo.sh --start`. Banner PILOO, glyphs `# % @ * + =` in Red at 50% and 100%, at most one swap per 56 ms, 220 ms flicker, 160 ms lock, 110 ms shadow, each letter starting at 60% of the one before. Divider `├─┤` row, then `P o r t f o l i o` centred. Progress 5.0 s. Launch line `ready to launch.`: underline, White on focus, Red on hover. Red is the only accent. `ready to launch.` starts typing at about 10.1 s. |
-| Pixel Transition | After the loader (rift form); Explore, hero Start a project, and Contacts Start a project (button form) | Rift: 12 px blocks, crack from the centre of the loader's last frame, open at 3.7 to 4.4 s, heat bands White, Orange, Red. Buttons: about 7 px cells from the bottom-left corner, 0.33 s; Orange cells under a Black label on Red buttons; White cells with a Black label copy on the outlined button. |
-| Sliding Highlight | Header navigation | Red block, Black text inside it, 23 px tall, 10 px room each side; grow 0.45 s, slide 0.32 s leading and 0.36 s trailing after 0.09 s, retract to the left over 0.4 s when the hero is back in view. |
-| Text Scramble | Hover on nav labels, footer links, and the FX label | Glyphs from Departure Mono. |
-| Masked Rise | Hero name "Piloo"; hero tagline | Letters 0.7 s `expo.out`, 55 ms apart, Red shadow sliding to 0.05 em over 0.5 s; tagline lines 0.7 s, 70 ms apart, starting at 0.22 s. |
-| Typewriter | Hero role bubble | Roles in order: UI/UX Designer, Site Reliability Engineer, Post Sales Engineer. Typing 40 to 85 ms a letter, hold 2.4 s, erasing 28 ms a letter, 0.3 s gap. Red block cursor 7 × 15 px. The bubble pops in over 0.55 s at 0.64 s. |
-| Magnetic Button | Explore, hero Start a project, Contacts Start a project | Fine pointers only. |
-| Virtual Pet | Hero, beside the name, at 1024 px and wider | A voxel Scottish Fold cat, voxel size from the hero's height (3 to 12 px). Hop-in 200 ms after the rift, ends within 1 s. Behaviours: sit, stare, slow blink, look, groom, yawn, stretch, loaf, play, meow, startled, purr, walk, sleep; it walks home; a click picks a random reaction other than yawn and sleep. Bubbles: look "Mrrp?", play "Mrrp!", meow "Meow", startled "!", purr "Prrr", sleep "Zzz…", stare "…" or "*stares*", slow blink a pixel heart or "*blink*", groom "Mlem" or "*lick lick*", yawn "Hwaaa…" or "*yawn*", stretch "Nnngh~" or "*streeetch*", loaf "Comfy." or "*loafing*", walk "*trot trot*" or "Patrol.", waking "Hm…?" or "*rubs eyes*"; never the same line twice in a row. |
-| Interactive Shader Background + 1-Bit Dithering + ASCII Effect + Interactive Particle Field + Parallax + Shooting Star | The whole site, behind every section | Far layer: noise dithered on 2 px cells at 15% opacity; under the pointer's trail (radius 56 px) the dither turns into ASCII on 8 × 14 cells. Middle layer: ASCII field on 9 × 16 cells, ramp ` .:-=+*#%@`, 11% opacity, about 6% of cells Red. Near layer: 660 particles, pushed by the pointer within 112 px. Shooting stars: at most 3 in flight, 1 to 3 s apart, 11 to 21 degrees below horizontal heading to the lower left, 3.7 to 4.6 s, tails 170 to 260 px from White to Orange. Every layer shifts with scroll and pointer. |
-| 1-Bit Dithering | Contacts panel | 4 px cells in Dither A and Dither B, about 22 frames a second while in view, a soft glow under the pointer, still during the panel's entrance. |
-| Thinking Orb Cursor | Every page, fine pointers only | 96 px, 64 particles, one turn every 9 s, ring of 22 px over clickables. Labels: Go, Press, Write, Email, Chat, Follow, Close. Colours White, Ink dim, Red, Orange. |
-| Block Reveal | Projects, Skills, and Contacts headings | Red block, grow 0.36 s, retract 0.46 s; the section number counts up in its Red badge over 0.5 s. |
-| Swipe Carousel + Tilt Card | Projects | Ten slots; the counter `01 / 10` (both numbers the same size) and the level bar sit under the heading, 20 px above the carousel. Slots tilt at most 6 degrees; a filled slot tilts together with its open panel, holding still while the pointer is on a link or the close button. |
-| Stagger Reveal | Skills grid | Group by group; cards from 36 px above the grid's top centre, 60 ms apart (spread at most 0.5 s), turned 3 to 8 degrees, landing in 0.75 s; level blocks 90 ms apart. |
-| Tilt Card + Card Flip | Skill cards and the skill dialog | Cards tilt at most 8 degrees. Flip and move on `cubic-bezier(.22, .8, .24, 1)`; the open card tilts at most 6 degrees with a faint glare once the flip has landed. |
-| Stripe Wipe | Contacts rows | 12 White strips, 11 ms apart, 0.18 s each. |
-| Line Drawing | Project slots (2 px frame) and the Contacts panel (1 px frame) | Sides 0.11 s apart, 0.5 s each (0.6 s on Contacts), then the real border takes over in 0.35 s. |
-| Entrance Choreography | Every element except the background | Header rule 0.7 s; nav items drop 12 px over 0.55 s, 50 ms apart; the clock rolls its digits over 0.5 s; buttons build frame, fill, label, shadow; project slots slide 90 px over 0.9 s, 0.1 s apart; ASCII numbers type on over 0.9 s; the counter counts over 0.7 s; Contacts statement lines rise, links slide 56 px, 0.1 s apart; footer rule 0.8 s, then its parts rise; dividers print over 0.9 s (0.7 s in the hero). |
+| Effect | Where it is used | Settings | Tablet and phone |
+| --- | --- | --- | --- |
+| Terminal Boot Loader | First page load of each tab session | Black veil at 76% over the live background, 1 px scanlines every 4 px at 3% White. Commands: `guest@piloo:~$ ./piloo.sh --version`, dim answer `piloo v1.0.0`, a gap of about one row, then `./piloo.sh --start`. Banner PILOO, glyphs `# % @ * + =` in Red at 50% and 100%, at most one swap per 56 ms, 220 ms flicker, 160 ms lock, 110 ms shadow, each letter starting at 60% of the one before. Divider `├─┤` row, then `P o r t f o l i o` centred. Progress 5.0 s. Launch line `ready to launch.`: underline, White on focus, Red on hover. Red is the only accent. `ready to launch.` starts typing at about 10.1 s. | Same, in the narrower frame where the wide one does not fit; a tap launches. |
+| Pixel Transition | After the loader (rift form); Explore, hero Start a project, and Contacts Start a project (button form) | Rift: 12 px blocks, crack from the centre of the loader's last frame, open at 3.7 to 4.4 s, heat bands White, Orange, Red. Buttons: about 7 px cells from the bottom-left corner, 0.33 s; Orange cells under a Black label on Red buttons; White cells with a Black label copy on the outlined button. | Rift the same. Buttons: no fill on touch, which has no hover. |
+| Sliding Highlight | Header navigation | Red block, Black text inside it, 23 px tall, 10 px room each side; grow 0.45 s, slide 0.32 s leading and 0.36 s trailing after 0.09 s, retract to the left over 0.4 s when the hero is back in view. | Same, on the header's second row. |
+| Text Scramble | Hover on nav labels, footer links, and the FX label | Glyphs from Departure Mono. | None on touch: the labels stay still. |
+| Masked Rise | Hero name "Piloo"; hero tagline | Letters 0.7 s `expo.out`, 55 ms apart, Red shadow sliding to 0.05 em over 0.5 s; tagline lines 0.7 s, 70 ms apart, starting at 0.22 s. | Same; the tagline rises by the lines it wraps to. |
+| Typewriter | Hero role bubble | Roles in order: UI/UX Designer, Site Reliability Engineer, Post Sales Engineer. Typing 40 to 85 ms a letter, hold 2.4 s, erasing 28 ms a letter, 0.3 s gap. Red block cursor 7 × 15 px. The bubble pops in over 0.55 s at 0.64 s. | Same, in the smaller bubble (Typography). |
+| Magnetic Button | Explore, hero Start a project, Contacts Start a project | Fine pointers only. | None on touch: a plain button. |
+| Virtual Pet | Hero, beside the name, at 1024 px and wider | A voxel Scottish Fold cat, voxel size from the hero's height (3 to 12 px). Hop-in 200 ms after the rift, ends within 1 s. Behaviours: sit, stare, slow blink, look, groom, yawn, stretch, loaf, play, meow, startled, purr, walk, sleep; it walks home; a click picks a random reaction other than yawn and sleep. Bubbles: look "Mrrp?", play "Mrrp!", meow "Meow", startled "!", purr "Prrr", sleep "Zzz…", stare "…" or "*stares*", slow blink a pixel heart or "*blink*", groom "Mlem" or "*lick lick*", yawn "Hwaaa…" or "*yawn*", stretch "Nnngh~" or "*streeetch*", loaf "Comfy." or "*loafing*", walk "*trot trot*" or "Patrol.", waking "Hm…?" or "*rubs eyes*"; never the same line twice in a row. | Left out: the stacked name leaves no room beside it (awaiting the PO's decision). |
+| Interactive Shader Background + 1-Bit Dithering + ASCII Effect + Interactive Particle Field + Parallax + Shooting Star | The whole site, behind every section | Far layer: noise dithered on 2 px cells at 15% opacity; under the pointer's trail (radius 56 px) the dither turns into ASCII on 8 × 14 cells. Middle layer: ASCII field on 9 × 16 cells, ramp ` .:-=+*#%@`, 11% opacity, about 6% of cells Red. Near layer: 660 particles, pushed by the pointer within 112 px. Shooting stars: at most 3 in flight, 1 to 3 s apart, 11 to 21 degrees below horizontal heading to the lower left, 3.7 to 4.6 s, tails 170 to 260 px from White to Orange. Every layer shifts with scroll and pointer. | Same layers. Touch: no pointer trail and no particle push; scroll parallax only. Phone: when the performance budget needs it, fewer particles (never below 330) and a canvas pixel ratio of at most 1.5. |
+| 1-Bit Dithering | Contacts panel | 4 px cells in Dither A and Dither B, about 22 frames a second while in view, a soft glow under the pointer, still during the panel's entrance. | Same, without the glow on touch. |
+| Pixel Icons | Explore, both Start a project buttons, the contact rows and the footer's contact links, the close buttons, the cat's slow-blink bubble | 12 × 12 grid (the heart 7 × 6), 1.05 em, in the label's colour. Down arrow on Explore; north-east arrow on Start a project and every contact link; cross on the project panel's and the skill dialog's close buttons; heart in the cat's bubble. On a contact row the arrow shifts 3 px up and right over 0.2 s on hover and focus. | Same; no shift on touch, which has no hover. |
+| Thinking Orb Cursor | Every page, fine pointers only | 96 px, 64 particles, one turn every 9 s, ring of 22 px over clickables. Labels: Go, Press, Write, Email, Chat, Follow, Close. Colours White, Ink dim, Red, Orange. | None: touch has no cursor. |
+| Block Reveal | Projects, Skills, and Contacts headings | Red block, grow 0.36 s, retract 0.46 s; the section number counts up in its Red badge over 0.5 s. | Same. |
+| Swipe Carousel + Tilt Card | Projects | Ten slots; the counter `01 / 10` (both numbers the same size) and the level bar sit under the heading, 20 px above the carousel. Slots tilt at most 6 degrees; a filled slot tilts together with its open panel, holding still while the pointer is on a link or the close button. | Swipe with native touch momentum; slots stay flat on touch. |
+| Stagger Reveal | Skills grid | Group by group; cards from 36 px above the grid's top centre, 60 ms apart (spread at most 0.5 s), turned 3 to 8 degrees, landing in 0.75 s; level blocks 90 ms apart. | Same, into the narrower grid. |
+| Tilt Card + Card Flip | Skill cards and the skill dialog | Cards tilt at most 8 degrees. Flip and move on `cubic-bezier(.22, .8, .24, 1)`; the open card tilts at most 6 degrees with a faint glare once the flip has landed. | Cards stay flat on touch; a tap flips a card open as a click does. |
+| Stripe Wipe | Contacts rows | 12 White strips, 11 ms apart, 0.18 s each. | None on touch: the rows keep their pressed state only. |
+| Line Drawing | Project slots (2 px frame) and the Contacts panel (1 px frame) | Sides 0.11 s apart, 0.5 s each (0.6 s on Contacts), then the real border takes over in 0.35 s. | Same. |
+| Entrance Choreography | Every element except the background | Header rule 0.7 s; nav items drop 12 px over 0.55 s, 50 ms apart; the clock rolls its digits over 0.5 s; buttons build frame, fill, label, shadow; project slots slide 90 px over 0.9 s, 0.1 s apart; ASCII numbers type on over 0.9 s; the counter counts over 0.7 s; Contacts statement lines rise, links slide 56 px, 0.1 s apart; footer rule 0.8 s, then its parts rise; dividers print over 0.9 s (0.7 s in the hero). | Same; the nav items drop on the header's second row. |
 
 ## Accessibility
 
 - **Level:** WCAG 2.2 AA.
 - **Contrast:** at least 4.5:1 for text and 3:1 for large text and controls, in every state: White on Black, Black on Red and on Orange, Red text on Panel (5.43:1 in the loader).
-- **Keyboard:** every control is a native link or button in reading order; Tab reaches the navigation, the FX switch, every button, each project slot and skill card, each dialog's close button, and the cat. Dialogs trap focus, close with Escape, and return focus to their card. Focus entering a section shows its final state at once.
+- **Keyboard:** every control is a native link or button in reading order; Tab reaches the navigation, the FX switch, every button, each project slot and skill card, each dialog's close button, and the cat on the laptop. Dialogs trap focus, close with Escape, and return focus to their card. Focus entering a section shows its final state at once.
 - **Screen readers:** decorative canvases and animated copies are `aria-hidden`; the hero name is labelled "Piloo"; a visually hidden line lists all three roles; the active nav link has `aria-current="location"`; the loader reports progress through a visually hidden progressbar; skill levels and section numbers exist as text.
 - **Motion:** the FX switch and the reduced-motion preference behave as Motion says; nothing flashes more than three times a second.
-- **Without script:** every section, link, and contact shows and works.
+- **Without script:** every section and link shows and works, and each contact channel shows as readable text.
 
 ## Voice and Tone
 

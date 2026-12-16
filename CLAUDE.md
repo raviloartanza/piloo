@@ -14,6 +14,7 @@ The workspace standard (`STACK.md`, Project conventions). The Tech Lead changes 
 | Run locally | `npm run dev` |
 | Test | `npm test` |
 | End-to-end test | `npm run test:e2e` |
+| Performance test | `npm run test:perf` |
 | Lint | `npm run lint` |
 | Typecheck | `npm run typecheck` |
 | Build | `npm run build` |
