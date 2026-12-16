@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrances, recordEntrances } from "./support";
+import { entrances, placeHeading, recordEntrances, scrollByViewport, scrollGently, titleOpacity } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },
@@ -7,16 +7,7 @@ const sections = [
   { id: "contacts", title: "Contacts", number: "03" },
 ] as const;
 
-/** Scrolls so the top of an element sits at `ratio` of the viewport's height, without animation. */
-async function scrollHeadingTo(page: Page, id: string, ratio: number) {
-  await page.evaluate(
-    ([target, at]) => {
-      const top = document.getElementById(target)!.getBoundingClientRect().top + scrollY;
-      scrollTo({ top: top - innerHeight * at, behavior: "instant" });
-    },
-    [`${id}-title`, ratio] as const,
-  );
-}
+const scrollHeadingTo = (page: Page, id: string, ratio: number) => placeHeading(page, id, "top", ratio);
 
 const unitStates = async (page: Page, id: string) => (await entrances(page))[id] ?? [];
 
@@ -58,7 +49,7 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
 });
 
 test.describe("Block Reveal", () => {
-  test("plays once for each heading, when its top reaches 88% of the viewport, with the number counting up", async ({ page }) => {
+  test("plays for each heading, when its top reaches 88% of the viewport, with the number counting up", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
     // Projects is in view when the page opens, so it plays at once.
@@ -85,7 +76,7 @@ test.describe("Block Reveal", () => {
       watch();
       Object.assign(window, { __watch: () => ({ numbers, blockSeen }) });
     });
-    await scrollHeadingTo(page, "skills", 0.84);
+    await scrollGently(page, 0.08);
     await expect.poll(() => unitStates(page, "skills")).toEqual(["run", "done"]);
     const seen = await page.evaluate(() => (window as unknown as { __watch: () => { numbers: string[]; blockSeen: boolean } }).__watch());
     expect(seen.blockSeen).toBe(true);
@@ -93,12 +84,6 @@ test.describe("Block Reveal", () => {
     expect(seen.numbers.at(-1)).toBe("02");
     expect(await page.locator("#skills-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     expect(await page.locator("#skills [data-block]").evaluate((e) => getComputedStyle(e).visibility)).toBe("hidden");
-
-    // It never plays again.
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    await scrollHeadingTo(page, "skills", 0.84);
-    await page.waitForTimeout(800);
-    expect(await unitStates(page, "skills")).toEqual(["run", "done"]);
   });
 
   test("takes about 0.8 s: the block grows over 0.36 s and retracts over 0.46 s", async ({ page }) => {
@@ -116,7 +101,8 @@ test.describe("Block Reveal", () => {
           if (state === "run") begin = performance.now();
           if (state === "done") resolve(performance.now() - begin);
         }).observe(host, { attributes: true, attributeFilter: ["data-entrance"] });
-        scrollTo({ top: scrollY + innerHeight * 0.2, behavior: "instant" });
+        // A hand on a wheel: 0.2 of a screen in five steps.
+        [0, 1, 2, 3, 4].forEach((step) => setTimeout(() => scrollBy({ top: innerHeight * 0.04, behavior: "instant" }), step * 50));
       });
     });
     // 0.36 + 0.46 s of tweens, plus frames; the upper bound leaves room for a loaded runner.
@@ -129,12 +115,17 @@ test.describe("Block Reveal", () => {
     await page.goto("/");
     await expect.poll(() => unitStates(page, "projects")).toEqual(["run", "done"]);
     await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    // Contacts is in view at the end of the jump: its final state, with no entrance played.
     await expect.poll(() => unitStates(page, "contacts")).toEqual(["done"]);
-    expect(await unitStates(page, "skills")).toEqual(["done"]);
-    for (const { id, number } of sections) {
-      expect(await page.locator(`#${id}-title`).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-      await expect(page.locator(`#${id} [data-count]`)).toHaveText(number);
-    }
+    expect(await titleOpacity(page, "contacts")).toBe("1");
+    await expect(page.locator("#contacts [data-count]")).toHaveText("03");
+    // Skills was passed and is wholly out of view: back at its start state, never played.
+    await expect.poll(() => titleOpacity(page, "skills")).toBe("0");
+    expect((await unitStates(page, "skills")).includes("run")).toBe(false);
+    // And a jump back to it shows it whole, again without playing.
+    await scrollByViewport(page, -1);
+    await expect.poll(() => unitStates(page, "skills")).toEqual(["done"]);
+    expect(await titleOpacity(page, "skills")).toBe("1");
   });
 
   test("fetches the scroll plugin only once the first screen has played and the visitor scrolls", async ({ page }) => {

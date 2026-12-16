@@ -1,12 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 import { FX_KEY } from "../src/effects/pre-paint.ts";
 
-/** The headings' `data-entrance` states each unit went through, in order, by unit name. */
+/** The `data-entrance` states each unit went through, in order, by unit name: `wait`, `run`, `done`. */
 export type Entrances = Record<string, string[]>;
 
 /**
  * Records every change of a unit's `data-entrance` attribute (`run` while it plays, `done` once its
- * final state shows), so a test can tell a played entrance from a final state set at once.
+ * final state shows, `wait` once it is back at its hidden start state), so a test can tell a played
+ * entrance from a final state set at once.
  */
 export async function recordEntrances(page: Page) {
   await page.addInitScript(() => {
@@ -14,9 +15,9 @@ export async function recordEntrances(page: Page) {
     (window as unknown as { __entrances: typeof seen }).__entrances = seen;
     const note = (element: Element) => {
       const name = element.getAttribute("data-unit");
-      const state = element.getAttribute("data-entrance");
-      if (!name || !state) return;
-      (seen[name] ??= []).push(state);
+      if (!name) return;
+      // A unit back at its hidden start state has no attribute: it waits.
+      (seen[name] ??= []).push(element.getAttribute("data-entrance") ?? "wait");
     };
     new MutationObserver((records) => {
       for (const record of records) note(record.target as Element);
@@ -45,3 +46,38 @@ export const rect = (page: Page, selector: string) =>
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height };
   });
+
+/**
+ * Scrolls, without animation, so that `edge` of a section's heading sits at `ratio` of the
+ * viewport's height. A test that goes on to scroll in small steps waits 300 ms first, so the move
+ * is not taken for the jump of the one before.
+ */
+export async function placeHeading(page: Page, id: string, edge: "top" | "bottom", ratio: number) {
+  await page.evaluate(
+    ([target, side, at]) => {
+      const box = document.getElementById(target)!.getBoundingClientRect();
+      scrollTo({ top: scrollY + (side === "top" ? box.top : box.bottom) - innerHeight * at, behavior: "instant" });
+    },
+    [`${id}-title`, edge, ratio] as const,
+  );
+}
+
+/** Scrolls by a share of the viewport's height, without animation: positive is down. */
+export const scrollByViewport = (page: Page, share: number) =>
+  page.evaluate((by) => scrollBy({ top: innerHeight * by, behavior: "instant" }), share);
+
+/**
+ * Scrolls by a share of the viewport's height in small steps, 50 ms apart, as a hand on a wheel
+ * does, so the page is not taken to have been scrolled past at speed.
+ */
+export async function scrollGently(page: Page, share: number) {
+  const steps = Math.max(1, Math.ceil(Math.abs(share) / 0.04));
+  for (let step = 0; step < steps; step++) {
+    await scrollByViewport(page, share / steps);
+    await page.waitForTimeout(50);
+  }
+}
+
+/** The computed opacity of a section's title. */
+export const titleOpacity = (page: Page, id: string) =>
+  page.locator(`#${id}-title`).evaluate((e) => getComputedStyle(e).opacity);

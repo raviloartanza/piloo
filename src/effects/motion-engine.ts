@@ -1,6 +1,7 @@
 import { gsap } from "gsap";
 import type { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FX_KEY } from "./pre-paint";
+import { stepFor, type Step } from "./replay";
 
 export { gsap };
 
@@ -72,9 +73,12 @@ export function setFx(on: boolean) {
 
 const played = new Set<string>();
 const finals = new Set<() => void>();
+// After an uncaught error nothing may wait hidden or return to its start state again.
+let failed = false;
 
 /** Runs every unit's final-state function, so nothing is left hidden. */
 function bail() {
+  failed = true;
   finals.forEach((final) => {
     try {
       final();
@@ -95,27 +99,38 @@ function guard() {
 }
 
 export type Unit = {
+  readonly host: HTMLElement;
+  /** Whether this unit has been shown at least once in this page load. */
+  readonly shown: boolean;
+  /** `wait` under the CSS start state, `run` while it plays, `done` once it shows its final state. */
+  readonly state: "wait" | "run" | "done";
   /** Shows the finished look at once. Safe to call again. */
   final(): void;
   /** Marks the host as playing, which ends its CSS start state. */
   begin(): void;
-  /** Whether this unit has been shown already in this visit. */
-  readonly shown: boolean;
+  /** Returns the unit to its hidden start state, as if it had not played; it stays remembered as shown. */
+  reset(): void;
+  /** Removes the unit's hooks. */
+  dispose(): void;
 };
 
 /**
  * An animated unit: a host element with a name. Its final state runs, besides at the end of its
- * entrance, when motion is off, on `focusin` inside it, when it is scrolled past, and on an
- * uncaught error. `finish` undoes whatever the entrance did to the unit's parts. The host carries
- * `data-entrance`: absent while it waits (the CSS start state), `run` while it plays, `done` after.
- * The returned `dispose` removes the unit's hooks.
+ * entrance, when motion is off, on `focusin` inside it, when it is reached at speed, and on an
+ * uncaught error. `finish` undoes whatever the entrance did to the unit's parts, and stops the
+ * entrance if it is still running. The host carries `data-entrance`: absent while it waits (the CSS
+ * start state), `run` while it plays, `done` after.
  */
-export function createUnit(name: string, host: HTMLElement, finish: () => void): Unit & { dispose(): void } {
+export function createUnit(name: string, host: HTMLElement, finish: () => void): Unit {
   guard();
   host.dataset.unit = name;
-  const unit = {
+  const unit: Unit = {
+    host,
     get shown() {
       return played.has(name);
+    },
+    get state() {
+      return (host.dataset.entrance as Unit["state"] | undefined) ?? "wait";
     },
     begin() {
       host.dataset.entrance = "run";
@@ -125,11 +140,15 @@ export function createUnit(name: string, host: HTMLElement, finish: () => void):
       host.dataset.entrance = "done";
       played.add(name);
     },
+    reset() {
+      finish();
+      delete host.dataset.entrance;
+    },
     dispose() {
       finals.delete(unit.final);
       host.removeEventListener("focusin", unit.final);
       // A unit cut short while playing waits again, under its CSS start state.
-      if (!played.has(name)) delete host.dataset.entrance;
+      if (unit.state === "run") unit.reset();
     },
   };
   finals.add(unit.final);
@@ -187,23 +206,26 @@ const fastJump = (trigger: ScrollTrigger) =>
   performance.now() - jumpedAt < 150 || Math.abs(trigger.getVelocity()) > 2200;
 
 export type ViewUnit = {
-  el: Element;
+  unit: Unit;
   /** Plays the entrance; `index` is the place among the units that arrived together. */
   play(index: number): void;
-  /** Shows the finished look at once. */
-  final(): void;
 };
 
+/** Scrolling down, a unit arrives when its top reaches this share of the viewport. */
 const REACH = 0.88;
+/** Scrolling up, it arrives when its bottom reaches this share. */
+const REACH_UP = 0.12;
 
 // The first screen needs GSAP's core and no plugin, so ScrollTrigger (18 kB compressed) is fetched
 // after the page has settled: at the first scroll, key press, or touch, or after a pause if the
 // visitor does nothing. It is the engine's only dynamic import.
 const SETTLE = 2500;
 let scrollTrigger: Promise<typeof ScrollTrigger> | undefined;
+let loaded: typeof ScrollTrigger | undefined;
 function loadScrollTrigger() {
   scrollTrigger ??= import("gsap/ScrollTrigger").then(({ ScrollTrigger: plugin }) => {
     gsap.registerPlugin(plugin);
+    loaded = plugin;
     return plugin;
   });
   return scrollTrigger;
@@ -226,63 +248,92 @@ function whenSettled(run: () => void) {
 }
 
 /**
- * Plays each unit once, when its top reaches 88% of the viewport. A unit already past that line
- * when this runs plays at once, or shows its final state when it is above the viewport. Units that
- * arrive together share a batch, and one passed in a jump shows its final state instead of playing.
- * Call it inside the setup's context; it returns what to call when the setup ends.
+ * Plays each unit each time it comes into view (`DESIGN.md`, Motion, Replay): scrolling down, when
+ * its top reaches 88% of the viewport; scrolling up, when its bottom reaches 12%. Once wholly out of
+ * view a unit returns to its hidden start state, so nothing vanishes in sight, and one reached in a
+ * jump shows its final state instead of playing. `replay.ts` holds the rules.
+ *
+ * Call it inside the setup's context. When the setup runs again, after the FX switch or the
+ * preference came back, what is in view keeps its final state and the rest returns to its start
+ * state. It returns what to call when the setup ends.
  */
 export function onView(ctx: gsap.Context, units: ViewUnit[]) {
   watchScroll();
   const startedAt = performance.now();
-  let waiting = units;
-  let index = 0;
-  // `jumped`: the page was scrolled in a jump while the plugin loaded, so a unit now in view was
-  // scrolled to, not scrolled into, and shows its final state.
-  const sort = (jumped: boolean) => {
-    const later: ViewUnit[] = [];
-    for (const unit of waiting) {
-      if (unit.el.getBoundingClientRect().top > innerHeight * REACH) later.push(unit);
-      else if (inViewport(unit.el) && !jumped) unit.play(index++);
-      else unit.final();
+  const byElement = new Map<Element, ViewUnit>(units.map((view) => [view.unit.host, view]));
+
+  const apply = (view: ViewUnit, step: Step, place = 0) => {
+    // After an uncaught error everything shows and stays shown.
+    if (failed) {
+      if (step === "play" || step === "final") view.unit.final();
+      return;
     }
-    waiting = later;
+    if (step === "play") view.play(place);
+    else if (step === "final") view.unit.final();
+    else if (step === "reset") view.unit.reset();
   };
-  sort(false);
-  if (!waiting.length) return () => {};
+
+  /** Takes stock of every unit where the page stands now. */
+  const stock = (mode: { setup: boolean; jumped: boolean }) => {
+    let place = 0;
+    for (const view of units) {
+      const { host } = view.unit;
+      const step = stepFor(
+        view.unit,
+        { inViewport: inViewport(host), pastLine: host.getBoundingClientRect().top <= innerHeight * REACH },
+        mode,
+      );
+      apply(view, step, step === "play" ? place++ : 0);
+    }
+  };
+  stock({ setup: true, jumped: false });
+
+  const arm = (plugin: typeof ScrollTrigger) => {
+    const elements = units.map((view) => view.unit.host);
+    // The trigger says its line was reached, so `pastLine` holds even where the page's end clamps it.
+    const enter = (reached: Element[], triggers: ScrollTrigger[]) => {
+      const jumped = fastJump(triggers[0]);
+      reached.forEach((element, place) => {
+        const view = byElement.get(element);
+        if (view) {
+          apply(view, stepFor(view.unit, { inViewport: inViewport(element), pastLine: true }, { setup: false, jumped }), place);
+        }
+      });
+    };
+    const leave = (gone: Element[]) => {
+      gone.forEach((element) => {
+        const view = byElement.get(element);
+        if (view) apply(view, "reset");
+      });
+    };
+    ctx.add(() => {
+      // Clamped, so a unit near either end of the page still reaches its line.
+      plugin.batch(elements, {
+        start: `clamp(top ${REACH * 100}%)`,
+        end: `clamp(bottom ${REACH_UP * 100}%)`,
+        interval: 0.04,
+        batchMax: 8,
+        onEnter: enter,
+        onEnterBack: enter,
+      });
+      // Wholly out of view, below or above: the viewport's edges are this trigger's lines.
+      plugin.batch(elements, { start: "top bottom", end: "bottom top", onLeave: leave, onLeaveBack: leave });
+    });
+  };
 
   let ended = false;
-  const stopWaiting = whenSettled(() => {
-    void loadScrollTrigger().then((plugin) => {
-      if (ended) return;
-      // The page may have moved while the plugin loaded.
-      index = 0;
-      sort(jumpedAt > startedAt);
-      if (!waiting.length) return;
-      const byElement = new Map(waiting.map((unit) => [unit.el, unit]));
-      ctx.add(() =>
-        plugin.batch(
-          waiting.map((unit) => unit.el),
-          {
-            // Clamped, so a unit near the end of the page still reaches the line.
-            start: `clamp(top ${REACH * 100}%)`,
-            end: "max",
-            once: true,
-            interval: 0.04,
-            batchMax: 8,
-            onEnter: (elements, triggers) => {
-              const jumped = fastJump(triggers[0]);
-              elements.forEach((element, place) => {
-                const unit = byElement.get(element);
-                if (!unit) return;
-                if (jumped || !inViewport(element)) unit.final();
-                else unit.play(place);
-              });
-            },
-          },
-        ),
-      );
+  let stopWaiting = () => {};
+  if (loaded) arm(loaded);
+  else {
+    stopWaiting = whenSettled(() => {
+      void loadScrollTrigger().then((plugin) => {
+        if (ended) return;
+        // The page may have moved while the plugin loaded.
+        stock({ setup: false, jumped: jumpedAt > startedAt });
+        arm(plugin);
+      });
     });
-  });
+  }
   return () => {
     ended = true;
     stopWaiting();

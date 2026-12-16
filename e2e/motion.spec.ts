@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrances, recordEntrances, storeFx, whenSettled } from "./support";
+import { entrances, placeHeading, recordEntrances, scrollGently, storeFx, titleOpacity, whenSettled } from "./support";
 
 /** Every element of the page, as the visitor sees it once nothing is left to animate. */
 async function expectFinalState(page: Page) {
@@ -101,13 +101,69 @@ test.describe("with FX on", () => {
     expect(seen.skills).toEqual(["done"]);
     expect(seen.contacts).toEqual(["done"]);
     expect(seen.header.at(-1)).toBe("done");
+  });
 
-    // Turning it on again replays nothing: what has been shown stays shown.
+  /** Projects is in view and whole; Skills and Contacts, below the fold, are at their hidden start state. */
+  async function expectHiddenBelowTheFold(page: Page) {
+    expect(await titleOpacity(page, "projects")).toBe("1");
+    await expect(page.locator("#projects [data-block-reveal]")).toHaveAttribute("data-entrance", "done");
+    for (const id of ["skills", "contacts"]) {
+      expect(await titleOpacity(page, id), `${id} title`).toBe("0");
+      expect(await page.locator(`#${id} [data-badge]`).evaluate((e) => getComputedStyle(e).opacity), `${id} badge`).toBe("0");
+      await expect(page.locator(`#${id} [data-block-reveal]`)).not.toHaveAttribute("data-entrance", /.*/);
+    }
+  }
+
+  const runs = (all: Record<string, string[]>) =>
+    Object.fromEntries(Object.entries(all).map(([name, states]) => [name, states.filter((state) => state === "run").length]));
+
+  test("turning FX off and on again keeps what is in view whole and puts the rest back at its start state", async ({ page }) => {
+    await recordEntrances(page);
+    await page.goto("/");
+    await whenSettled(page);
+    const fxSwitch = page.getByRole("switch", { name: "FX animations" });
+
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    await expectFinalState(page);
+    const before = runs(await entrances(page));
+
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+    await expectHiddenBelowTheFold(page);
+    // The header's entrance plays once: it does not play again.
+    expect(runs(await entrances(page))).toEqual(before);
+    for (const part of await page.locator("header nav a").all()) {
+      expect(await part.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    }
+
+    // What was put back waits for its line, then plays as it comes into view.
+    await placeHeading(page, "skills", "top", 0.95);
+    await page.waitForTimeout(300);
+    expect(await titleOpacity(page, "skills")).toBe("0");
+    await scrollGently(page, 0.12);
+    await expect.poll(async () => (await entrances(page)).skills.slice(-2)).toEqual(["run", "done"]);
+    expect(await titleOpacity(page, "skills")).toBe("1");
+  });
+
+  test("turning FX off, reloading, and turning it on again does the same", async ({ page }) => {
+    await recordEntrances(page);
+    await page.goto("/");
+    await whenSettled(page);
+    await page.getByRole("switch", { name: "FX animations" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    await expectFinalState(page);
+    const before = runs(await entrances(page));
+    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, skills: 0 });
+
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
-    await expectFinalState(page);
-    const runs = (all: Record<string, string[]>) =>
-      Object.fromEntries(Object.entries(all).map(([name, states]) => [name, states.filter((state) => state === "run").length]));
-    expect(runs(await entrances(page))).toEqual(runs(seen));
+    await expectHiddenBelowTheFold(page);
+    // Nothing played on the way: the header's entrance is not replayed, and the heading in view
+    // keeps its final state.
+    expect(runs(await entrances(page))).toEqual(before);
   });
 });

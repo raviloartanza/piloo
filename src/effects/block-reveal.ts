@@ -26,7 +26,11 @@ export function setupBlockReveal(host: HTMLElement, name: string) {
   const parts = [badge, title, block];
 
   return registerSetup(({ anim, ctx }) => {
+    let running: gsap.core.Timeline | undefined;
     const unit = createUnit(name, host, () => {
+      // A reveal cut short must not finish later: it would show a heading that has been put away.
+      running?.kill();
+      running = undefined;
       gsap.killTweensOf(parts);
       gsap.set([badge, title], { clearProps: "all" });
       gsap.set(block, { clearProps: "transform,transformOrigin" });
@@ -41,7 +45,7 @@ export function setupBlockReveal(host: HTMLElement, name: string) {
         gsap.set(block, { scaleX: 0, transformOrigin: "0% 50%" });
         count.textContent = pad(0);
         const counter = { value: 0 };
-        gsap
+        running = gsap
           .timeline({ onComplete: unit.final })
           // The block grows over the heading, then the heading is put behind it and it retracts.
           .to(block, { scaleX: 1, duration: GROW, ease: "power2.inOut" }, 0)
@@ -68,11 +72,11 @@ export function setupBlockReveal(host: HTMLElement, name: string) {
           );
       });
 
-    if (unit.shown || !anim) {
+    if (!anim) {
       unit.final();
       return unit.dispose;
     }
-    const stop = onView(ctx, [{ el: host, play, final: unit.final }]);
+    const stop = onView(ctx, [{ unit, play }]);
     return () => {
       stop();
       unit.dispose();
