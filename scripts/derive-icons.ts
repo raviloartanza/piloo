@@ -3,7 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 /** Black of `DESIGN.md` (Brand Identity, Logo): the background of every icon. */
-const BACKGROUND = "#120E0C";
+const ICON_BACKGROUND = "#120E0C";
 
 type Icon = { file: string; width: number; height: number; logo: number };
 
@@ -36,7 +36,7 @@ export async function deriveIcons(logoSvg: string): Promise<Record<string, Buffe
     const y = (height - logo) / 2;
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-      `<rect width="${width}" height="${height}" fill="${BACKGROUND}"/>` +
+      `<rect width="${width}" height="${height}" fill="${ICON_BACKGROUND}"/>` +
       `<svg x="${x}" y="${y}" width="${logo}" height="${logo}" viewBox="${viewBox}">${content}</svg>` +
       `</svg>`;
     derived[file] = await sharp(Buffer.from(svg), { density: 72 })
