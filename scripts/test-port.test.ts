@@ -126,14 +126,17 @@ describe("require-free-port", () => {
   });
 });
 
+// `test:perf` is `lhci autorun` twice, and `autorun` checks for Chromium before it collects.
+// CI runs this suite before Chromium is installed, so the test runs the step that starts the
+// server and measures, `lhci collect`, with the same configuration.
 describe("test:perf when another server holds the performance port", () => {
   it("fails with a message that names the port, and reports no numbers", async () => {
     const port = await occupy();
-    const { code, output } = await finish("npm", ["run", "test:perf"], { PERF_PORT: String(port) });
+    const { code, output } = await finish("npx", ["lhci", "collect"], { PERF_PORT: String(port) });
 
     expect(code).toBe(1);
     expect(output).toContain(String(port));
     // Lighthouse CI loads the page before it reports a number.
-    expect(output).not.toMatch(/Running Lighthouse|Done running autorun|All results processed/i);
+    expect(output).not.toMatch(/Running Lighthouse|Done running Lighthouse/i);
   }, 30_000);
 });
