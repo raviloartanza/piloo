@@ -10,6 +10,7 @@
 | FX switch | The header control that turns the site's animations on and off | Motion switch, motion toggle, animation toggle |
 | Motion off | The state in which the FX switch is off or the reduced-motion preference is set: every element shows its final state at once | Static mode, no-animation mode |
 | Entrance | An element's first-appearance animation, played once per visit when it first comes into view | Intro, reveal animation, appear animation |
+| Visit | One page load. A reload is a new visit, so the entrances play again; the loader plays only on the first visit of a tab session | Session, page view |
 | Hero | The first section after the header: the name, the role bubble, the tagline, the buttons, and the cat | Banner, landing, top section |
 | Role bubble | The speech bubble above the hero name that cycles the PO's roles | Typing bubble, role rotator |
 | Background | The fixed WebGL layer behind every section: dither, ASCII field, particles, and shooting stars | Backdrop, canvas, scene |
