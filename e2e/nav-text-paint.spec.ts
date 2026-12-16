@@ -33,7 +33,11 @@ async function outsideTextShows(page: Page) {
       })
       .filter(({ under }) => !under);
   });
-  const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  // Taken through the protocol: the page's own screenshot waits for every font to arrive.
+  const cdp = await page.context().newCDPSession(page);
+  const { data: png } = await cdp.send("Page.captureScreenshot", { format: "png" });
+  await cdp.detach();
+  const { data, info } = await sharp(Buffer.from(png, "base64")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return parts.map(({ name, left, right, top, bottom }) => {
     let brightest = 0;
     for (let y = Math.floor(top); y < Math.ceil(bottom); y++) {
@@ -71,6 +75,49 @@ test("shows the text outside the block when the page's animation clock never adv
   const outside = await outsideTextShows(page);
   expect(outside).toHaveLength(4);
   expect(outside.filter(({ shows }) => !shows)).toEqual([]);
+});
+
+test("shows the text outside the block from the first paint, and again once a slow font has arrived", async ({ page }) => {
+  // The fonts arrive late: the text is first painted in the fallback face, and the swap to
+  // Departure Mono must leave it painted.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*.woff2", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await whenSettled(page);
+    await expect(block(page)).toHaveAttribute("data-shown", "");
+    // The fonts are still on their way: this is the first paint, in the fallback face.
+    expect(await page.evaluate(() => [...document.fonts].some(({ family, status }) => /departure/i.test(family) && status === "loaded"))).toBe(false);
+    const before = await outsideTextShows(page);
+    expect(before).toHaveLength(4);
+    expect(before.filter(({ shows }) => !shows)).toEqual([]);
+  } finally {
+    release();
+  }
+
+  await page.waitForFunction(() => [...document.fonts].some(({ family, status }) => /departure/i.test(family) && status === "loaded"));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect.poll(() => block(page).evaluate((e) => e.hasAttribute("data-moving"))).toBe(false);
+  const after = await outsideTextShows(page);
+  expect(after).toHaveLength(4);
+  expect(after.filter(({ shows }) => !shows)).toEqual([]);
+
+  // The Black copy lies on the text exactly, so the text under the block is the text outside it.
+  const offsets = await page.evaluate(() => {
+    const real = [...document.querySelectorAll("header nav .nav-number, header nav .nav-label")];
+    const copy = [...document.querySelectorAll("header .nav-ink .nav-number, header .nav-ink .nav-label")];
+    return real.map((part, index) => {
+      const a = part.getBoundingClientRect();
+      const b = copy[index].getBoundingClientRect();
+      return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width));
+    });
+  });
+  expect(offsets).toHaveLength(6);
+  for (const offset of offsets) expect(offset).toBeLessThan(0.05);
 });
 
 test("paints each number and label as plain text in its own colour, not as a background clipped to the glyphs", async ({ page }) => {

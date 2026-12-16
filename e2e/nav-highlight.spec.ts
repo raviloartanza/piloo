@@ -93,6 +93,8 @@ test.describe("the highlight follows the section in view", () => {
     await page.goto("/");
     await whenSettled(page);
     await goTo(page, "skills");
+    // The link is current as the move starts, so the block has left Projects once this passes.
+    await expect(page.getByRole("link", { name: "02 Skills" })).toHaveAttribute("aria-current", "location");
     await expect(block(page)).toHaveAttribute("data-shown", "");
     await expect.poll(() => block(page).evaluate((e) => e.hasAttribute("data-moving"))).toBe(false);
     const box = await blockBox(page);
