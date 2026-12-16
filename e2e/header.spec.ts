@@ -230,7 +230,7 @@ test.describe("entrance", () => {
   test("draws the rule, drops the navigation items, and rolls the clock's digits when the page opens", async ({ page }, testInfo) => {
     await recordEntrances(page);
     await page.addInitScript(() => {
-      type Sample = { t: number; rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number };
+      type Sample = { rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number };
       const samples: Sample[] = [];
       (window as unknown as { __samples: Sample[] }).__samples = samples;
       const sample = () => {
@@ -239,7 +239,6 @@ test.describe("entrance", () => {
         if (rule && items.length) {
           const clock = document.querySelector("header time");
           samples.push({
-            t: performance.now(),
             clockFade: clock ? Number(getComputedStyle(clock).opacity) : 0,
             rule: new DOMMatrix(getComputedStyle(rule).transform).a,
             drop: [...items].map((item) => new DOMMatrix(getComputedStyle(item).transform).f),
@@ -256,7 +255,7 @@ test.describe("entrance", () => {
 
     const samples = await page.evaluate(
       () =>
-        (window as unknown as { __samples: { t: number; rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number }[] })
+        (window as unknown as { __samples: { rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number }[] })
           .__samples,
     );
     // The rule draws from nothing to the whole width.
@@ -277,11 +276,9 @@ test.describe("entrance", () => {
       expect(final).toMatch(/^\d\d:\d\d · GMT[+-]\d/);
       const rolled = samples.filter((s) => s.clock !== final && /^\d\d:\d\d · GMT/.test(s.clock));
       expect(rolled.length).toBeGreaterThan(2);
-      // The clock fades in over 0.5 s on power3.out (DESIGN.md, Motion), which is about 0.4 s from
-      // first seen to nearly whole; a fade of 0.2 s would be done in under 0.2 s.
-      const seen = samples.find((s) => s.clockFade > 0.01)!;
-      const whole = samples.find((s) => s.clockFade >= 0.99)!;
-      expect(whole.t - seen.t).toBeGreaterThan(300);
+      // The clock fades in from nothing to whole (its timing is held by a unit test of the fade).
+      expect(Math.min(...samples.map((s) => s.clockFade))).toBe(0);
+      expect(samples.at(-1)!.clockFade).toBe(1);
     }
     expect((await page.evaluate(() => (window as unknown as { __entrances: Record<string, string[]> }).__entrances)).header).toEqual(["run", "done"]);
   });

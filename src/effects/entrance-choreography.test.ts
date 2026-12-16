@@ -1,6 +1,8 @@
+import { gsap } from "gsap";
 import { describe, expect, it } from "vitest";
 import {
   DROP_DURATION,
+  fadeIn,
   ENTRANCE_EASE,
   FADE_DURATION,
   ROLL_DURATION,
@@ -54,5 +56,19 @@ describe("the settings of the header's entrance", () => {
       expect(duration).toBeLessThanOrEqual(0.9);
     }
     expect(["power3.out", "expo.out"]).toContain(ENTRANCE_EASE);
+  });
+
+  it("fades an element in over 0.5 s on power3.out, not over a shorter time or on a softer ease", () => {
+    const target = { opacity: 1 };
+    const timeline = gsap.timeline({ paused: true });
+    fadeIn(timeline, target as unknown as Element, 0.1);
+    timeline.seek(0.05);
+    expect(target.opacity).toBe(0);
+    // GSAP's power3.out is a quartic: at 0.2 s of 0.5 s it is 1 - (1 - 0.4)^4 = 0.8704, and a fade
+    // of 0.2 s would be whole by now.
+    timeline.seek(0.3);
+    expect(target.opacity).toBeCloseTo(0.8704, 3);
+    timeline.seek(0.7);
+    expect(target.opacity).toBe(1);
   });
 });
