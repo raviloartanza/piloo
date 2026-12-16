@@ -18,7 +18,7 @@
 | Hosting | This machine through Cloudflare, as the main application at `piloo.site` | Workspace standard |
 | WebGL | Three.js | Brought by Interactive Shader Background, 1-Bit Dithering, ASCII Effect, Interactive Particle Field, Parallax, Shooting Star, and Virtual Pet (`DESIGN.md`, Effects): one WebGL canvas draws the background and the cat |
 | Animation engine | GSAP with ScrollTrigger and SplitText | Brought by Entrance Choreography, Masked Rise, Block Reveal, Stagger Reveal, Sliding Highlight, Pixel Transition (button form), Stripe Wipe, and Virtual Pet; the one animation engine (`TOOLKIT.md`, Choosing tools). Effects whose entries say `None` are built with the browser alone or with GSAP where the application already uses it |
-| Brand icons | Simple Icons | The technology logos on the skill cards and the WhatsApp and Instagram marks (FR-10, FR-11) |
+| Brand icons | Simple Icons | The technology logos on the skill cards (FR-10); the contact rows carry Pixel Icons, not brand marks |
 | Fonts | Self-hosted WOFF2 through `next/font/local` | Pixelify Sans, Departure Mono, JetBrains Mono, and Antonio (`DESIGN.md`, Typography); no request to a font service |
 
 No outside service, database, or secret is used.
@@ -47,6 +47,7 @@ Terms follow [GLOSSARY.md](../GLOSSARY.md).
 ## Data Flow
 
 - **Build:** the content loader reads `content/projects/*.json`, `content/skills.json`, and `content/contacts.json`, validates them, and the page is rendered to static HTML with every section's content in it.
+- **Version:** the build takes the site's version, shown in the loader's `--version` answer and in the footer, from the release tag of the commit it builds; a commit without a tag takes the latest tag before it, and before the first release the version is `v1.0.0`. The tag stays the only place the number is written (`CLAUDE.md` of the workspace, Releases).
 - **First paint:** the inline script sets the motion state; with the loader due, the page behind it is `inert`; without it, entrances start as sections come into view.
 - **Runtime:** the browser fetches only the site's own files (HTML, scripts, styles, fonts, images). Visitor state is two values on the visitor's own device: the FX choice (`localStorage`) and the loader-seen flag for the tab (`sessionStorage`). Nothing is sent anywhere.
 
