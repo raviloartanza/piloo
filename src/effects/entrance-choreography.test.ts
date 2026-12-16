@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ROLL_LOCKS, rolledText } from "./entrance-choreography";
+import {
+  DROP_DURATION,
+  ENTRANCE_EASE,
+  FADE_DURATION,
+  ROLL_DURATION,
+  ROLL_LOCKS,
+  RULE_DURATION,
+  rolledText,
+} from "./entrance-choreography";
 
 const final = "14:05 · GMT+7";
 
@@ -36,5 +44,15 @@ describe("the digits of the clock rolling", () => {
       }
     });
     expect([...ROLL_LOCKS].sort((a, b) => a - b)).toEqual([...ROLL_LOCKS]);
+  });
+});
+
+describe("the settings of the header's entrance", () => {
+  it("keeps every part within Motion in DESIGN.md: 0.5 to 0.9 s on power3.out or expo.out", () => {
+    for (const duration of [RULE_DURATION, DROP_DURATION, ROLL_DURATION, FADE_DURATION]) {
+      expect(duration).toBeGreaterThanOrEqual(0.5);
+      expect(duration).toBeLessThanOrEqual(0.9);
+    }
+    expect(["power3.out", "expo.out"]).toContain(ENTRANCE_EASE);
   });
 });

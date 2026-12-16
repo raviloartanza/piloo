@@ -149,4 +149,24 @@ test.describe("Block Reveal", () => {
     await page.evaluate(() => scrollBy({ top: 40, behavior: "instant" }));
     await expect.poll(() => plugin.length).toBe(1);
   });
+
+  test("shows the final state of every heading when the scroll plugin fails to load", async ({ page }) => {
+    await recordEntrances(page);
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes("scrollerProxy")) await route.abort();
+      else await route.fulfill({ response, body });
+    });
+    await page.goto("/");
+    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
+    await page.evaluate(() => scrollBy({ top: 40, behavior: "instant" }));
+    for (const { id, number } of sections) {
+      await expect(page.locator(`#${id} [data-block-reveal]`)).toHaveAttribute("data-entrance", "done");
+      expect(await page.locator(`#${id}-title`).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+      await expect(page.locator(`#${id} [data-count]`)).toHaveText(number);
+    }
+    // The switch and the clock stay: the page's engine is running, only a lazy plugin failed.
+    await expect(page.getByRole("switch")).toBeVisible();
+  });
 });

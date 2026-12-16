@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { FX_KEY, prePaint, prePaintScript } from "./pre-paint";
 
+type Listener = (event: { target: unknown }) => void;
+
 /** A root element and a storage with only what the script touches. */
-function setup({ stored, reduced = false, broken = false }: { stored?: string; reduced?: boolean; broken?: boolean }) {
+function build({ stored, reduced = false, broken = false }: { stored?: string; reduced?: boolean; broken?: boolean }) {
   const attributes: Record<string, string> = {};
-  const root = { setAttribute: (name: string, value: string) => void (attributes[name] = value) };
+  const listeners: { type: string; listener: Listener; capture: boolean }[] = [];
+  const root = {
+    setAttribute: (name: string, value: string) => void (attributes[name] = value),
+    removeAttribute: (name: string) => void delete attributes[name],
+    hasAttribute: (name: string) => name in attributes,
+  };
   const win = {
     // A blocked storage throws when it is read, not only when it is asked for a key.
     get localStorage() {
@@ -12,10 +19,17 @@ function setup({ stored, reduced = false, broken = false }: { stored?: string; r
       return { getItem: (key: string) => (key === FX_KEY && stored !== undefined ? stored : null) };
     },
     matchMedia: (query: string) => ({ matches: reduced && query === "(prefers-reduced-motion: reduce)" }),
+    addEventListener: (type: string, listener: Listener, capture: boolean) =>
+      void listeners.push({ type, listener, capture }),
   };
   prePaint(root, win, FX_KEY);
-  return attributes;
+  /** Raises an `error` event on `target`, as the browser does, to every listener of the script. */
+  const raise = (target: unknown) =>
+    listeners.filter((entry) => entry.type === "error").forEach((entry) => entry.listener({ target }));
+  return { attributes, listeners, win, raise };
 }
+
+const setup = (options: Parameters<typeof build>[0]) => build(options).attributes;
 
 describe("the motion state set before first paint", () => {
   it("turns FX on for a first visit", () => {
@@ -47,5 +61,44 @@ describe("the motion state set before first paint", () => {
     expect(prePaintScript).toContain(JSON.stringify(FX_KEY));
     expect(prePaintScript).toContain("prefers-reduced-motion: reduce");
     expect(prePaintScript).toContain("document.documentElement");
+  });
+});
+
+describe("the failsafe that shows every final state when the page's script fails", () => {
+  it("listens for errors in the capture phase, because a script that fails to load does not bubble", () => {
+    const { listeners } = build({});
+    expect(listeners.filter((entry) => entry.type === "error" && entry.capture)).toHaveLength(1);
+  });
+
+  it("lifts the start states when a script fails to load, and keeps the visitor's choice", () => {
+    const page = build({ stored: "on" });
+    expect(page.attributes["data-motion"]).toBe("on");
+    page.raise({ tagName: "SCRIPT" });
+    expect(page.attributes).toEqual({ "data-fx": "on" });
+  });
+
+  it("lifts the start states on an uncaught error before the page's engine has taken over", () => {
+    const page = build({});
+    page.raise(page.win);
+    expect(page.attributes).toEqual({ "data-fx": "on" });
+  });
+
+  it("ignores the failure of anything that is not a script", () => {
+    const page = build({});
+    page.raise({ tagName: "IMG" });
+    page.raise({ tagName: "LINK" });
+    expect(page.attributes).toEqual({ "data-fx": "on", "data-motion": "on" });
+  });
+
+  it("leaves errors to the motion engine once it has taken over", () => {
+    const page = build({});
+    page.attributes["data-engine"] = "";
+    page.raise({ tagName: "SCRIPT" });
+    page.raise(page.win);
+    expect(page.attributes["data-motion"]).toBe("on");
+  });
+
+  it("is part of the script that runs before first paint", () => {
+    expect(prePaintScript).toContain("addEventListener");
   });
 });

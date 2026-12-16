@@ -3,13 +3,17 @@ import { gsap } from "./motion-engine";
 // Entrance Choreography (TOOLKIT.md): the helpers that build each part of a unit's timeline, and
 // the settings of `DESIGN.md` (Effects). A section builds its unit from them, in its own module.
 
-/** Seconds, as in `DESIGN.md`: the header rule draws, the nav items drop, the clock rolls. */
+/**
+ * Seconds, as in `DESIGN.md`: the header rule draws, the nav items drop, the clock rolls and fades
+ * in. Every entrance runs 0.5 to 0.9 s on `power3.out` (`DESIGN.md`, Motion).
+ */
 export const RULE_DURATION = 0.7;
 export const DROP_DURATION = 0.55;
 export const DROP_DISTANCE = 12;
 export const DROP_STAGGER = 0.05;
 export const ROLL_DURATION = 0.5;
-const ENTRANCE_EASE = "power3.out";
+export const FADE_DURATION = 0.5;
+export const ENTRANCE_EASE = "power3.out";
 
 /** When each of the four rolling digits locks onto the real one, as a share of the roll. */
 export const ROLL_LOCKS = [0.42, 0.6, 0.78, 0.96] as const;
@@ -49,6 +53,11 @@ export function dropIn(timeline: gsap.core.Timeline, items: Element[], at: numbe
     { y: 0, opacity: 1, duration: DROP_DURATION, ease: ENTRANCE_EASE, stagger: DROP_STAGGER },
     at,
   );
+}
+
+/** An element that fades in from nothing. */
+export function fadeIn(timeline: gsap.core.Timeline, element: Element, at: number) {
+  timeline.fromTo(element, { opacity: 0 }, { opacity: 1, duration: FADE_DURATION, ease: ENTRANCE_EASE }, at);
 }
 
 /**

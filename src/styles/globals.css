@@ -164,10 +164,14 @@ html[data-motion="on"] {
   justify-self: end;
 }
 
-/* Reserves the width of the longest text, `00:00 · GMT+5:30`, so the minute and the zone change nothing. */
+/*
+ * Reserves the width of the longest text, `00:00 · GMT+12:45` (17 characters), so the minute and the
+ * zone change nothing. The half pixel absorbs the rounding of layout to 1/64 px, which would
+ * otherwise let a text of 17 characters be wider than its room by a hair.
+ */
 .clock {
   display: none;
-  min-width: calc(16 * (1ch + 0.06em));
+  min-width: calc(17 * (1ch + 0.06em) + 0.5px);
   margin-right: 6px;
   color: var(--color-ink-dim);
   font-variant-numeric: tabular-nums;

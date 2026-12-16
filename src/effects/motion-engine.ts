@@ -88,6 +88,8 @@ let guarded = false;
 function guard() {
   if (guarded) return;
   guarded = true;
+  // From here the engine shows the final states itself; until now `pre-paint.ts` was the failsafe.
+  root().setAttribute("data-engine", "");
   addEventListener("error", bail);
   addEventListener("unhandledrejection", bail);
 }

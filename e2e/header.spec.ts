@@ -184,6 +184,30 @@ test.describe("clock", () => {
   });
 });
 
+test.describe("the room the clock keeps", () => {
+  test("is the same in the zones with the longest labels, so the text never moves the switch", async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "laptop", "the clock shows from 1180 px wide");
+    const boxes: Record<string, { width: number; switchX: number; text: string }> = {};
+    for (const timezoneId of ["UTC", "Asia/Kolkata", "Australia/Adelaide", "Pacific/Chatham", "Pacific/Kiritimati", "America/St_Johns"]) {
+      const context = await browser.newContext({ timezoneId, viewport: { width: 1440, height: 900 } });
+      const page = await context.newPage();
+      await storeFx(page, "off");
+      await page.clock.install({ time: new Date("2026-01-15T12:05:30Z") });
+      await page.goto("/");
+      await expect(page.locator("header time")).toHaveText(/GMT/);
+      const clock = await rect(page, "header time");
+      const toggle = await rect(page, "header button[role='switch']");
+      boxes[timezoneId] = { width: clock.width, switchX: toggle.x, text: (await page.locator("header time").textContent()) ?? "" };
+      await context.close();
+    }
+    // The longest of them are GMT+10:30 / GMT+13:45 / GMT-3:30, written out in full.
+    expect(boxes["Australia/Adelaide"].text).toContain("GMT+10:30");
+    expect(boxes["Pacific/Chatham"].text).toContain("GMT+13:45");
+    expect(new Set(Object.values(boxes).map((box) => box.width)).size).toBe(1);
+    expect(new Set(Object.values(boxes).map((box) => box.switchX)).size).toBe(1);
+  });
+});
+
 test.describe("clock in other timezones", () => {
   for (const [timezoneId, text] of [
     ["Asia/Kolkata", "12:35 · GMT+5:30"],
@@ -206,14 +230,17 @@ test.describe("entrance", () => {
   test("draws the rule, drops the navigation items, and rolls the clock's digits when the page opens", async ({ page }, testInfo) => {
     await recordEntrances(page);
     await page.addInitScript(() => {
-      type Sample = { rule: number; drop: number[]; fade: number[]; clock: string };
+      type Sample = { t: number; rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number };
       const samples: Sample[] = [];
       (window as unknown as { __samples: Sample[] }).__samples = samples;
       const sample = () => {
         const rule = document.querySelector(".head-rule");
         const items = document.querySelectorAll("header nav a");
         if (rule && items.length) {
+          const clock = document.querySelector("header time");
           samples.push({
+            t: performance.now(),
+            clockFade: clock ? Number(getComputedStyle(clock).opacity) : 0,
             rule: new DOMMatrix(getComputedStyle(rule).transform).a,
             drop: [...items].map((item) => new DOMMatrix(getComputedStyle(item).transform).f),
             fade: [...items].map((item) => Number(getComputedStyle(item).opacity)),
@@ -228,7 +255,9 @@ test.describe("entrance", () => {
     await whenSettled(page);
 
     const samples = await page.evaluate(
-      () => (window as unknown as { __samples: { rule: number; drop: number[]; fade: number[]; clock: string }[] }).__samples,
+      () =>
+        (window as unknown as { __samples: { t: number; rule: number; drop: number[]; fade: number[]; clock: string; clockFade: number }[] })
+          .__samples,
     );
     // The rule draws from nothing to the whole width.
     expect(Math.min(...samples.map((s) => s.rule))).toBeLessThan(0.3);
@@ -248,8 +277,42 @@ test.describe("entrance", () => {
       expect(final).toMatch(/^\d\d:\d\d · GMT[+-]\d/);
       const rolled = samples.filter((s) => s.clock !== final && /^\d\d:\d\d · GMT/.test(s.clock));
       expect(rolled.length).toBeGreaterThan(2);
+      // The clock fades in over 0.5 s on power3.out (DESIGN.md, Motion), which is about 0.4 s from
+      // first seen to nearly whole; a fade of 0.2 s would be done in under 0.2 s.
+      const seen = samples.find((s) => s.clockFade > 0.01)!;
+      const whole = samples.find((s) => s.clockFade >= 0.99)!;
+      expect(whole.t - seen.t).toBeGreaterThan(300);
     }
     expect((await page.evaluate(() => (window as unknown as { __entrances: Record<string, string[]> }).__entrances)).header).toEqual(["run", "done"]);
+  });
+});
+
+/** The header and the three headings as the stylesheet shows them with no start state in force. */
+async function expectWholeShell(page: import("@playwright/test").Page) {
+  await expect(page.locator("html")).not.toHaveAttribute("data-motion", /.*/);
+  await expect(page.locator("header")).toBeVisible();
+  for (const [name] of nav) await expect(page.getByRole("link", { name })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Piloo, back to top" })).toBeVisible();
+  for (const [title, id] of [["Projects", "projects"], ["Skills", "skills"], ["Contacts", "contacts"]]) {
+    const heading = page.getByRole("heading", { level: 2, name: title });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate((h) => getComputedStyle(h).opacity)).toBe("1");
+    await expect(page.locator(`#${id}`)).toBeAttached();
+  }
+  for (const item of await page.locator("header nav a").all()) {
+    expect(await item.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  }
+  expect(await page.locator(".head-rule").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBe(1);
+  await expect(page.getByRole("switch")).toBeHidden();
+  await expect(page.locator("header time")).toBeHidden();
+}
+
+test.describe("when the page's scripts fail to load", () => {
+  test("shows the header and the three headings, as with no script", async ({ page }) => {
+    await page.route("**/_next/static/**/*.js", (route) => route.abort());
+    await page.goto("/");
+    await expectWholeShell(page);
+    expect(await page.locator("html").getAttribute("data-fx")).toBe("on");
   });
 });
 
@@ -258,20 +321,7 @@ test.describe("without JavaScript", () => {
 
   test("shows the header and the three headings", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("html")).not.toHaveAttribute("data-motion", /.*/);
-    await expect(page.locator("header")).toBeVisible();
-    for (const [name] of nav) await expect(page.getByRole("link", { name })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Piloo, back to top" })).toBeVisible();
-    for (const [title, id] of [["Projects", "projects"], ["Skills", "skills"], ["Contacts", "contacts"]]) {
-      const heading = page.getByRole("heading", { level: 2, name: title });
-      await expect(heading).toBeVisible();
-      expect(await heading.evaluate((h) => getComputedStyle(h).opacity)).toBe("1");
-      await expect(page.locator(`#${id}`)).toBeAttached();
-    }
-    // The rule is whole and the nothing-to-do switch and clock are not shown.
-    expect(await page.locator(".head-rule").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBe(1);
-    await expect(page.getByRole("switch")).toBeHidden();
-    await expect(page.locator("header time")).toBeHidden();
+    await expectWholeShell(page);
   });
 });
 

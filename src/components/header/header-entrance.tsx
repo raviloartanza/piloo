@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { drawRule, dropIn, rollDigits } from "@/effects/entrance-choreography";
+import { drawRule, dropIn, fadeIn, rollDigits } from "@/effects/entrance-choreography";
 import { createUnit, gsap, registerSetup } from "@/effects/motion-engine";
 import { localClockText } from "./clock-format";
 
-const CLOCK_FADE = 0.2;
 /** Seconds into the entrance: the rule starts first, the items just after, the clock's roll at 0.1. */
 const ITEMS_AT = 0.04;
 const CLOCK_AT = 0.1;
@@ -43,7 +42,7 @@ export function HeaderEntrance({ children }: { children: ReactNode }) {
           const timeline = gsap.timeline({ onComplete: unit.final });
           drawRule(timeline, rule, 0);
           dropIn(timeline, items, ITEMS_AT);
-          timeline.fromTo(clock, { opacity: 0 }, { opacity: 1, duration: CLOCK_FADE, ease: "power1.out" }, CLOCK_AT);
+          fadeIn(timeline, clock, CLOCK_AT);
           rollDigits(timeline, localClockText, (text) => void (clock.textContent = text), CLOCK_AT);
         });
       }
