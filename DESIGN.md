@@ -60,12 +60,12 @@ Dark only (`color-scheme: dark`).
 | Panel | `oklch(0.225 0.008 55)` | Cards, panels, bubbles, the loader window |
 | Panel 2 | `oklch(0.27 0.009 55)` | Raised parts of panels, the loader title bar |
 | Line | `oklch(0.4 0.01 60)` | Borders and offset shadows |
-| Line dim | `oklch(0.3 0.008 60)` | Quiet rules and dividers |
+| Line dim | `oklch(0.3 0.008 60)` | Quiet rules and dividers; the outlined button's shadow |
 | Ink dim | `oklch(0.77 0.012 80)` | Secondary text, nav labels |
 | Ink mute | `oklch(0.66 0.012 75)` | Tertiary text, footnotes, dim terminal output |
 | Red | `oklch(0.68 0.2 27)` | The dominant accent: primary buttons, the nav highlight, section blocks, the hero name's shadow, Core level |
 | Red text | `oklch(0.72 0.16 27)` | Red used as text: numbers, small labels |
-| Red dim | `oklch(0.4 0.12 27)` | Red on quiet surfaces |
+| Red dim | `oklch(0.4 0.12 27)` | Red on quiet surfaces; the primary button's shadow |
 | Orange | `oklch(0.79 0.14 62)` | Second accent: pixel fill of red buttons, focus outline, Proficient level, comet colour |
 | Button dark | `oklch(0.2 0.01 50)` | Dark button surfaces |
 | Dither A, Dither B | `oklch(0.275 0.035 40)`, `oklch(0.315 0.05 40)` | The two tones of the Contacts dither |
@@ -98,7 +98,7 @@ Laptop first: the page is designed at 1440 × 900 and adapts at the widths of th
 - **Spacing:** multiples of 2 px, mostly 4, 8, 12, 14, 18, 20, 24, 28, 38, and 40 px; 20 px between a section's legend or counter and its content.
 - **Radii:** none; every corner is square.
 - **Borders:** 2 px solid White or Line; dashed for empty states.
-- **Shadows:** hard offsets with no blur: 4 px 4 px in Line on buttons (6 px on hover, 0 when pressed), 3 px 3 px in Line dim on small panels.
+- **Shadows:** hard offsets with no blur: 4 px 4 px on buttons (6 px on hover, 0 when pressed), in Red dim under the primary and Line dim under the outlined, 3 px 3 px in Line dim on small panels.
 - **Project cards:** a 38 px top bar with a dashed bottom border.
 
 ## Interface Components
