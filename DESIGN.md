@@ -103,8 +103,8 @@ Laptop first: the page is designed at 1440 × 900 and adapts at the widths of th
 
 ## Interface Components
 
-- **Header.** Logo and wordmark on the left, navigation in the centre, clock and FX switch on the right. Nav item: number in Red text and label in Ink dim; hover or focus turns the label White; the item of the section in view carries the Sliding Highlight.
-- **FX switch.** A label "FX" and a 28 × 14 px pixel switch, 32 px tall overall, `role="switch"`, named "FX animations"; on and off states; the choice persists.
+- **Header.** Logo and wordmark on the left, navigation in the centre, clock and FX switch on the right. The logo is drawn at 32 px, so its 8 px cells stay whole at 100%, 125%, and 150%. On the tablet and the phone the header's controls are 44 px targets inside its 48 px rows. Nav item: number in Red text and label in Ink dim; hover or focus turns the label White; the item of the section in view carries the Sliding Highlight.
+- **FX switch.** A label "FX" and a 28 × 14 px pixel switch, 32 px tall overall, `role="switch"`, named "FX animations"; on and off states; the choice persists. Under the reduced-motion preference it is disabled and reads off.
 - **Buttons.** 54 px tall, 24 px side padding, 2 px border, hard shadow. Primary: Red fill, Black label. Outlined: transparent fill, White border and label. Large: the Contacts primary. States: hover and focus lift 2 px up-left with a 6 px shadow and run the pixel fill; pressed moves 2 px down-right with no shadow; focus adds the focus outline.
 - **Role bubble.** Panel fill inside a stepped pixel outline in White, with a pixel tail that points between the two o's of "Piloo"; text "I'm a" followed by the typed role and a Red block cursor.
 - **Project slot.** Empty: dashed border, a living ASCII number, and "Empty slot" in the top bar. Filled: the category in the top bar, the application's preview, and its name with a version badge at the bottom. Selecting a filled slot opens the project panel from the right.
@@ -149,7 +149,7 @@ Laptop first: the page is designed at 1440 × 900 and adapts at the widths of th
 | Tilt Card + Card Flip | Skill cards and the skill dialog | Cards tilt at most 8 degrees. Flip and move on `cubic-bezier(.22, .8, .24, 1)`; the open card tilts at most 6 degrees with a faint glare once the flip has landed. | Cards stay flat on touch; a tap flips a card open as a click does. |
 | Stripe Wipe | Contacts rows | 12 White strips, 11 ms apart, 0.18 s each. | None on touch: the rows keep their pressed state only. |
 | Line Drawing | Project slots (2 px frame) and the Contacts panel (1 px frame) | Sides 0.11 s apart, 0.5 s each (0.6 s on Contacts), then the real border takes over in 0.35 s. | Same. |
-| Entrance Choreography | Every element except the background | Header rule 0.7 s; nav items drop 12 px over 0.55 s, 50 ms apart; the clock rolls its digits over 0.5 s; buttons build frame, fill, label, shadow; project slots slide 90 px over 0.9 s, 0.1 s apart; ASCII numbers type on over 0.9 s; the counter counts over 0.7 s; Contacts statement lines rise, links slide 56 px, 0.1 s apart; footer rule 0.8 s, then its parts rise; dividers print over 0.9 s (0.7 s in the hero). | Same; the nav items drop on the header's second row. |
+| Entrance Choreography | Every element except the background | Header rule 0.7 s; nav items drop 12 px over 0.55 s, 50 ms apart; the clock rolls its digits and fades in over 0.5 s (`power3.out`); buttons build frame, fill, label, shadow; project slots slide 90 px over 0.9 s, 0.1 s apart; ASCII numbers type on over 0.9 s; the counter counts over 0.7 s; Contacts statement lines rise, links slide 56 px, 0.1 s apart; footer rule 0.8 s, then its parts rise; dividers print over 0.9 s (0.7 s in the hero). | Same; the nav items drop on the header's second row. |
 
 ## Accessibility
 

@@ -11,6 +11,8 @@
 | Motion off | The state in which the FX switch is off or the reduced-motion preference is set: every element shows its final state at once | Static mode, no-animation mode |
 | Entrance | An element's arrival animation, played each time it comes into view; once wholly out of view the element returns to its hidden start state. The header's entrance and the cat's hop-in play once | Intro, reveal animation, appear animation |
 | Visit | One page load. The cat's hop-in plays once per visit; the loader plays only on the first visit of a tab session | Session, page view |
+| Motion state | What the root element says about animation: `data-fx` holds the visitor's FX choice, and `data-motion` what the page does, which is off under the reduced-motion preference whatever the choice | Animation mode, motion flag |
+| Unit | An animated element with a name, a hidden start state, an entrance, and a final-state function | Animated block, animation target |
 | Hero | The first section after the header: the name, the role bubble, the tagline, the buttons, and the cat | Banner, landing, top section |
 | Role bubble | The speech bubble above the hero name that cycles the PO's roles | Typing bubble, role rotator |
 | Background | The fixed WebGL layer behind every section: dither, ASCII field, particles, and shooting stars | Backdrop, canvas, scene |
