@@ -1,6 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { entrances, placeHeading, recordEntrances, scrollGently, storeFx, titleOpacity, whenSettled } from "./support";
 
+/** The units of the Skills grid: the legend and one for each skill group (`stagger-reveal.ts`). */
+const skillUnits = [
+  "skills-devsecops-ci-cd",
+  "skills-infrastructure",
+  "skills-legend",
+  "skills-observability",
+  "skills-software-engineering",
+  "skills-ui-ux-design",
+];
+
 /** Every element of the page, as the visitor sees it once nothing is left to animate. */
 async function expectFinalState(page: Page) {
   const state = await page.evaluate(() => {
@@ -43,7 +53,7 @@ test.describe("with FX off", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills", ...skillUnits]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
   });
 
@@ -75,7 +85,7 @@ test.describe("under reduced motion", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills", ...skillUnits]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
   });
@@ -157,7 +167,7 @@ test.describe("with FX on", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
     const before = runs(await entrances(page));
-    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, skills: 0 });
+    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, skills: 0, ...Object.fromEntries(skillUnits.map((name) => [name, 0])) });
 
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");

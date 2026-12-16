@@ -1,0 +1,170 @@
+[
+  {
+    "id": "figma",
+    "name": "Figma",
+    "group": "ui-ux-design",
+    "level": "core",
+    "description": "A browser-based design tool for drawing interfaces, building prototypes and handing specs to developers.",
+    "icon": "figma"
+  },
+  {
+    "id": "git",
+    "name": "Git",
+    "group": "software-engineering",
+    "level": "core",
+    "description": "A distributed version control system that records every change to a codebase and makes branching and merging safe.",
+    "icon": "git"
+  },
+  {
+    "id": "github",
+    "name": "GitHub",
+    "group": "software-engineering",
+    "level": "core",
+    "description": "A platform for hosting Git repositories, reviewing code in pull requests and automating work with Actions.",
+    "icon": "github"
+  },
+  {
+    "id": "claude",
+    "name": "Claude",
+    "group": "software-engineering",
+    "level": "core",
+    "description": "Anthropic's AI assistant, used here to write, review and explain code and documents.",
+    "icon": "claude"
+  },
+  {
+    "id": "bash",
+    "name": "Bash",
+    "group": "software-engineering",
+    "level": "proficient",
+    "description": "The standard Unix shell and scripting language, used to automate tasks on Linux servers.",
+    "icon": "gnubash"
+  },
+  {
+    "id": "typescript",
+    "name": "TypeScript",
+    "group": "software-engineering",
+    "level": "familiar",
+    "description": "JavaScript with static types, so many mistakes are caught before the code runs.",
+    "icon": "typescript"
+  },
+  {
+    "id": "nextjs",
+    "name": "Next.js",
+    "group": "software-engineering",
+    "level": "familiar",
+    "description": "A React framework for full-stack web applications, with routing and server rendering built in.",
+    "icon": "nextdotjs"
+  },
+  {
+    "id": "go",
+    "name": "Go",
+    "group": "software-engineering",
+    "level": "familiar",
+    "description": "A compiled, statically typed language from Google for fast network services and command-line tools.",
+    "icon": "go"
+  },
+  {
+    "id": "jenkins",
+    "name": "Jenkins",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "An open-source automation server that builds, tests and deploys software through pipelines.",
+    "icon": "jenkins"
+  },
+  {
+    "id": "sonarqube",
+    "name": "SonarQube",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "A code quality platform that scans source for bugs, vulnerabilities and code smells and can gate a release on the result.",
+    "icon": "sonarqubeserver"
+  },
+  {
+    "id": "snyk",
+    "name": "Snyk",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "A security platform that finds and helps fix known vulnerabilities in dependencies, containers and code.",
+    "icon": "snyk"
+  },
+  {
+    "id": "docker",
+    "name": "Docker",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "A tool for packaging an application and its dependencies into containers that run the same everywhere.",
+    "icon": "docker"
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "An open-source system that schedules, scales and heals containerised applications across a cluster.",
+    "icon": "kubernetes"
+  },
+  {
+    "id": "hashicorp-vault",
+    "name": "HashiCorp Vault",
+    "group": "devsecops-ci-cd",
+    "level": "proficient",
+    "description": "A secrets manager that stores, rotates and controls access to tokens, passwords and certificates.",
+    "icon": "vault"
+  },
+  {
+    "id": "grafana",
+    "name": "Grafana",
+    "group": "observability",
+    "level": "proficient",
+    "description": "An open-source platform for dashboards and alerts built on metrics, logs and traces.",
+    "icon": "grafana"
+  },
+  {
+    "id": "elastic-stack",
+    "name": "Elastic Stack",
+    "group": "observability",
+    "level": "proficient",
+    "description": "Elasticsearch, Kibana, Logstash and Beats together: collect, search and visualise logs and metrics.",
+    "icon": "elasticstack"
+  },
+  {
+    "id": "datadog",
+    "name": "Datadog",
+    "group": "observability",
+    "level": "proficient",
+    "description": "A cloud monitoring service that brings metrics, traces, logs and alerts for applications and infrastructure into one place.",
+    "icon": "datadog"
+  },
+  {
+    "id": "linux",
+    "name": "Linux",
+    "group": "infrastructure",
+    "level": "proficient",
+    "description": "The open-source operating system kernel behind most servers, containers and cloud machines.",
+    "icon": "linux"
+  },
+  {
+    "id": "vmware-esxi",
+    "name": "VMware ESXi",
+    "group": "infrastructure",
+    "level": "familiar",
+    "description": "A bare-metal hypervisor that runs several virtual machines on one physical server.",
+    "icon": "vmware"
+  },
+  {
+    "id": "proxmox",
+    "name": "Proxmox",
+    "group": "infrastructure",
+    "level": "familiar",
+    "description": "An open-source virtualisation platform that manages virtual machines and containers from a web interface.",
+    "icon": "proxmox"
+  },
+  {
+    "id": "tailscale",
+    "name": "Tailscale",
+    "group": "infrastructure",
+    "level": "familiar",
+    "description": "A mesh VPN built on WireGuard that joins your devices into one private network with almost no setup.",
+    "icon": "tailscale"
+  }
+]
