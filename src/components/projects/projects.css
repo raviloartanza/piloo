@@ -1,0 +1,221 @@
+/* The Projects carousel (DESIGN.md: Layout and Spacing, Interface Components, Effects). */
+
+/* ---- Counter and level bar, under the heading ---- */
+
+.carousel-head {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: 22px;
+}
+
+/* Both numbers the same size; the one in front is White, the total Ink mute. */
+.counter {
+  font: 400 13px/1 var(--font-label);
+  letter-spacing: 0.1em;
+  color: var(--color-ink-mute);
+}
+
+.counter b {
+  font: inherit;
+  color: var(--color-white);
+}
+
+.level-bar {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.level-bar i {
+  flex: 1;
+  height: 8px;
+  background: var(--color-line-dim);
+  transition: background-color 0.18s ease-out;
+}
+
+.level-bar i[data-state="past"] {
+  background: var(--color-red);
+}
+
+.level-bar i[data-state="current"] {
+  background: var(--color-orange);
+}
+
+/* ---- The row of slots: a native scroller that snaps ---- */
+
+/* Laptop 16:10 from 1024 px; the tablet and the phone follow Layout and Spacing. */
+.stage {
+  /* Every edge lands on whole device pixels: the widths, the gap, and the frame are rounded to a device pixel (--dpx, device-pixels.ts). */
+  --step: var(--dpx, 1px);
+  --card-w: round(min(62vw, 760px), var(--step));
+  --card-ratio: 0.625;
+  --card-h: round(calc(var(--card-w) * var(--card-ratio)), var(--step));
+  --gap: round(clamp(14px, 1.8vw, 28px), var(--step));
+  /* 2 px rounded down to device pixels, the way the browser rounds a border; the hair of room keeps float error in the step from losing one. */
+  --frame: round(down, calc(2px + var(--step) * 0.05), var(--step));
+  /* 20 px between the counter and the slots; the room also holds a tilted slot's raised edge. */
+  padding-block: 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+
+.stage::-webkit-scrollbar {
+  display: none;
+}
+
+.stage[data-dragging] {
+  scroll-snap-type: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage {
+    cursor: grab;
+  }
+
+  .stage[data-dragging] {
+    cursor: grabbing;
+  }
+}
+
+.track {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  width: max-content;
+  /* The first and the last slot can reach the middle of the row. */
+  padding-inline: round(calc((100% - var(--card-w)) / 2), var(--step));
+}
+
+.slot {
+  flex: none;
+  width: var(--card-w);
+  scroll-snap-align: center;
+}
+
+/* ---- A slot ---- */
+
+.slot-slide {
+  position: relative;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--card-h);
+  /* The frame is drawn over this ring by ::before, so it can wait for the strips of the entrance. */
+  padding: var(--frame);
+  /* The label face, which the page has already loaded: the empty ::before and ::after would
+     otherwise make the browser fetch the body face before the first paint. */
+  font: 400 12px/1 var(--font-label);
+  background: color-mix(in oklab, var(--color-panel) 70%, transparent);
+  /* The slot in front is full size, so its edges stay on whole device pixels; the others recede. */
+  transform: scale(var(--scale, 1));
+}
+
+.card[data-tilting] {
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--scale, 1));
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: var(--frame) dashed var(--color-line);
+  pointer-events: none;
+}
+
+/* The slots behind the front one are dimmed, never blurred. */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--color-black);
+  opacity: var(--dim, 0);
+  pointer-events: none;
+}
+
+.card-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding-inline: 14px;
+  border-bottom: var(--frame) dashed var(--color-line);
+  color: var(--color-ink-dim);
+  font: 400 12px/1 var(--font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.card-number {
+  color: var(--color-red-text);
+}
+
+.card-hatch {
+  flex: 1;
+  height: 8px;
+  background: repeating-linear-gradient(0deg, var(--color-line) 0 1px, transparent 1px 3px);
+  opacity: 0.8;
+}
+
+.card-field {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.card-field canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 1023.98px) {
+  .stage {
+    --card-w: round(min(80vw, 720px), var(--step));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .stage {
+    --card-w: round(84vw, var(--step));
+    --card-ratio: calc(14 / 9);
+  }
+
+  .carousel-head {
+    gap: 14px;
+  }
+
+  /* The counter stays; the level bar goes (Layout and Spacing, Phone). */
+  .level-bar {
+    display: none;
+  }
+}
+
+/* ---- Entrance: the start state, only with motion on, and the look of a slot while it plays ---- */
+
+/* The dashed frame waits for the drawn one: the entrance marks a slot `data-framed` once its strips have closed. */
+html[data-motion="on"] [data-carousel]:not([data-entrance="done"]) .card:not([data-framed])::before {
+  opacity: 0;
+}
+
+.card[data-framed]::before {
+  transition: opacity 0.35s linear;
+}
+
+html[data-motion="on"] [data-carousel]:not([data-entrance]) :is(.card, .counter, [data-tick]) {
+  opacity: 0;
+}

@@ -42,8 +42,10 @@ test.describe("with FX off", () => {
     await page.waitForTimeout(1200);
     await expectFinalState(page);
 
+    // The carousel sets itself up once the heading is painted, so its unit is not there at once.
+    await expect(page.locator("[data-carousel]")).toHaveAttribute("data-entrance", "done");
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "projects-carousel", "skills"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
   });
 
@@ -74,8 +76,10 @@ test.describe("under reduced motion", () => {
     await page.waitForTimeout(1200);
     await expectFinalState(page);
 
+    // The carousel sets itself up once the heading is painted, so its unit is not there at once.
+    await expect(page.locator("[data-carousel]")).toHaveAttribute("data-entrance", "done");
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "skills"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "header", "projects", "projects-carousel", "skills"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
   });
@@ -156,8 +160,10 @@ test.describe("with FX on", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
+    // The carousel sets itself up once the heading is painted, so its unit is not there at once.
+    await expect(page.locator("[data-carousel]")).toHaveAttribute("data-entrance", "done");
     const before = runs(await entrances(page));
-    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, skills: 0 });
+    expect(before).toEqual({ contacts: 0, header: 0, projects: 0, "projects-carousel": 0, skills: 0 });
 
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");

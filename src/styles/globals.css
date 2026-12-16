@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/projects/projects.css";
 
 /* The colour tokens of DESIGN.md (Color). `static` writes every one to :root, used or not. */
 @theme static {
