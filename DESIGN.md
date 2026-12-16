@@ -155,6 +155,7 @@ Laptop first: the page is designed at 1440 × 900 and adapts at the widths of th
 
 - **Level:** WCAG 2.2 AA.
 - **Contrast:** at least 4.5:1 for text and 3:1 for large text and controls, in every state: White on Black, Black on Red and on Orange, Red text on Panel (5.43:1 in the loader).
+- **Text over the background:** the background's lit dither cells and glyphs lower contrast to 3.7:1 for Red text and 3.2:1 for Ink mute at worst. Small text in either colour that sits straight on the background, not on Panel or the header, carries a hard 1 px Black halo on all four sides, so no lit cell touches its glyphs. White and Ink dim need none (8.0:1 and 4.7:1 at worst), and neither does large text.
 - **Keyboard:** every control is a native link or button in reading order; Tab reaches the navigation, the FX switch, every button, each project slot and skill card, each dialog's close button, and the cat on the laptop. Dialogs trap focus, close with Escape, and return focus to their card. Focus entering a section shows its final state at once.
 - **Screen readers:** decorative canvases and animated copies are `aria-hidden`; the hero name is labelled "Piloo"; a visually hidden line lists all three roles; the active nav link has `aria-current="location"`; the loader reports progress through a visually hidden progressbar; skill levels and section numbers exist as text.
 - **Motion:** the FX switch and the reduced-motion preference behave as Motion says; nothing flashes more than three times a second.

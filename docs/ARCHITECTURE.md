@@ -86,5 +86,5 @@ None: the site has no server route and calls no outside API. Outbound links open
 | `src/styles/` | `globals.css` (the Tailwind theme with the `DESIGN.md` tokens), `fonts.ts`, and `fonts/` with the WOFF2 files and their SIL OFL licences, read by `next/font/local` |
 | `content/` | Projects, skills, and contacts as JSON files |
 | `public/` | `piloo_black.svg` and `piloo_white.svg`, and the project logos and previews |
-| `scripts/` | Icon derivation from the logo files, and `site-version.ts`, the version rule `next.config.ts` reads |
+| `scripts/` | Icon derivation from the logo files; `site-version.ts`, the version rule `next.config.ts` reads; `test-port.ts`, which reads `E2E_PORT` and `PERF_PORT`; and `require-free-port.ts`, which stops `test:perf` when its port is held |
 | `e2e/` | Playwright tests |
