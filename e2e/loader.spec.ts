@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import type { Page } from "@playwright/test";
 import { expect, storeFx, test, whenSettled } from "./support";
-import { ROW, layoutFor } from "../src/effects/boot-layout.ts";
+import { ADVANCE, ROW, layoutFor } from "../src/effects/boot-layout.ts";
 import { BANNER, BANNER_COLUMNS, FRAME_ROWS, FRAME_WIDE, PROGRESS, ROW_BANNER, ROW_DIVIDER, readyAt, schedule, typedAt } from "../src/effects/boot-timeline.ts";
 import { LOADER_KEY } from "../src/effects/pre-paint.ts";
 
@@ -421,6 +421,46 @@ test.describe("the loader's colours", () => {
     expect(orange).toBe(0);
     // The launch line's own focus is its underline, never the page's Orange outline.
     await expect(launchLine(page)).toHaveCSS("outline-style", "none");
+  });
+});
+
+test.describe("the face of the panel's text", () => {
+  test("is Departure Mono, whose advance is the cell the layout counts in", async ({ page }) => {
+    // Every font the loader's canvas is given, recorded as it is set.
+    await page.addInitScript(() => {
+      const given = new Set<string>();
+      Object.assign(window, { givenFonts: given });
+      const font = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font")!;
+      Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {
+        ...font,
+        set(value: string) {
+          given.add(value);
+          font.set!.call(this, value);
+        },
+      });
+    });
+    await begin(page);
+    await advance(page, 3);
+    const { given, departure, jetbrains, measured } = await page.evaluate(async () => {
+      const style = getComputedStyle(document.documentElement);
+      const departure = style.getPropertyValue("--font-departure").trim();
+      const jetbrains = style.getPropertyValue("--font-jetbrains").trim();
+      await document.fonts.load(`400 100px ${departure}`);
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.font = `400 100px ${departure}`;
+      return {
+        given: [...(window as unknown as { givenFonts: Set<string> }).givenFonts].filter((font) => !font.startsWith("700")),
+        departure,
+        jetbrains,
+        measured: context.measureText("M").width / 100,
+      };
+    });
+    expect(given.length).toBeGreaterThan(0);
+    for (const font of given) {
+      expect(font, "the panel's text face").toContain(departure);
+      expect(font).not.toContain(jetbrains);
+    }
+    expect(measured).toBeCloseTo(ADVANCE, 4);
   });
 });
 

@@ -7,8 +7,8 @@ import { FRAME_NARROW, FRAME_WIDE, barCells } from "./boot-timeline";
 // the progress bar are drawn as rectangles on that grid: neighbours share each grid line, so
 // they meet with no seam at any display scaling.
 
-/** JetBrains Mono's advance and cap height, as shares of its font size. */
-export const ADVANCE = 0.6;
+/** Departure Mono's advance and cap height, as shares of its font size. */
+export const ADVANCE = 0.64;
 export const CAP_HEIGHT = 0.73;
 /** A row is this many cells tall, rounded to a whole CSS pixel. */
 const ROW_HEIGHT = 2.2;

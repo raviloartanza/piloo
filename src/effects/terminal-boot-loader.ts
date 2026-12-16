@@ -99,7 +99,7 @@ export function setupTerminalBootLoader(host: HTMLElement, version: string) {
       behind.forEach((element) => ((element as HTMLElement).inert = true));
 
       const style = getComputedStyle(document.documentElement);
-      const mono = read(style, "--font-jetbrains");
+      const mono = read(style, "--font-departure");
       const wordmark = read(style, "--font-antonio");
       const logo = new Image();
       logo.src = "/piloo_white.svg";

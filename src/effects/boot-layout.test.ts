@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROW, ROW_COUNT, boxGlyph, layoutFor, lineStroke, type Rect } from "./boot-layout";
+import { ADVANCE, ROW, ROW_COUNT, boxGlyph, layoutFor, lineStroke, type Rect } from "./boot-layout";
 import { FRAME_NARROW, FRAME_ROWS, FRAME_WIDE } from "./boot-timeline";
 
 const scalings = [1, 1.25, 1.5, 2, 3];
@@ -34,7 +34,7 @@ describe("the panel's place on the screen", () => {
       expect(Number.isInteger(cw)).toBe(true);
       expect(cw).toBeGreaterThanOrEqual(5);
       expect(cw).toBeLessThanOrEqual(11);
-      expect(fs * 0.6).toBeCloseTo(cw, 10);
+      expect(fs * ADVANCE).toBeCloseTo(cw, 10);
     }
   });
 
