@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { siteVersion } from "@/version";
+import { fontVariables } from "@/styles/fonts";
+import "@/styles/globals.css";
+
+const title = "Piloo | Portfolio";
+const description =
+  "Piloo designs, builds, ships, and keeps applications running: UI/UX designer, site reliability engineer, and post-sales engineer.";
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://piloo.site"),
+  title,
+  description,
+  openGraph: { type: "website", title, description },
+  twitter: { card: "summary_large_image" },
+  other: { version: siteVersion },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={fontVariables}>
+      <body className="min-h-dvh bg-black font-mono text-white">{children}</body>
+    </html>
+  );
+}

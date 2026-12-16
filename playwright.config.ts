@@ -1,0 +1,27 @@
+import { defineConfig } from "@playwright/test";
+
+/** The three sizes every test runs at (`STACK.md`, Quality bar). */
+const projects = [
+  { name: "laptop", viewport: { width: 1440, height: 900 }, touch: false },
+  { name: "tablet", viewport: { width: 820, height: 1180 }, touch: true },
+  { name: "phone", viewport: { width: 390, height: 844 }, touch: true },
+];
+
+const port = 3100;
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  reporter: [["list"], ["html", { open: "never" }]],
+  use: { baseURL: `http://127.0.0.1:${port}` },
+  projects: projects.map(({ name, viewport, touch }) => ({
+    name,
+    use: { browserName: "chromium", viewport, hasTouch: touch, isMobile: touch },
+  })),
+  // The standalone build, started as the host starts it, never a server already running.
+  webServer: {
+    command: `HOSTNAME=127.0.0.1 PORT=${port} npm run start`,
+    url: `http://127.0.0.1:${port}`,
+    reuseExistingServer: false,
+  },
+});
