@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { entrances, placeHeading, recordEntrances, scrollByViewport, scrollGently, titleOpacity } from "./support";
+import { entrances, placeHeading, recordEntrances, scrollGently, titleOpacity } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },
@@ -122,8 +122,9 @@ test.describe("Block Reveal", () => {
     // Skills was passed and is wholly out of view: back at its start state, never played.
     await expect.poll(() => titleOpacity(page, "skills")).toBe("0");
     expect((await unitStates(page, "skills")).includes("run")).toBe(false);
-    // And a jump back to it shows it whole, again without playing.
-    await scrollByViewport(page, -1);
+    // And a jump back to it shows it whole, again without playing. The section is taller than a
+    // screen, so the jump goes to its heading rather than back by a screen.
+    await placeHeading(page, "skills", "top", 0.3);
     await expect.poll(() => unitStates(page, "skills")).toEqual(["done"]);
     expect(await titleOpacity(page, "skills")).toBe("1");
   });
