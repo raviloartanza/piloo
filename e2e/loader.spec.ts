@@ -106,7 +106,7 @@ test.describe("the film", () => {
     await expect(page.locator("main")).not.toHaveJSProperty("inert", true);
     await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
     await advance(page, 2);
-    // The island is set up once the page has opened, and not before.
+    // The island has measured itself by then.
     await expect(page.locator("header")).toHaveAttribute("data-ready", "");
   });
 
