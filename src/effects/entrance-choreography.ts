@@ -82,3 +82,41 @@ export function rollDigits(
     at,
   );
 }
+
+/** Seconds, as in `DESIGN.md` (Effects): a button's frame, fill, and label each take 0.5 s, its shadow 0.4 s. */
+export const BUTTON_FRAME = 0.5;
+export const BUTTON_FILL = 0.5;
+export const BUTTON_LABEL = 0.5;
+export const BUTTON_SHADOW = 0.4;
+const BUTTON_LABEL_FROM = -10;
+
+/**
+ * A button that builds: its frame opens from a thin line (`--g`, a vertical scale), its fill wipes
+ * in from the left (`--f`), its label slides in, and its hard shadow drops in (`--s`); `--a` shows
+ * the frame. The stylesheet sets the real border, fill, and shadow aside while it plays and puts them
+ * back, identical, when it ends. `scale` shortens every duration.
+ */
+export function buildButton(timeline: gsap.core.Timeline, button: HTMLElement, label: HTMLElement, at: number, scale = 1) {
+  timeline
+    .set(button, { "--a": 1 }, at)
+    .fromTo(button, { "--g": 0 }, { "--g": 1, duration: BUTTON_FRAME * scale, ease: ENTRANCE_EASE }, at)
+    .fromTo(button, { "--f": 0 }, { "--f": 1, duration: BUTTON_FILL * scale, ease: ENTRANCE_EASE }, at + 0.1 * scale)
+    .fromTo(
+      label,
+      { x: BUTTON_LABEL_FROM, opacity: 0 },
+      { x: 0, opacity: 1, duration: BUTTON_LABEL * scale, ease: ENTRANCE_EASE },
+      at + 0.2 * scale,
+    )
+    .fromTo(button, { "--s": 0 }, { "--s": 1, duration: BUTTON_SHADOW * scale, ease: "power2.out" }, at + 0.34 * scale);
+}
+
+/** A bubble that pops in: it grows from 70% about its tail, rising 10 px, with a small overshoot, over 0.55 s. */
+export const POP_DURATION = 0.55;
+export function popIn(timeline: gsap.core.Timeline, bubble: HTMLElement, at: number) {
+  timeline.fromTo(
+    bubble,
+    { opacity: 0, scale: 0.7, y: 10 },
+    { opacity: 1, scale: 1, y: 0, duration: POP_DURATION, ease: "back.out(1.6)" },
+    at,
+  );
+}

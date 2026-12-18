@@ -105,9 +105,11 @@ test.describe("the film", () => {
     await pageIsOpen(page);
     await expect(page.locator("main")).not.toHaveJSProperty("inert", true);
     await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
-    await advance(page, 2);
-    // The island has measured itself by then.
+    await advance(page, 4);
+    // The island has measured itself by then, and the hero, in view, has played; Projects waits below the fold.
     await expect(page.locator("header")).toHaveAttribute("data-ready", "");
+    await expect(page.locator("section#top")).toHaveAttribute("data-entrance", "done");
+    expect(await page.locator(".hero-name").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   });
 
   test("ends on empty Black, in the Black of DESIGN.md", async ({ page }) => {

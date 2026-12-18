@@ -1,6 +1,50 @@
+import { Button } from "../button/button";
+import { HeroEntrance } from "./hero-entrance";
+
+/** The PO's three roles, in the order the role bubble types them (`DESIGN.md`, Effects, Typewriter). */
+const roles = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engineer"] as const;
+
 /**
- * The hero's place on the page: the "00 Home" position the island names, and the target of the
- * brand's "back to top" link. Its content comes with the hero's own ticket; until then it is a
- * screen of empty page, like a section's placeholder.
+ * The hero (GLOSSARY.md): the first section after the island, the place the island names `00 Home`.
+ * The right column is left for the cat, which a later ticket draws on the background's canvas.
  */
-export const Hero = () => <section id="top" className="hero" />;
+export function Hero() {
+  return (
+    <HeroEntrance roles={roles}>
+      <div className="wrap hero-grid">
+        <div className="hero-copy">
+          <div className="name-wrap">
+            <div data-bubble aria-hidden="true" className="role-bubble">
+              <div className="bubble-pop">
+                <span className="bubble-box">
+                  <span className="bubble-line">
+                    {"I'm a "}
+                    <b data-role>{roles[0]}</b>
+                    <i className="bubble-cursor" />
+                  </span>
+                </span>
+                <i className="bubble-tail" />
+              </div>
+            </div>
+            <h1 id="hero-name" data-name aria-label="Piloo" className="hero-name">
+              Piloo
+            </h1>
+          </div>
+          <p data-tagline className="hero-tagline">
+            From idea to production, turning concepts into meaningful digital experiences.
+          </p>
+          <p className="sr-only">Roles: {roles.join(", ")}.</p>
+          <div className="hero-cta">
+            <Button href="#projects" tone="red" icon="down">
+              Explore
+            </Button>
+            <Button href="#contacts" tone="line">
+              Start a project
+            </Button>
+          </div>
+        </div>
+        <div aria-hidden="true" className="cat-anchor" />
+      </div>
+    </HeroEntrance>
+  );
+}

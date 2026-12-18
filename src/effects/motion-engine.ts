@@ -1,14 +1,17 @@
 import { gsap } from "gsap";
 import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import type { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 import { FX_KEY, ownFailure, type Failure } from "./pre-paint";
 import { stepFor, type Step } from "./replay";
 
 // Text Scramble (TOOLKIT.md) is built on this plugin: 4 kB compressed, registered with the core
-// because the island's section name and its labels scramble on any device.
-gsap.registerPlugin(ScrambleTextPlugin);
+// because the island's section name and its labels scramble on any device. SplitText (3.6 kB
+// compressed) is registered with it, because the hero's tagline splits the moment the page opens;
+// ScrollTrigger is the one plugin that waits (`onView`).
+gsap.registerPlugin(ScrambleTextPlugin, SplitText);
 
-export { gsap };
+export { gsap, SplitText };
 
 // The one owner of motion state (CLAUDE.md, Code conventions). The root element's `data-fx` holds the
 // visitor's choice and `data-motion` what the page does; `pre-paint.ts` sets both before first paint
