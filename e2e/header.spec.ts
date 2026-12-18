@@ -214,8 +214,9 @@ test.describe("the touch layouts", () => {
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await expect(island(page), `${width} px`).toHaveAttribute("data-state", "full");
+      // The island is sized on the window's own resize, which a read right after the resize can beat.
+      await expect.poll(async () => (await rect(page, "header")).width, `${width} px`).toBe(touchWidth(width));
       const box = await islandAtRest(page);
-      expect(box.width, `${width} px`).toBe(touchWidth(width));
       expect(box.height, `${width} px`).toBe(56);
       if (clock) await expect(island(page).locator("time"), `${width} px`).toBeVisible();
       else await expect(island(page).locator("time"), `${width} px`).toBeHidden();
@@ -276,9 +277,13 @@ test("never scrolls sideways, from 360 px wide up, and keeps the island inside t
     await page.setViewportSize({ width, height: 900 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width} px`).toBeLessThanOrEqual(0);
-    const box = await islandAtRest(page);
-    expect(box.x, `${width} px`).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, `${width} px`).toBeLessThanOrEqual(width);
+    // It is sized on the window's own resize, which a read right after the resize can beat.
+    await expect
+      .poll(async () => {
+        const box = await rect(page, "header");
+        return box.x >= 0 && box.x + box.width <= width;
+      }, `${width} px`)
+      .toBe(true);
   }
 });
 
