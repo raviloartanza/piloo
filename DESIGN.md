@@ -177,6 +177,7 @@ The reference prototype is `design/prototype/` (open its `index.html`; `states.h
 - Fonts and assets come from the build, not from the prototype's `fonts/` and `assets/` paths.
 - The loader plays once per tab session; the prototype plays it on every load so that it can be reviewed.
 - The content (the project's name, host, address, version, and recordings) comes from the application's content files; the footer's year and version come from the build and the release tag. The prototype writes them into its code.
+- The application clears `will-change` on the buttons at rest, as the code conventions ask, so their labels sit about 1 px lower than in the reference, which keeps it.
 - The brand link sits above the full island's stage, so it can be clicked; in the reference the stage covers it.
 - The island's status line announces the section as `<number> <title>`, for example `01 Projects`.
 - None of the prototype's check-only parts ship: its URL parameters, its `window` hooks, `states.html`, and its `noindex` meta (previews stay closed to search engines by the deployment).
