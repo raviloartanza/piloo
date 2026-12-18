@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMAIL_SEPARATOR_SPELLED,
+  channelHref,
   instagramHandle,
   instagramHref,
   mailtoHref,
@@ -27,5 +28,11 @@ describe("contact link assembly", () => {
   it("joins an Instagram handle into its profile link and reads it with an at sign", () => {
     expect(instagramHref({ handle: "someone.else" })).toBe("https://instagram.com/someone.else");
     expect(instagramHandle({ handle: "someone.else" })).toBe("@someone.else");
+  });
+
+  it("joins any channel into its link by its kind", () => {
+    expect(channelHref({ kind: "email", user: "someone", domain: "example.org" })).toBe("mailto:someone@example.org");
+    expect(channelHref({ kind: "whatsapp", country: "62", number: "811 222 333" })).toBe("https://wa.me/62811222333");
+    expect(channelHref({ kind: "instagram", handle: "someone.else" })).toBe("https://instagram.com/someone.else");
   });
 });

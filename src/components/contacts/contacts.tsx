@@ -4,11 +4,11 @@ import {
   EMAIL_SEPARATOR_SPELLED,
 } from "@/content/contact-link";
 import { contacts, emailChannel, type ContactChannel } from "@/content/contacts";
-import { Button } from "../button/button";
 import { ChannelLink } from "../channel-link";
 import { PixelIcon } from "../pixel-icon";
 import { Section } from "../section";
 import { ContactsPanel } from "./contacts-panel";
+import { StartProjectButton } from "./start-project-button";
 import "./contacts.css";
 
 /** What a row reads as its address. A page with no script reads an email with the at sign spelled out. */
@@ -39,7 +39,7 @@ export function Contacts() {
   return (
     <Section id="contacts">
       <div className="wrap">
-        <ContactsPanel mail={mail}>
+        <ContactsPanel>
           <div data-deck className="contacts-deck">
             <canvas data-dither aria-hidden="true" className="contacts-dither" />
             <div className="contacts-inner">
@@ -55,9 +55,7 @@ export function Contacts() {
                 <p data-lead className="contacts-lead">
                   Websites, web apps and full-stack apps, from idea to production. Tell me what you need designed, built or run.
                 </p>
-                <Button href="#contacts" tone="red" size="large" icon="ne">
-                  Start a project
-                </Button>
+                <StartProjectButton mail={mail} />
               </div>
               <ul data-rows className="contact-rows">
                 {contacts.map((channel) => (

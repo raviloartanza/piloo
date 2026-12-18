@@ -150,6 +150,42 @@ test.describe("the layout", () => {
   });
 });
 
+test.describe("the breakpoints of the reference", () => {
+  const stacked = (page: Page) =>
+    page.evaluate(() => {
+      const row = document.querySelector('[data-contacts] a[data-channel="whatsapp"]')!;
+      const label = row.querySelector(".contact-label")!.getBoundingClientRect();
+      const address = row.querySelector(".contact-address")!.getBoundingClientRect();
+      return label.bottom <= address.top + 1;
+    });
+  const beside = (page: Page) =>
+    page.evaluate(() => {
+      const main = document.querySelector(".contacts-main")!.getBoundingClientRect();
+      const rows = document.querySelector(".contact-rows")!.getBoundingClientRect();
+      return rows.left >= main.right - 1;
+    });
+
+  test("stacks a row's label over its address at 560 px and below, and not at 561 px", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "laptop", "sets its own widths");
+    await page.goto("/");
+    await whenSettled(page);
+    for (const [width, expected] of [[767, false], [640, false], [561, false], [560, true], [390, true]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await stacked(page), `${width} px`).toBe(expected);
+    }
+  });
+
+  test("puts the rows under the statement at 1100 px and below, and beside it at 1101 px", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "laptop", "sets its own widths");
+    await page.goto("/");
+    await whenSettled(page);
+    for (const [width, expected] of [[1101, true], [1100, false], [1000, false]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await beside(page), `${width} px`).toBe(expected);
+    }
+  });
+});
+
 test.describe("the dithered panel", () => {
   const lit = (page: Page) =>
     page.locator("canvas[data-dither]").evaluate((canvas: HTMLCanvasElement) => {
@@ -229,6 +265,44 @@ test.describe("the hover", () => {
     const copy = layer.locator("[data-wipe-copy]").first();
     expect(await copy.evaluate((e) => e.hasAttribute("href") || e.hasAttribute("tabindex"))).toBe(false);
     await expect(copy).toContainText("Instagram");
+  });
+
+  test("shows keyboard focus on a touch screen as the hover does: White fill, dark text, the content and the arrow shifted", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "laptop", "a touch screen has no hover");
+    await storeFx(page, "off");
+    await page.goto("/");
+    await whenSettled(page);
+    const link = row(page, "whatsapp");
+    const rest = await link.evaluate((e) => getComputedStyle(e).backgroundColor);
+    await link.focus();
+    expect(await link.evaluate((e) => e.matches(":focus-visible"))).toBe(true);
+    const state = () =>
+      link.evaluate((e) => {
+        const style = (selector: string) => getComputedStyle(e.querySelector(selector)!);
+        return {
+          background: getComputedStyle(e).backgroundColor,
+          label: style(".contact-label").color,
+          address: style(".contact-address").color,
+          shift: style(".contact-label").translate,
+          addressShift: style(".contact-address").translate,
+          arrow: style(".contact-arrow svg").translate,
+        };
+      });
+    // White fill, Black text, the content 12 px to the right, the arrow 3 px up and right (once the 0.3 s step has run).
+    await expect.poll(async () => (await state()).arrow).toBe("3px -3px");
+    expect(await state()).toEqual({
+      background: "rgb(235, 231, 223)",
+      label: "rgb(18, 14, 12)",
+      address: "rgb(18, 14, 12)",
+      shift: "12px",
+      addressShift: "12px",
+      arrow: "3px -3px",
+    });
+    expect(rest).not.toBe("rgb(235, 231, 223)");
+    await expect(page.locator("[data-wipe-layer]")).toHaveCount(0);
+    // And it goes when focus leaves.
+    await page.locator("body").evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect.poll(async () => (await state()).background).toBe(rest);
   });
 
   test("builds nothing on a touch screen: no wipe, no shifted arrow", async ({ page }, testInfo) => {

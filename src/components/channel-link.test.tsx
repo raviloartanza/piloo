@@ -1,19 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ContactChannel } from "@/content/contacts";
-import { ChannelLink, channelHref } from "./channel-link";
+import { ChannelLink } from "./channel-link";
 
 const email: ContactChannel = { kind: "email", label: "Email", user: "someone", domain: "example.org" };
 const whatsapp: ContactChannel = { kind: "whatsapp", label: "WhatsApp", country: "62", number: "811 222 333" };
 const instagram: ContactChannel = { kind: "instagram", label: "Instagram", handle: "someone.else" };
-
-describe("channelHref", () => {
-  it("joins each kind of channel into its link", () => {
-    expect(channelHref(email)).toBe("mailto:someone@example.org");
-    expect(channelHref(whatsapp)).toBe("https://wa.me/62811222333");
-    expect(channelHref(instagram)).toBe("https://instagram.com/someone.else");
-  });
-});
 
 describe("ChannelLink as the server renders it", () => {
   it("has no address yet, so the static HTML holds only the parts", () => {

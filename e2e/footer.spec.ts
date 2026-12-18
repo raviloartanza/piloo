@@ -92,6 +92,22 @@ test("sets the note's dots in Orange and the column titles in Red", async ({ pag
   expect(dots[0]).toBe(orange);
 });
 
+test("switches its layout at the widths of the reference: one column at 1100 px and below, a closer gap between the columns at 560 px and below", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "laptop", "sets its own widths");
+  await page.goto("/");
+  await whenSettled(page);
+  const columns = () => footer(page).locator(".foot-top").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  const gap = () => footer(page).locator(".foot-cols").evaluate((e) => getComputedStyle(e).rowGap);
+  for (const [width, count] of [[1101, 2], [1100, 1], [900, 1]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await columns(), `${width} px`).toBe(count);
+  }
+  for (const [width, rowGap] of [[561, "28px"], [560, "22px"]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await gap(), `${width} px`).toBe(rowGap);
+  }
+});
+
 test.describe("with JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
 

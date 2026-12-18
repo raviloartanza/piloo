@@ -133,38 +133,63 @@
   font-size: 15px;
 }
 
-/* A fine pointer: the content steps right as the wipe passes, and the arrow shifts 3 px up and right (Pixel Icons). */
+/*
+ * The row's state, which the reference shows on hover and on keyboard focus: the content steps right
+ * (the label and the address 12 px, the arrow's cell 4 px, as the reference's padding does) and the
+ * arrow shifts 3 px up and right (Pixel Icons). The wipe (a fine pointer) sets `data-wiped`; until
+ * it is built, and with no script, a focused row takes the state itself, on any device, and the row
+ * turns White at once. Hover alone is for a fine pointer.
+ */
+.contact-label,
+.contact-address,
+.contact-arrow {
+  transition: translate 0.3s cubic-bezier(0.2, 0.75, 0.1, 1);
+}
+
+.contact-arrow svg {
+  transition: translate 0.2s ease-out;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > :is(.contact-label, .contact-address) {
+  translate: 12px 0;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > .contact-arrow {
+  translate: 4px 0;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > .contact-arrow svg {
+  translate: 3px -3px;
+}
+
+.contact-row[href]:not([data-wipe-ready]):focus-visible {
+  background: var(--color-white);
+  color: var(--color-black);
+}
+
+.contact-row[href]:not([data-wipe-ready]):focus-visible .contact-label {
+  color: var(--color-black);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .contact-label,
-  .contact-address,
-  .contact-arrow {
-    transition: translate 0.3s cubic-bezier(0.2, 0.75, 0.1, 1);
-  }
-
-  .contact-arrow svg {
-    transition: translate 0.2s ease-out;
-  }
-
-  /* The label and the address step 12 px right and the arrow's own cell 4 px, as the reference's padding does. */
-  [data-wiped] > :is(.contact-label, .contact-address) {
+  .contact-row[href]:not([data-wipe-ready]):hover > :is(.contact-label, .contact-address) {
     translate: 12px 0;
   }
 
-  [data-wiped] > .contact-arrow {
+  .contact-row[href]:not([data-wipe-ready]):hover > .contact-arrow {
     translate: 4px 0;
   }
 
-  [data-wiped] > .contact-arrow svg {
+  .contact-row[href]:not([data-wipe-ready]):hover > .contact-arrow svg {
     translate: 3px -3px;
   }
 
-  /* Until the wipe is built (or without script) the row turns White at once. */
-  .contact-row[href]:not([data-wipe-ready]):is(:hover, :focus-visible) {
+  .contact-row[href]:not([data-wipe-ready]):hover {
     background: var(--color-white);
     color: var(--color-black);
   }
 
-  .contact-row[href]:not([data-wipe-ready]):is(:hover, :focus-visible) .contact-label {
+  .contact-row[href]:not([data-wipe-ready]):hover .contact-label {
     color: var(--color-black);
   }
 }
@@ -284,15 +309,15 @@ html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn-in {
 
 /* ---- Below 1100 px the rows follow the statement ---- */
 
-@media (max-width: 1099.98px) {
+@media (max-width: 1100px) {
   .contacts-inner {
     grid-template-columns: 1fr;
   }
 }
 
-/* ---- The phone: each row stacks its label over its address, with the arrow on the right ---- */
+/* ---- At 560 px and below, as in the reference: each row stacks its label over its address, with the arrow on the right ---- */
 
-@media (max-width: 767.98px) {
+@media (max-width: 560px) {
   .contact-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 12px;

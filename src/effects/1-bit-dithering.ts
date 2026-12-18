@@ -1,4 +1,4 @@
-import { watchDevicePixelRatio } from "./device-pixels";
+import { stroke, watchDevicePixelRatio } from "./device-pixels";
 import { BAYER8, clamp } from "./loader-layout";
 import { loadPalette, u32 } from "./loader-palette";
 import { gsap } from "./motion-engine";
@@ -107,7 +107,7 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
   function size() {
     if (stopped) return;
     const dpr = window.devicePixelRatio || 1;
-    cell = Math.max(1, Math.round(CELL * dpr)) / dpr;
+    cell = stroke(CELL, dpr) / dpr;
     const { width, height } = host.getBoundingClientRect();
     cols = Math.max(1, Math.ceil(width / cell));
     rows = Math.max(1, Math.ceil(height / cell));

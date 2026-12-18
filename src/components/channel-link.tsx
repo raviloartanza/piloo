@@ -1,20 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { instagramHref, mailtoHref, whatsappHref } from "@/content/contact-link";
+import { channelHref } from "@/content/contact-link";
 import type { ContactChannel } from "@/content/contacts";
-
-/** The link of a channel, joined from its parts. It runs in the browser only (`docs/SECURITY.md`, Input Validation). */
-export function channelHref(channel: ContactChannel) {
-  switch (channel.kind) {
-    case "email":
-      return mailtoHref(channel);
-    case "whatsapp":
-      return whatsappHref(channel);
-    case "instagram":
-      return instagramHref(channel);
-  }
-}
 
 /**
  * The link to one contact channel (GLOSSARY.md). The server renders an anchor with no address in it

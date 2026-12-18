@@ -1,18 +1,19 @@
 import raw from "../../content/contacts.json";
-import type { EmailParts } from "./contact-link";
+import type { ChannelParts, EmailParts } from "./contact-link";
 
 // The contact channels of `docs/ARCHITECTURE.md` (Data Model), read only through this module. An
 // invalid file fails the build, naming the file and the field (`docs/SECURITY.md`, Input Validation).
 // Each channel is stored as the parts its link is joined from, never as a whole address or link.
 
 const FILE = "content/contacts.json";
-export const KINDS = ["email", "whatsapp", "instagram"] as const;
-export type ChannelKind = (typeof KINDS)[number];
+export const KINDS = ["email", "whatsapp", "instagram"] as const satisfies readonly ChannelKind[];
 
-export type EmailChannel = { kind: "email"; label: string; user: string; domain: string };
-export type WhatsappChannel = { kind: "whatsapp"; label: string; country: string; number: string };
-export type InstagramChannel = { kind: "instagram"; label: string; handle: string };
-export type ContactChannel = EmailChannel | WhatsappChannel | InstagramChannel;
+/** A channel is its parts, tagged by its kind (`contact-link.ts`), and the label its row and its footer link show. */
+export type ContactChannel = ChannelParts & { label: string };
+export type ChannelKind = ContactChannel["kind"];
+export type EmailChannel = Extract<ContactChannel, { kind: "email" }>;
+export type WhatsappChannel = Extract<ContactChannel, { kind: "whatsapp" }>;
+export type InstagramChannel = Extract<ContactChannel, { kind: "instagram" }>;
 
 const fail = (field: string, rule: string): never => {
   throw new Error(`${FILE}: ${field ? `${field}: ` : ""}${rule}`);

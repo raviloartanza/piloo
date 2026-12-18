@@ -7,6 +7,12 @@ export type WhatsappParts = { country: string; number: string };
 /** The part an Instagram channel is stored as: the handle without its at sign. */
 export type InstagramParts = { handle: string };
 
+/** The parts of every kind of channel, tagged by its kind: what `content/contacts.json` stores, and what each link is joined from. */
+export type ChannelParts =
+  | ({ kind: "email" } & EmailParts)
+  | ({ kind: "whatsapp" } & WhatsappParts)
+  | ({ kind: "instagram" } & InstagramParts);
+
 /**
  * Joins an email channel's parts into its link. It runs in the browser after the page has loaded, so
  * neither the source nor the static HTML holds a complete address.
@@ -28,3 +34,15 @@ export const instagramHandle = ({ handle }: InstagramParts) => "@" + handle;
 
 /** The link of an Instagram profile, joined after the page has loaded. */
 export const instagramHref = ({ handle }: InstagramParts) => "https://instagram.com/" + handle;
+
+/** The link of any channel, joined from its parts. */
+export function channelHref(channel: ChannelParts) {
+  switch (channel.kind) {
+    case "email":
+      return mailtoHref(channel);
+    case "whatsapp":
+      return whatsappHref(channel);
+    case "instagram":
+      return instagramHref(channel);
+  }
+}
