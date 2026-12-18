@@ -172,6 +172,73 @@ test.describe("keyboard", () => {
   });
 });
 
+test.describe("loop", () => {
+  /**
+   * The ring has come to rest on slot `number`: the counter says so, that slot's card is flat, and the
+   * scroller has been put back in the middle of its three turns, from where it can go on either way.
+   */
+  async function expectRestingOn(page: Page, number: number) {
+    const label = `${String(number).padStart(2, "0")} / 10`;
+    await expect(counter(page)).toHaveText(label);
+    await rest(page);
+    const unit = await step(page);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ([index, size]) => {
+            const scroller = document.querySelector<HTMLElement>("[data-ring-stage]")!;
+            const slot = document.querySelectorAll("[data-slot]")[index];
+            return {
+              transform: getComputedStyle(slot).transform,
+              turn: Math.floor(scroller.scrollLeft / (size * 10)),
+              onSlot: scroller.scrollLeft % size,
+            };
+          },
+          [number - 1, unit] as const,
+        ),
+      )
+      .toEqual({ transform: "none", turn: 1, onSlot: 0 });
+    await expect(counter(page)).toHaveText(label);
+  }
+
+  test("goes back from 01 to 10, and forward from 10 to 01", async ({ page }) => {
+    await stage(page).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expectRestingOn(page, 10);
+    await page.keyboard.press("ArrowRight");
+    await expectRestingOn(page, 1);
+    // And again the other way round: past the end first.
+    await page.keyboard.press("End");
+    await expectRestingOn(page, 10);
+    await page.keyboard.press("ArrowRight");
+    await expectRestingOn(page, 1);
+  });
+
+  test("rests on the right slot after every step of more than a turn, both ways", async ({ page }) => {
+    // Twenty-two steps, each waited out to its rest.
+    test.slow();
+    await stage(page).focus();
+    let at = 0;
+    for (const delta of [1, -1]) {
+      for (let i = 0; i < 11; i++) {
+        await page.keyboard.press(delta > 0 ? "ArrowRight" : "ArrowLeft");
+        at = (at + delta + 10) % 10;
+        await expectRestingOn(page, at + 1);
+      }
+    }
+  });
+
+  test("turns more than once round in a row, forward and back", async ({ page }) => {
+    await stage(page).focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+    await expectRestingOn(page, 3);
+    for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowLeft");
+    await expectRestingOn(page, 8);
+    for (let i = 0; i < 23; i++) await page.keyboard.press("ArrowRight");
+    await expectRestingOn(page, 1);
+  });
+});
+
 test.describe("pointer", () => {
   test("opens the application in a new tab from the front card, with no link to the opener", async ({ page, context }) => {
     await stubSite(context);

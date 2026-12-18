@@ -12,7 +12,8 @@ import { setupSlotArt, type SlotArt } from "./slot-art";
 
 /** The scroller holds this many turns of snap markers and re-centres by one turn after it has rested, so the ring loops. */
 const TURNS = 3;
-const RECENTRE_AFTER = 140;
+/** Seconds without a scroll before the ring is looked at: at rest, it is put back in the middle turn. */
+const RECENTRE_AFTER = 0.14;
 /** A mouse that has moved this far (CSS pixels) since it was pressed is dragging, and a click will not follow. */
 const DRAG_FROM = 6;
 /** The position is at rest when it is this near a slot (in slots). */
@@ -20,7 +21,7 @@ const AT_REST = 0.02;
 /** The ring's position in slots, kept when the setup runs again (the FX switch), so it does not jump back to the first slot. */
 const positions = new WeakMap<HTMLElement, number>();
 
-const pad = (value: number) => String(value).padStart(2, "0");
+export const pad = (value: number) => String(value).padStart(2, "0");
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export type Ring = {
@@ -70,7 +71,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   // ---- geometry
   let step = 1;
   let cardWidth = 1;
-  const behavior = (smooth: boolean) => (smooth && !flat ? "smooth" : "auto");
+  const behavior = (smooth: boolean): ScrollBehavior => (smooth && !flat ? "smooth" : "auto");
   const measure = () => {
     // The position in slots survives a change of step.
     const keep = step > 1 ? stage.scrollLeft / step : base + mod(positions.get(host) ?? 0, n);
@@ -92,11 +93,27 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   const indexNow = () => mod(Math.round(position()), n);
 
   // `goal` is where a keyboard glide is heading, so a held or repeated arrow key keeps stepping from the goal and not from wherever the glide has got to.
+  // It may lie past the first or last turn: the glide then reaches the end of the scroller, jumps one
+  // turn back (the turns look the same), and goes on.
   let goal: number | null = null;
+  const wrapGoal = () => {
+    if (goal === null) return false;
+    const shift = goal < 0 && position() < 1 ? n : goal > total - 1 && position() > total - 2 ? -n : 0;
+    if (!shift) return false;
+    stage.scrollLeft += shift * step;
+    goal += shift;
+    update(true);
+    return true;
+  };
+  /** Sends the scroller towards the goal. */
+  const aim = (how: ScrollBehavior) => {
+    while (wrapGoal());
+    stage.scrollTo({ left: clamp(goal!, 0, total - 1) * step, behavior: how });
+  };
   const goAbsolute = (target: number, smooth = true) => {
     measure();
-    goal = clamp(target, 0, total - 1);
-    stage.scrollTo({ left: goal * step, behavior: behavior(smooth) });
+    goal = target;
+    aim(behavior(smooth));
   };
   const goTo = (index: number, smooth = true) => {
     measure();
@@ -156,6 +173,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   // Set when the ring has stood still between two slots for one look; the next look that finds it
   // still (no scroll in between) takes it that nothing is going to finish the turn.
   let stood = false;
+  const later = () => window.setTimeout(recentre, RECENTRE_AFTER * 1000);
   const recentre = () => {
     if (drag || glide || touching) return;
     const aimed = goal !== null && Math.abs(position() - goal) > AT_REST;
@@ -164,13 +182,16 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       // looks it has stopped short (a focus scrolled the card into view and left it between two slots):
       // finish the move it was making, or the turn to the nearest slot.
       if (stood) {
-        stage.scrollTo({ left: (aimed ? goal! : Math.round(position())) * step, behavior: "instant" });
+        if (aimed) aim("instant");
+        else stage.scrollTo({ left: Math.round(position()) * step, behavior: "instant" });
         stood = false;
       } else stood = true;
-      recentreTimer = window.setTimeout(recentre, RECENTRE_AFTER);
+      recentreTimer = later();
       return;
     }
     stood = false;
+    // At rest there is nothing left to go to: a goal kept past a re-centre would be a turn out.
+    goal = null;
     const rest = Math.round(position());
     // A few pixels short of the slot (an interrupted glide leaves that): the front card is not flat
     // until it is exact, so the last of the way is made at once.
@@ -183,13 +204,15 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   };
   const recentreSoon = () => {
     clearTimeout(recentreTimer);
-    recentreTimer = window.setTimeout(recentre, RECENTRE_AFTER);
+    recentreTimer = later();
   };
 
   let frame = 0;
   const onScroll = () => {
     stood = false;
     if (goal !== null && Math.abs(position() - goal) < 0.01) goal = null;
+    // A glide that has reached the end of the scroller with the goal past it goes on from one turn in.
+    else if (wrapGoal()) aim(behavior(true));
     if (!frame) {
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -373,13 +396,23 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       stage.removeEventListener("pointercancel", onRelease);
       stage.removeEventListener("click", onDragClick, true);
       art.cleanup();
+      if (drag?.moved) {
+        try {
+          stage.releasePointerCapture(drag.id);
+        } catch {
+          // It was not captured.
+        }
+      }
+      drag = null;
+      glide = null;
       marks.forEach((mark) => mark.remove());
       reel.style.removeProperty("width");
       track.style.removeProperty("--x0");
       delete stage.dataset.dragging;
       region.dataset.ring = "";
+      ticks.forEach((tick) => void delete tick.dataset.tick);
       for (const slot of slots) {
-        for (const name of ["transform", "z-index"]) slot.style.removeProperty(name);
+        for (const name of ["transform", "z-index", "--dim"]) slot.style.removeProperty(name);
         slot.removeAttribute("data-far");
         slot.removeAttribute("data-back");
       }

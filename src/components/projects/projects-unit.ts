@@ -1,6 +1,6 @@
 import { addFrame, removeFrame } from "@/effects/line-drawing";
 import { createUnit, gsap, onView, registerSetup } from "@/effects/motion-engine";
-import { setupRingCarousel3d } from "@/effects/ring-carousel-3d";
+import { pad, setupRingCarousel3d } from "@/effects/ring-carousel-3d";
 import { buildProjectsEntrance, type EntranceCard } from "./projects-entrance";
 
 // The Projects body as one unit (`DESIGN.md`, Effects, Entrance Choreography): the counter, the tick
@@ -9,7 +9,6 @@ import { buildProjectsEntrance, type EntranceCard } from "./projects-entrance";
 
 /** What a timeline leaves on its targets, put back to the stylesheet's values by the final-state and reset functions. */
 const PROPS = "transform,translate,opacity,visibility,willChange";
-const pad = (value: number) => String(value).padStart(2, "0");
 
 /** Sets the ring and its entrance up on the server-rendered markup. Returns the cleanup. */
 export function setupProjects(host: HTMLElement) {
