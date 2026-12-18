@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
-import { siteVersion } from "./scripts/site-version.ts";
+import { siteVersion, siteYear } from "./scripts/site-version.ts";
 
 // docs/SECURITY.md, Input Validation.
 const contentSecurityPolicy = [
@@ -26,7 +26,7 @@ export default function nextConfig(phase: string): NextConfig {
     // The agent files `next dev` writes are documents, and a reminder to upgrade could stop a build.
     agentRules: false,
     experimental: { agentUpgrade: false },
-    env: { SITE_VERSION: siteVersion() },
+    env: { SITE_VERSION: siteVersion(), SITE_YEAR: siteYear() },
     turbopack: {
       rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
     },
