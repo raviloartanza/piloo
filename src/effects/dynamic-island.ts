@@ -183,14 +183,18 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       highlight.sync();
     }
   }
+  // `data-moving` is on the host while the springs run: a reader of the DOM can tell a size that
+  // holds still from one that only looks it, in the middle of a frame that took long.
   function start() {
     if (ticking) return;
     ticking = true;
+    host.dataset.moving = "";
     gsap.ticker.add(frame);
   }
   function stop() {
     if (!ticking) return;
     ticking = false;
+    host.removeAttribute("data-moving");
     gsap.ticker.remove(frame);
   }
   /** The island at its final size at once. */
@@ -391,6 +395,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     stopWatchingDpr();
     host.removeAttribute("data-ready");
     host.removeAttribute("data-state");
+    host.removeAttribute("data-moving");
     host.removeAttribute("style");
     for (const element of [wordmark, mini, clock, stage, tools]) element.removeAttribute("style");
     progress.removeAttribute("style");

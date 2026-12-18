@@ -60,19 +60,12 @@ export async function whenSettled(page: Page) {
 }
 
 /**
- * The island's box once it holds still: two reads 100 ms apart that agree. The island is on springs
- * and overshoots, so one read in the middle of a morph says nothing.
+ * The island's box once its springs have come to rest (the host loses `data-moving`). Two equal
+ * reads are no proof: on a busy runner a frame can take longer than the gap between them.
  */
 export async function islandAtRest(page: Page) {
-  const read = () => rect(page, "header");
-  let before = await read();
-  for (let tries = 0; tries < 50; tries++) {
-    await page.waitForTimeout(100);
-    const now = await read();
-    if (now.width === before.width && now.height === before.height && now.y === before.y) return now;
-    before = now;
-  }
-  throw new Error("the island never held still");
+  await expect(page.locator("header")).not.toHaveAttribute("data-moving", /.*/);
+  return rect(page, "header");
 }
 
 /**
