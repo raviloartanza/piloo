@@ -1,4 +1,5 @@
 import { Contacts } from "@/components/contacts/contacts";
+import { Footer } from "@/components/footer/footer";
 import { Header } from "@/components/header/header";
 import { Hero } from "@/components/hero/hero";
 import { Loader } from "@/components/loader/loader";
@@ -16,6 +17,7 @@ export default function Home() {
         <Projects />
         <Contacts />
       </main>
+      <Footer />
     </>
   );
 }

@@ -14,11 +14,14 @@ import "./button.css";
 export function Button({
   href,
   tone,
+  size,
   icon,
   children,
 }: {
   href: string;
   tone: "red" | "line";
+  /** `large` is the Contacts primary (`DESIGN.md`, Interface Components, Buttons). */
+  size?: "large";
   icon?: IconName;
   children: string;
 }) {
@@ -46,7 +49,7 @@ export function Button({
   );
 
   return (
-    <a ref={link} href={href} className={`btn btn-${tone}`}>
+    <a ref={link} href={href} className={`btn btn-${tone}${size === "large" ? " btn-lg" : ""}`}>
       <span className="btn-in">
         <span>{children}</span>
         {icon && <PixelIcon name={icon} />}

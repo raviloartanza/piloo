@@ -3,6 +3,7 @@
 // the label's own colour. The sprite holds only the icons `DESIGN.md` uses.
 
 const icons = {
+  ne: "M4 2h6v2H4zM8 4h2v4H8zM6 5h2v2H6zM4 7h2v2H4zM2 9h2v2H2z",
   down: "M5 1h2v9H5zM3 7h2v2H3zM7 7h2v2H7z",
 } as const;
 

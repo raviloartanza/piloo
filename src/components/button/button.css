@@ -30,6 +30,13 @@
     background-color 0.1s steps(2);
 }
 
+/* The large button, the Contacts primary: 60 px tall, 30 px of side padding, a 14 px label. */
+.btn-lg {
+  height: 60px;
+  padding: 0 30px;
+  font-size: 14px;
+}
+
 /* The label drifts 0.6 of the button's pull, so it travels a little further than the button's border. */
 .btn-in {
   display: inline-flex;
