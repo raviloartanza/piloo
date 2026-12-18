@@ -1,0 +1,255 @@
+import type { Page } from "@playwright/test";
+import sharp from "sharp";
+import { expect, scrollByViewport, storeFx, test } from "./support";
+
+const canvas = (page: Page) => page.locator("canvas[data-background]");
+const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready", "", { timeout: 20_000 });
+
+/** Shows nothing but the background, so a screenshot is the canvas alone. */
+const onlyBackground = (page: Page) =>
+  page.addStyleTag({ content: "body > *:not(canvas[data-background]) { visibility: hidden !important; }" });
+
+/** Pretends the tab is hidden or visible again, as the browser does when the visitor switches tabs. */
+const showTab = (page: Page, visible: boolean) =>
+  page.evaluate((shown) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => !shown });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, visible);
+
+/** The share of pixels of two screenshots of one size that differ by more than a rounding. */
+async function changedShare(a: Buffer, b: Buffer) {
+  const [x, y] = await Promise.all([a, b].map((png) => sharp(png).removeAlpha().raw().toBuffer()));
+  let changed = 0;
+  for (let i = 0; i < x.length; i += 3) {
+    if (Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2])) > 8) changed++;
+  }
+  return changed / (x.length / 3);
+}
+
+test.describe("the background with WebGL", () => {
+  test.use({ webgl: "on" });
+
+  test("is one fixed canvas behind every section, that the visitor cannot reach", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+
+    await expect(canvas(page)).toHaveCount(1);
+    await expect(canvas(page)).toHaveAttribute("aria-hidden", "true");
+    const style = await canvas(page).evaluate((element) => {
+      const { position, zIndex, pointerEvents } = getComputedStyle(element);
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const front = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      return { position, zIndex, pointerEvents, box: [x, y, width, height], covered: front === element };
+    });
+    expect(style.position).toBe("fixed");
+    expect(Number(style.zIndex)).toBeLessThan(0);
+    expect(style.pointerEvents).toBe("none");
+    expect(style.box[0]).toBe(0);
+    expect(style.box[1]).toBe(0);
+    expect(style.box[3]).toBe(page.viewportSize()!.height);
+    expect(style.covered).toBe(false);
+    // Scrolling does not move it.
+    await scrollByViewport(page, 1);
+    expect(await canvas(page).evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
+  });
+
+  test.describe("on a screen of pixel ratio 3", () => {
+    test.use({ deviceScaleFactor: 3 });
+
+    test("draws at a pixel ratio of at most 2, and at most 1.5 on the phone", async ({ page }) => {
+      await page.goto("/");
+      await ready(page);
+
+      const { ratio, phone } = await canvas(page).evaluate((element: HTMLCanvasElement) => ({
+        ratio: element.width / element.clientWidth,
+        phone: innerWidth < 768,
+      }));
+      expect(ratio).toBeCloseTo(phone ? 1.5 : 2, 2);
+    });
+  });
+
+  test("is a chunk of its own, fetched after the first paint, and the first load stays within 400 KB of JavaScript", async ({
+    page,
+  }) => {
+    const scripts = new Map<string, Promise<{ bytes: number; text: string }>>();
+    page.on("response", (response) => {
+      if (response.request().resourceType() !== "script") return;
+      scripts.set(
+        response.url(),
+        Promise.all([response.request().sizes(), response.text()])
+          .then(([sizes, text]) => ({ bytes: sizes.responseBodySize, text }))
+          // A script that arrives after the test ended is not the first load.
+          .catch(() => ({ bytes: 0, text: "" })),
+      );
+    });
+    await page.goto("/");
+    await ready(page);
+
+    const loaded = await Promise.all([...scripts].map(async ([url, entry]) => ({ url, ...(await entry) })));
+    const scene = loaded.filter(({ text }) => text.includes("WebGLRenderer"));
+    expect(scene, "one chunk holds the Three.js scene").toHaveLength(1);
+
+    const timing = await page.evaluate((url) => {
+      const fetched = performance.getEntriesByType("resource").find((entry) => entry.name === url)!;
+      const paint = performance.getEntriesByName("first-paint")[0];
+      return { fetchedAt: fetched.startTime, paintedAt: paint.startTime };
+    }, scene[0].url);
+    // The server's HTML never names it: the page asks for it itself.
+    const html = await (await page.request.get("/")).text();
+    expect(html).not.toContain(new URL(scene[0].url).pathname);
+    expect(timing.fetchedAt).toBeGreaterThan(timing.paintedAt);
+
+    // NFR-09: JavaScript on first load, compressed, scene included.
+    const total = loaded.reduce((sum, { bytes }) => sum + bytes, 0);
+    expect(total).toBeLessThanOrEqual(400 * 1024);
+  });
+
+  test("is alive with motion on, and a hidden tab pauses it", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    await onlyBackground(page);
+
+    const first = await page.screenshot();
+    await page.waitForTimeout(900);
+    const second = await page.screenshot();
+    expect(await changedShare(first, second), "particles drift").toBeGreaterThan(0.0001);
+
+    await showTab(page, false);
+    await page.waitForTimeout(700);
+    const stopped = await page.screenshot();
+    await page.waitForTimeout(900);
+    expect(await changedShare(stopped, await page.screenshot()), "nothing moves while the tab is hidden").toBe(0);
+
+    await showTab(page, true);
+    await page.waitForTimeout(900);
+    expect(await changedShare(stopped, await page.screenshot()), "it moves again").toBeGreaterThan(0.0001);
+  });
+
+  for (const [name, setup] of [
+    ["FX off", (page: Page) => storeFx(page, "off")],
+    ["reduced motion", (page: Page) => page.emulateMedia({ reducedMotion: "reduce" })],
+  ] as const) {
+    test(`draws a still frame with ${name}, the same after a scroll and a resize`, async ({ page }) => {
+      await setup(page);
+      await page.goto("/");
+      await ready(page);
+      await onlyBackground(page);
+
+      const still = await page.screenshot();
+      await page.waitForTimeout(1200);
+      expect(await changedShare(still, await page.screenshot()), "nothing moves").toBe(0);
+
+      await scrollByViewport(page, 1);
+      await page.waitForTimeout(500);
+      expect(await changedShare(still, await page.screenshot()), "a scroll shifts no layer").toBe(0);
+
+      const { width, height } = page.viewportSize()!;
+      await page.setViewportSize({ width: width - 40, height });
+      await page.waitForTimeout(500);
+      const narrower = await page.screenshot();
+      await page.waitForTimeout(700);
+      expect(await changedShare(narrower, await page.screenshot()), "it is drawn again after a resize, then still").toBe(0);
+    });
+  }
+
+  test("puts a pointer trail under a mouse and none under a finger", async ({ page }, testInfo) => {
+    // Every call to the page waits for a frame of software WebGL.
+    test.slow();
+    const touch = testInfo.project.name !== "laptop";
+    await page.goto("/");
+    await ready(page);
+    await onlyBackground(page);
+
+    const { width, height } = page.viewportSize()!;
+    const clip = { x: width * 0.3, y: height * 0.4, width: width * 0.4, height: height * 0.2 };
+    const before = await page.screenshot({ clip });
+    await page.waitForTimeout(500);
+    const control = await changedShare(before, await page.screenshot({ clip }));
+
+    const y = clip.y + clip.height / 2;
+    if (touch) {
+      await page.touchscreen.tap(clip.x + clip.width / 2, y);
+      await page.waitForTimeout(500);
+    } else {
+      for (let step = 0; step <= 4; step++) await page.mouse.move(clip.x + (clip.width * step) / 4, y, { steps: 3 });
+    }
+    const after = await changedShare(before, await page.screenshot({ clip }));
+    if (touch) expect(after, "a touch leaves no trail").toBeLessThan(control + 0.01);
+    else expect(after, "a mouse turns the dither under it into ASCII").toBeGreaterThan(control + 0.03);
+  });
+
+  test("leaves no task of the page's own longer than 50 ms while scrolling through it", async ({ page, browser }) => {
+    test.slow();
+    await page.goto("/");
+    await ready(page);
+    await page.waitForTimeout(1500);
+
+    await browser.startTracing(page, { categories: ["devtools.timeline"] });
+    // Three screens, in steps of a quarter screen: under the 0.45 of a screen that counts as a jump.
+    for (let step = 0; step < 12; step++) {
+      await scrollByViewport(page, 0.25);
+      await page.waitForTimeout(50);
+    }
+    const longest = ownLongestTask(await browser.stopTracing());
+    expect(longest).toBeLessThanOrEqual(50);
+  });
+});
+
+/**
+ * The longest main-thread task of the page in a Chromium trace, in milliseconds, without the time a
+ * frame's commit waits for the GPU. The test browser draws WebGL in software, in a process that
+ * the commit waits for, so a frame of the scene counts there as a task that no GPU would make; the
+ * page's own scripts, styles, and layout stay in.
+ */
+function ownLongestTask(trace: Buffer) {
+  type Event = { ph: string; name: string; pid: number; tid: number; ts: number; dur?: number; args?: { name?: string } };
+  const events = (JSON.parse(trace.toString()) as { traceEvents: Event[] }).traceEvents;
+  const mains = new Set(
+    events.filter((e) => e.ph === "M" && e.name === "thread_name" && e.args?.name === "CrRendererMain").map((e) => `${e.pid}:${e.tid}`),
+  );
+  const onMain = events.filter((e) => e.ph === "X" && mains.has(`${e.pid}:${e.tid}`));
+  const commits = onMain.filter((e) => e.name === "Commit");
+  let longest = 0;
+  for (const task of onMain.filter((e) => e.name === "RunTask")) {
+    const end = task.ts + task.dur!;
+    const waiting = commits
+      .filter((c) => c.pid === task.pid && c.tid === task.tid && c.ts >= task.ts && c.ts + c.dur! <= end)
+      .reduce((sum, c) => sum + c.dur!, 0);
+    longest = Math.max(longest, (task.dur! - waiting) / 1000);
+  }
+  return longest;
+}
+
+test.describe("the page without WebGL", () => {
+  test("shows no background and fetches no scene", async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    const errors: string[] = [];
+    page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("response", (response) => response.request().resourceType() === "script" && scripts.push(response.text()));
+    await page.goto("/");
+    await page.waitForTimeout(3500);
+
+    await expect(canvas(page)).not.toHaveAttribute("data-ready", /.*/);
+    expect(await canvas(page).evaluate((element) => getComputedStyle(element).opacity)).toBe("0");
+    expect((await Promise.all(scripts)).filter((text) => text.includes("WebGLRenderer"))).toEqual([]);
+    expect(errors).toEqual([]);
+    // The page itself is whole.
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  });
+});
+
+test.describe("text on the background", () => {
+  test("carries a hard 1 px Black halo on all four sides", async ({ page }) => {
+    await page.goto("/");
+    const shadow = await page.evaluate(() => {
+      const text = document.createElement("p");
+      text.className = "text-halo";
+      document.body.append(text);
+      return getComputedStyle(text).textShadow;
+    });
+    // Black of DESIGN.md is #120E0C: rgb(18, 14, 12). No blur, no spread.
+    const sides = shadow.match(/rgb\(18, 14, 12\) (-?\d+)px (-?\d+)px 0px/g) ?? [];
+    expect(sides.map((side) => side.replace("rgb(18, 14, 12) ", "")).sort()).toEqual(["-1px 0px 0px", "0px -1px 0px", "0px 1px 0px", "1px 0px 0px"]);
+  });
+});

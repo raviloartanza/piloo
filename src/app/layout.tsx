@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Background } from "@/components/background/background";
 import { prePaintScript } from "@/effects/pre-paint";
 import { siteVersion } from "@/version";
 import { fontVariables } from "@/styles/fonts";
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script>{prePaintScript}</script>
       </head>
-      <body className="min-h-dvh bg-black font-mono text-white">{children}</body>
+      <body className="min-h-dvh bg-black font-mono text-white">
+        <Background />
+        {children}
+      </body>
     </html>
   );
 }

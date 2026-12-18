@@ -84,6 +84,41 @@ html[data-motion="on"] {
   top: 12px;
 }
 
+/* ---- Background ---- */
+
+/* One fixed canvas behind every section (GLOSSARY.md, Background). It is empty until the scene draws
+   its first frame, then fades in over 0.9 s under motion; the page's Black shows through where nothing is lit. */
+.background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.background[data-ready] {
+  opacity: 1;
+}
+
+html[data-motion="on"] .background {
+  transition: opacity 0.9s ease-out;
+}
+
+/*
+ * Small Red text and Ink mute text that sits straight on the background, not on Panel or the header
+ * (DESIGN.md, Accessibility): a hard 1 px Black halo on all four sides, so no lit cell of the
+ * background touches its glyphs. White, Ink dim, and large text need none.
+ */
+.text-halo {
+  text-shadow:
+    1px 0 0 var(--color-black),
+    -1px 0 0 var(--color-black),
+    0 1px 0 var(--color-black),
+    0 -1px 0 var(--color-black);
+}
+
 /* ---- The island (header) ---- */
 
 /*

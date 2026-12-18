@@ -7,12 +7,26 @@ export { expect };
  * Every spec imports `test` from here, not from Playwright (lint says so). A new browser context
  * is a new tab session, which would show the loader and hold the page shut behind it, so each test
  * starts as a tab that has seen it. A test about the loader runs it with `test.use({ loader: "run" })`.
+ *
+ * The test browser draws WebGL in software, on the main thread's own time: the background's every
+ * frame is a task of 100 ms or more, which would slow every other spec and move its timings. So each
+ * test starts with no WebGL, the page as a visitor without it sees it, and a test about the
+ * background draws it with `test.use({ webgl: "on" })`.
  */
-export const test = base.extend<{ loader: "skip" | "run" }>({
+export const test = base.extend<{ loader: "skip" | "run"; webgl: "off" | "on" }>({
   loader: ["skip", { option: true }],
-  context: async ({ context, loader }, provide) => {
+  webgl: ["off", { option: true }],
+  context: async ({ context, loader, webgl }, provide) => {
     if (loader === "skip") {
       await context.addInitScript((key) => sessionStorage.setItem(key, "seen"), LOADER_KEY);
+    }
+    if (webgl === "off") {
+      await context.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext as (...args: unknown[]) => unknown;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+          return type.includes("webgl") ? null : getContext.call(this, type, ...rest);
+        } as typeof HTMLCanvasElement.prototype.getContext;
+      });
     }
     await provide(context);
   },
