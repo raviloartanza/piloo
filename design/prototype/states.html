@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piloo reference: states</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<style>body{margin:0;padding:32px 24px 64px;background:#120E0C;color:#EBE7DF;font:15px/1.6 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}main{max-width:980px;margin:0 auto}h1{font-size:22px;margin:0 0 8px}h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#E8756A;margin:36px 0 6px;border-top:2px solid #4a4540;padding-top:14px}p{margin:6px 0;color:#c9c3b8}ul{list-style:none;margin:10px 0 0;padding:0}li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 18px;padding:5px 0;border-bottom:1px solid #2a2622}a{color:#EBE7DF}a:focus-visible{outline:2px solid #F0A84A;outline-offset:3px}code{color:#F0A84A}.q{color:#8d867a;word-break:break-all}@media(max-width:640px){li{grid-template-columns:1fr}}</style>
+</head>
+<body>
+<main>
+<h1>Piloo reference: every state</h1>
+<p>Each link opens <code>index.html</code> in one state, held still. Check at 1440 x 900, 820 x 1180 (touch) and 390 x 844 (touch, device pixel ratio 2). Parameters combine: <code>?settle&amp;at=projects&amp;slot=5</code>.</p>
+<p><code>?skip</code> no loader and no rift, the entrances play. <code>?settle</code> as <code>?skip</code> with every entrance already at its final state. <code>?fx=off</code> Motion off. <code>?at=top|projects|contacts|footer</code> scrolled there. <code>?slot=1..10</code>, <code>?drag=0..1</code>, <code>?island=mini|full|front|link|fx</code>, <code>?focus=&lt;control&gt;</code>, <code>?loader=&lt;seconds&gt;</code>, <code>?rift=&lt;ms&gt;</code>.</p>
+<h2>Opening, real time</h2>
+<p>These play by themselves (the loader, the rift, the island droplet, the hero). Motion off and reduced motion skip the loader and the rift.</p>
+<ul>
+<li><a href="index.html">The whole opening, in real time</a><span class="q">index.html</span></li>
+<li><a href="index.html?skip">Loader and rift skipped; the page opens at once and its entrances play (the island droplet, the hero)</a><span class="q">index.html?skip</span></li>
+</ul>
+<h2>Loader, frozen at a moment of its film (seconds)</h2>
+<p>The film ends at 7.8 s: droplet, cursor builds the logo, the dithered field sinks to plain Black from 5.3 s, 0.8 s hold from 5.85 s, the whole logo fades out from 6.65 s to 7.45 s, 0.35 s of empty Black, then the rift.</p>
+<ul>
+<li><a href="index.html?loader=0.4">0.4 s: the droplet falls</a><span class="q">index.html?loader=0.4</span></li>
+<li><a href="index.html?loader=1.1">1.1 s: it hits the ground, rings run out</a><span class="q">index.html?loader=1.1</span></li>
+<li><a href="index.html?loader=1.8">1.8 s: it has become the cell, the cursor comes in</a><span class="q">index.html?loader=1.8</span></li>
+<li><a href="index.html?loader=3.1">3.1 s: alt-drag copies, smart guides</a><span class="q">index.html?loader=3.1</span></li>
+<li><a href="index.html?loader=4.5">4.5 s: marquee and group move</a><span class="q">index.html?loader=4.5</span></li>
+<li><a href="index.html?loader=5.3">5.3 s: the logo is complete, the dithered field still full</a><span class="q">index.html?loader=5.3</span></li>
+<li><a href="index.html?loader=5.55">5.55 s: the field sinks to plain Black, the hands come off</a><span class="q">index.html?loader=5.55</span></li>
+<li><a href="index.html?loader=6.2">6.2 s: the finished logo held (0.8 s) on plain Black</a><span class="q">index.html?loader=6.2</span></li>
+<li><a href="index.html?loader=6.9">6.9 s: the whole logo fades out (a quarter in)</a><span class="q">index.html?loader=6.9</span></li>
+<li><a href="index.html?loader=7.05">7.05 s: the fade at its middle</a><span class="q">index.html?loader=7.05</span></li>
+<li><a href="index.html?loader=7.3">7.3 s: the last of the logo</a><span class="q">index.html?loader=7.3</span></li>
+<li><a href="index.html?loader=7.8">7.8 s: empty Black (the end of the film)</a><span class="q">index.html?loader=7.8</span></li>
+</ul>
+<h2>Rift, frozen at a moment of its crack (ms), over the loader&#x27;s last frame</h2>
+<ul>
+<li><a href="index.html?rift=300">300 ms</a><span class="q">index.html?rift=300</span></li>
+<li><a href="index.html?rift=1200">1200 ms</a><span class="q">index.html?rift=1200</span></li>
+<li><a href="index.html?rift=2400">2400 ms</a><span class="q">index.html?rift=2400</span></li>
+</ul>
+<h2>Page, settled (loader, rift and entrances done)</h2>
+<p>?settle puts every entrance and the island at their final state at once.</p>
+<ul>
+<li><a href="index.html?settle">Hero (the island mini, &quot;00 Home&quot;)</a><span class="q">index.html?settle</span></li>
+<li><a href="index.html?settle&amp;at=projects">Projects scrolled into view (island &quot;01 Projects&quot;)</a><span class="q">index.html?settle&amp;at=projects</span></li>
+<li><a href="index.html?settle&amp;at=contacts">Contacts scrolled into view (island &quot;02 Contacts&quot;)</a><span class="q">index.html?settle&amp;at=contacts</span></li>
+<li><a href="index.html?settle&amp;at=footer">Footer</a><span class="q">index.html?settle&amp;at=footer</span></li>
+</ul>
+<h2>Ring Carousel 3D</h2>
+<p>The slot at the front, and the ring held mid-drag.</p>
+<ul>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=1">Slot 1 at the front (the Piloo card)</a><span class="q">index.html?settle&amp;at=projects&amp;slot=1</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=2">Slot 2 at the front (empty slot, the Piloo card at its left)</a><span class="q">index.html?settle&amp;at=projects&amp;slot=2</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=5">Slot 5 at the front</a><span class="q">index.html?settle&amp;at=projects&amp;slot=5</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=10">Slot 10 at the front (the Piloo card at its right)</a><span class="q">index.html?settle&amp;at=projects&amp;slot=10</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=1&amp;drag=0.45">Mid-drag: held 0.45 of the way from slot 1 to slot 2</a><span class="q">index.html?settle&amp;at=projects&amp;slot=1&amp;drag=0.45</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;slot=2&amp;drag=0.3">Mid-drag: held 0.3 of the way from slot 2 to slot 3</a><span class="q">index.html?settle&amp;at=projects&amp;slot=2&amp;drag=0.3</span></li>
+</ul>
+<h2>FX off (the Motion switch off)</h2>
+<p>Every element at its final state at once, no loader, no rift; the background draws a still frame; the role bubble shows UI/UX Designer with no cursor.</p>
+<ul>
+<li><a href="index.html?fx=off">Hero</a><span class="q">index.html?fx=off</span></li>
+<li><a href="index.html?fx=off&amp;at=projects">Projects</a><span class="q">index.html?fx=off&amp;at=projects</span></li>
+<li><a href="index.html?fx=off&amp;at=contacts">Contacts</a><span class="q">index.html?fx=off&amp;at=contacts</span></li>
+<li><a href="index.html?fx=off&amp;island=fx">Island with the FX activity (&quot;FX off&quot;)</a><span class="q">index.html?fx=off&amp;island=fx</span></li>
+</ul>
+<h2>Dynamic Island</h2>
+<p>Mini at rest, full as on hover or focus, and each live activity held (1.6 s on a real page). On a tablet and a phone it is always full, with the live line extending downward.</p>
+<ul>
+<li><a href="index.html?settle&amp;island=mini">Mini (at the hero)</a><span class="q">index.html?settle&amp;island=mini</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;island=mini">Mini (at Projects)</a><span class="q">index.html?settle&amp;at=projects&amp;island=mini</span></li>
+<li><a href="index.html?settle&amp;island=full">Full</a><span class="q">index.html?settle&amp;island=full</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;island=front">Live activity: the ring&#x27;s front changed (&quot;Piloo v1.0.0&quot;)</a><span class="q">index.html?settle&amp;at=projects&amp;island=front</span></li>
+<li><a href="index.html?settle&amp;at=projects&amp;island=link">Live activity: the card link opened (&quot;Opening piloo.site&quot;)</a><span class="q">index.html?settle&amp;at=projects&amp;island=link</span></li>
+<li><a href="index.html?settle&amp;island=fx">Live activity: the FX switch (&quot;FX off&quot;)</a><span class="q">index.html?settle&amp;island=fx</span></li>
+</ul>
+<h2>Keyboard focus ring (focus-visible, 2 px Orange)</h2>
+<p>The control focused, as after a Tab.</p>
+<ul>
+<li><a href="index.html?settle&amp;focus=brand">The island logo link</a><span class="q">index.html?settle&amp;focus=brand</span></li>
+<li><a href="index.html?settle&amp;focus=nav-projects">Nav: Projects</a><span class="q">index.html?settle&amp;focus=nav-projects</span></li>
+<li><a href="index.html?settle&amp;focus=nav-contacts">Nav: Contacts</a><span class="q">index.html?settle&amp;focus=nav-contacts</span></li>
+<li><a href="index.html?settle&amp;focus=fx">The FX switch</a><span class="q">index.html?settle&amp;focus=fx</span></li>
+<li><a href="index.html?settle&amp;focus=explore">Explore</a><span class="q">index.html?settle&amp;focus=explore</span></li>
+<li><a href="index.html?settle&amp;focus=start">Start a project (hero)</a><span class="q">index.html?settle&amp;focus=start</span></li>
+<li><a href="index.html?settle&amp;focus=stage">The ring (arrow keys)</a><span class="q">index.html?settle&amp;focus=stage</span></li>
+<li><a href="index.html?settle&amp;focus=card">The Piloo card</a><span class="q">index.html?settle&amp;focus=card</span></li>
+<li><a href="index.html?settle&amp;focus=statement">Start a project (Contacts)</a><span class="q">index.html?settle&amp;focus=statement</span></li>
+<li><a href="index.html?settle&amp;focus=email">Contacts: email</a><span class="q">index.html?settle&amp;focus=email</span></li>
+<li><a href="index.html?settle&amp;focus=instagram">Contacts: Instagram</a><span class="q">index.html?settle&amp;focus=instagram</span></li>
+</ul>
+<h2>Reduced motion</h2>
+<p>There is no parameter: it is the browser&#x27;s own setting. Open the plain page with the emulation on (DevTools, Rendering, &quot;Emulate CSS prefers-reduced-motion: reduce&quot;) or with Playwright&#x27;s reducedMotion: &quot;reduce&quot;.</p>
+<ul>
+<li><a href="index.html">The plain page (with reduced motion emulated: no loader, no rift, final states, the FX switch disabled)</a><span class="q">index.html</span></li>
+</ul>
+</main>
+</body>
+</html>

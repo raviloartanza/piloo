@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piloo | Portfolio</title>
+<meta name="description" content="Piloo designs, builds, ships and keeps apps running. UI/UX designer, junior SRE and post-sales engineer.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120E0C">
+<link rel="icon" type="image/svg+xml" href="assets/piloo_white.svg">
+<link rel="preload" href="fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/departure-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/antonio-wordmark-700.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+/* motion is applied before the first paint (the page is dark only and English only) */
+(function () {
+  var d = document.documentElement, m = null;
+  try { m = localStorage.getItem('piloo-motion'); } catch (e) {}
+  if (/[?&]fx=off(&|$)/.test(location.search)) m = 'off';        // the reference's state by URL (states.html): Motion off for this load only
+  var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  d.setAttribute('data-motion', rm || m === 'off' ? 'off' : 'on');
+  d.className = 'js';
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<noscript><style>#cover{display:none}</style></noscript>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-ne" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M4 2h6v2H4zM8 4h2v4H8zM6 5h2v2H6zM4 7h2v2H4zM2 9h2v2H2z"/></symbol>
+<symbol id="i-down" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M5 1h2v9H5zM3 7h2v2H3zM7 7h2v2H7z"/></symbol>
+<symbol id="i-up" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M5 2h2v9H5zM3 3h2v2H3zM7 3h2v2H7z"/></symbol>
+<symbol id="i-left" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M2 5h9v2H2zM3 4h2v1H3zM3 7h2v1H3zM4 3h1v1H4zM4 8h1v1H4z"/></symbol>
+<symbol id="i-right" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M1 5h9v2H1zM7 4h2v1H7zM7 7h2v1H7zM7 3h1v1H7zM7 8h1v1H7z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 7 6"><path shape-rendering="crispEdges" fill="currentColor" d="M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z"/></symbol>
+<symbol id="i-x" viewBox="0 0 12 12"><path shape-rendering="crispEdges" fill="currentColor" d="M1 1h2v2H1zM3 3h2v2H3zM5 5h2v2H5zM7 7h2v2H7zM9 9h2v2H9zM9 1h2v2H9zM7 3h2v2H7zM3 7h2v2H3zM1 9h2v2H1z"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- loading cover: in the server HTML so the page never flashes before it. It is plain Black with the loader's canvas (src/ll/entry.js) on it; the Pixelated Rift cracks the loader's last frame open from the
+     exact centre of the screen. The loader has no words of its own: #cv-pb, the progressbar, is the one thing assistive technology gets (aria-valuenow follows the film in steps of 5). -->
+<div id="cover">
+  <canvas id="ll-cv" aria-hidden="true"></canvas>
+  <div class="sr-only" id="cv-pb" role="progressbar" aria-label="Loading Piloo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+</div>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<!-- The header is a Dynamic Island (src/island.js): one floating box at the top centre with pixel-stepped corners, in three layers (the offset shadow, the 2 px border, the fill) and the fill clips its
+     contents. At rest on a laptop it is the mini island (logo, the section in view, the clock in Jakarta time, a scroll-progress line); on hover or keyboard focus it grows into the full header (logo and
+     wordmark, the navigation, the clock, the FX switch); on a tablet or a phone it is the full header at all times. The links and the switch are real controls in every state: they stay in the tab
+     order while the island is mini, and a focus inside it opens it. The mini label and the live line are decoration (aria-hidden); a polite status line says what a live activity shows. -->
+<header class="site-head" id="site-head" data-isl="mini">
+  <i class="isl-sh" aria-hidden="true"></i>
+  <i class="isl-bd" aria-hidden="true"></i>
+  <div class="isl-fill" id="isl-fill">
+    <canvas class="isl-field" id="isl-field" aria-hidden="true"></canvas>
+    <a class="brand" href="#top" data-cursor="Go" aria-label="Piloo, back to top">
+      <img class="logo" src="assets/piloo_white.svg" alt="" width="16" height="16">
+      <span class="wm">Piloo</span>
+    </a>
+    <p class="isl-mini" id="isl-mini" aria-hidden="true"><span class="mn-n" id="mn-n"></span><span class="mn-t" id="mn-t">Home</span></p>
+    <div class="isl-stage" id="isl-stage">
+      <nav class="nav" aria-label="Sections">
+        <a href="#projects" data-cursor="Go"><span class="n">01</span><span class="lab" data-scr="hover">Projects</span></a>
+        <a href="#contacts" data-cursor="Go"><span class="n">02</span><span class="lab" data-scr="hover">Contacts</span></a>
+      </nav>
+    </div>
+    <time class="clock" id="clock" aria-label="Time in Jakarta">--:-- WIB</time>
+    <div class="tools">
+      <button class="tg" id="motion" type="button" role="switch" aria-checked="true" aria-label="FX animations" title="Animations on/off" data-cursor="Press"><span class="tg-l">FX</span><span class="sw" aria-hidden="true"><i></i></span></button>
+    </div>
+    <p class="isl-live" id="isl-live" aria-hidden="true"><span class="lv-t" id="lv-t"></span><svg class="ico lv-ic off" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></p>
+  </div>
+  <i class="isl-prog" aria-hidden="true"><i></i></i>
+  <p class="sr-only" id="isl-sr" role="status" aria-live="polite"></p>
+</header>
+<canvas id="isl-drop" aria-hidden="true" hidden></canvas>
+
+<main id="main">
+  <section id="top" class="hero" aria-labelledby="hero-name">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="name-wrap">
+          <div class="rbub" id="rbub" aria-hidden="true"><div class="rb-pop"><span class="rb-box"><span class="rb-line">I'm a <b class="rb-role" id="rb-role">UI/UX Designer</b><i class="rb-cur"></i></span></span><i class="tail"></i></div></div>
+          <h1 id="hero-name" class="name">Piloo</h1>
+        </div>
+        <p class="tagline">From idea to production, turning concepts into meaningful digital experiences.</p>
+        <p class="sr-only">Roles: UI/UX Designer, Site Reliability Engineer, Post Sales Engineer.</p>
+        <div class="cta">
+          <a class="btn btn-red magnetic" href="#projects" data-cursor="Go"><span class="btn-in"><span>Explore</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-down"/></svg></span></a>
+          <a class="btn btn-line magnetic" href="#contacts" data-cursor="Write"><span class="btn-in">Start a project</span></a>
+        </div>
+      </div>
+      <div class="cat-anchor" id="cat-anchor"></div>
+    </div>
+    <div class="ascii-div" aria-hidden="true"><canvas></canvas></div>
+  </section>
+
+  <section id="projects" class="projects" aria-labelledby="projects-h">
+    <div class="sec-head wrap rv" data-rv="projects">
+      <p class="sec-num rv-p"><span class="n"><span class="sr-only">01</span><span class="rv-num" aria-hidden="true">01</span></span></p>
+      <div class="rv-wrap"><h2 id="projects-h" class="sec-title rv-p">Projects</h2><i class="rv-bar" aria-hidden="true"></i></div>
+    </div>
+    <div class="car-foot wrap">
+      <p class="counter" aria-live="polite"><b id="car-cur">01</b><span> / <span id="car-tot">10</span></span></p>
+      <div class="lv-bar" id="lv-bar" aria-hidden="true"></div>
+    </div>
+    <div class="car" id="car" role="region" aria-roledescription="carousel" aria-label="Projects">
+      <div class="stage" id="stage" tabindex="0" aria-label="Projects. Swipe, drag, or use the arrow keys." data-cursor="Drag">
+        <div class="reel" id="reel">
+          <div class="scene">
+            <ul class="track" id="track" role="list"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="ascii-div" aria-hidden="true"><canvas></canvas></div>
+  <section id="contacts" class="contact" aria-labelledby="contacts-h">
+    <div class="wrap">
+      <div class="sec-head rv" data-rv="contacts">
+        <p class="sec-num rv-p"><span class="n"><span class="sr-only">02</span><span class="rv-num" aria-hidden="true">02</span></span></p>
+        <div class="rv-wrap"><h2 id="contacts-h" class="sec-title rv-p">Contacts</h2><i class="rv-bar" aria-hidden="true"></i></div>
+      </div>
+      <div class="deck-wrap" id="deck-wrap">
+        <div class="deck" id="deck">
+          <canvas class="deck-dither" id="deck-dither" aria-hidden="true"></canvas>
+          <div class="deck-in">
+            <div class="deck-main">
+              <h3 class="deck-state"><span>Open for</span> <span>new projects</span></h3>
+              <p class="deck-lead">Websites, web apps and full-stack apps, from idea to production. Tell me what you need designed, built or run.</p>
+              <a class="btn btn-red btn-lg magnetic" href="mailto:ravilo.divanil@gmail.com" data-cursor="Write"><span class="btn-in"><span>Start a project</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></span></a>
+            </div>
+            <ul class="crows">
+              <li><a href="mailto:ravilo.divanil@gmail.com" data-cursor="Email"><span class="k">Email</span><span class="v">ravilo.divanil@gmail.com</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+              <li><a href="https://wa.me/62811117791" target="_blank" rel="noopener" data-cursor="Chat"><span class="k">WhatsApp</span><span class="v">+62 811 117 791</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+              <li><a href="https://instagram.com/raviloartanza" target="_blank" rel="noopener" data-cursor="Follow"><span class="k">Instagram</span><span class="v">@raviloartanza</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <span class="foot-mark"><img class="logo" src="assets/piloo_white.svg" alt="" width="40" height="40"></span>
+        <span class="foot-name wm">Piloo</span>
+      </div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div class="fc">
+          <h4>Sections</h4>
+          <ul>
+            <li><a href="#projects" data-cursor="Go" data-scr="hover"><span class="lab">Projects</span></a></li>
+            <li><a href="#contacts" data-cursor="Go" data-scr="hover"><span class="lab">Contacts</span></a></li>
+          </ul>
+        </div>
+        <div class="fc">
+          <h4>Contacts</h4>
+          <ul>
+            <li><a href="mailto:ravilo.divanil@gmail.com" data-cursor="Email" data-scr="hover"><span class="lab">Email</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+            <li><a href="https://wa.me/62811117791" target="_blank" rel="noopener" data-cursor="Chat" data-scr="hover"><span class="lab">WhatsApp</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+            <li><a href="https://instagram.com/raviloartanza" target="_blank" rel="noopener" data-cursor="Follow" data-scr="hover"><span class="lab">Instagram</span><svg class="ico" viewBox="0 0 12 12" aria-hidden="true"><use href="#i-ne"/></svg></a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <p class="foot-note"><span class="fn-t">&copy; 2026 Piloo <b>·</b> v1.0.0 <b>·</b> All rights reserved.</span></p>
+  </div>
+</footer>
+
+<!-- the cat: a button-like target over the voxel cat, and its speech bubble -->
+<button class="cat-hit" id="cat-hit" type="button" data-cursor="Press" aria-label="Piloo's cat, a voxel Scottish Fold munchkin. Press it and it does something different each time." hidden></button>
+<div class="bubble" id="bubble" aria-hidden="true"><span id="bubble-t"></span><i class="tail"></i></div>
+
+
+<div id="orb" popover="manual" aria-hidden="true"><canvas></canvas><span class="orb-label"></span></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>
