@@ -376,59 +376,28 @@ html[data-motion="on"][data-loader="on"] .loader {
   z-index: 300;
   overflow: hidden;
   overscroll-behavior: none;
-  /* No panning behind the veil, but a visitor may still pinch to enlarge the panel's small type. */
+  /* No panning behind the cover, but a visitor may still pinch to zoom. */
   touch-action: pinch-zoom;
-  /* The black veil of DESIGN.md (Effects) over the page. */
-  background: color-mix(in oklab, var(--color-black) 76%, transparent);
+  /* Plain Black and opaque: the film draws on it, and the page behind never shows. */
+  background: var(--color-black);
 }
 
-/* 1 px scanlines every 4 px at 3% White. */
-.loader-scan {
+/* Sized by the effect in whole device pixels (DESIGN.md, Effects), from the cover's top left corner. */
+.loader canvas {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--color-white) 3%, transparent) 0 1px,
-    transparent 1px 4px
-  );
-}
-
-/* Placed and sized by the effect, on whole device pixels; hidden until its first frame is drawn. */
-.loader-panel {
-  position: absolute;
-  visibility: hidden;
-}
-
-.loader[data-stage] .loader-panel {
-  visibility: visible;
-  animation: loader-in 0.28s ease-out both;
-}
-
-.loader-panel canvas {
+  left: 0;
+  top: 0;
   display: block;
-  width: 100%;
-  height: 100%;
 }
 
-/* The launch line's button, laid over the line the canvas draws; its focus is the line's own underline. */
-.loader-launch {
-  position: absolute;
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
+/* If the script never starts (the engine's mark never appears on the root), the cover is gone after 24 s. */
+html[data-loader="on"]:not([data-engine]) .loader {
+  animation: loader-fallback 0.3s 24s forwards;
 }
 
-.loader-launch[hidden] {
-  display: none;
-}
-
-@keyframes loader-in {
-  from {
+@keyframes loader-fallback {
+  to {
     opacity: 0;
+    visibility: hidden;
   }
 }

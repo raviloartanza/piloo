@@ -1,181 +1,207 @@
 import sharp from "sharp";
 import type { Page } from "@playwright/test";
-import { expect, storeFx, test, whenSettled } from "./support";
-import { ADVANCE, ROW, layoutFor } from "../src/effects/boot-layout.ts";
-import { BANNER, BANNER_COLUMNS, FRAME_ROWS, FRAME_WIDE, PROGRESS, ROW_BANNER, ROW_DIVIDER, readyAt, schedule, typedAt } from "../src/effects/boot-timeline.ts";
+import { expect, storeFx, test } from "./support";
+import { layoutFor } from "../src/effects/loader-layout.ts";
 import { LOADER_KEY } from "../src/effects/pre-paint.ts";
 
-// The loader runs on a fake clock that stands still until the test moves it, so every moment of its
-// run is exact: no test samples frames or waits on the wall clock (`CLAUDE.md`, Timing in tests).
+// The loader's film runs on a fake clock that stands still until the test moves it, so every moment
+// of it is exact: no test samples frames or waits on the wall clock (`CLAUDE.md`, Timing in tests).
 test.use({ loader: "run" });
 
 const loader = (page: Page) => page.locator(".loader");
-const launchLine = (page: Page) => page.locator("[data-loader-launch]");
-const stage = (page: Page) => loader(page).getAttribute("data-stage");
+const canvas = (page: Page) => page.locator(".loader canvas");
 
-/** Opens the page on a clock held at one second, and waits until the loader's run has begun. */
+/** Opens the page on a clock held at one second, and waits until the film has been built and sized. */
 async function begin(page: Page) {
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto("/");
-  await expect(loader(page)).toHaveAttribute("data-stage", "run");
+  // A canvas that is not sized yet is the browser's default of 300 pixels wide.
+  await expect.poll(() => canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).not.toBe(300);
 }
 
 const advance = (page: Page, seconds: number) => page.clock.runFor(Math.round(seconds * 1000));
-
-/** Runs the loader to the end of its launch line, 11 s in. */
-async function reachLine(page: Page) {
-  await advance(page, 11);
-  await expect(loader(page)).toHaveAttribute("data-stage", "typed");
-}
 
 const pageIsOpen = async (page: Page) => {
   await expect(page.locator("html")).not.toHaveAttribute("data-loader", /.*/);
   await expect(loader(page)).toBeHidden();
 };
+const pageIsClosed = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-loader", "on");
+const seen = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), LOADER_KEY);
 
-test.describe("the run", () => {
-  test("types the launch line about 10.5 s after it starts, and never later than 12 s", async ({ page }) => {
-    await begin(page);
-    await advance(page, 10.0);
-    expect(await stage(page)).toBe("run");
-    // The line starts to type at about 10.1 s and has its last character at about 10.5 s.
-    await advance(page, 0.3);
-    expect(await stage(page)).toBe("ready");
-    await expect(launchLine(page)).toBeVisible();
-    await advance(page, 0.4);
-    expect(await stage(page)).toBe("typed");
-    // The same clock, read from the timeline the canvas draws.
-    const nominal = schedule(FRAME_WIDE, "piloo v1.0.0").run + PROGRESS;
-    expect(readyAt(nominal)).toBeGreaterThan(10.0);
-    expect(typedAt(nominal)).toBeLessThan(10.6);
-    expect(typedAt(nominal)).toBeLessThan(12);
-  });
+/** The loader's canvas as a PNG, as drawn. */
+async function pngOf(page: Page) {
+  const url = await canvas(page).evaluate((element) => (element as HTMLCanvasElement).toDataURL("image/png"));
+  return Buffer.from(url.split(",")[1], "base64");
+}
 
-  test("shows nothing of the launch line before it starts, and takes input only once it has", async ({ page }) => {
+test.describe("the film", () => {
+  test("plays on a first load, and the page opens by itself when it ends", async ({ page }) => {
     await begin(page);
-    await advance(page, 6);
-    await expect(launchLine(page)).toBeHidden();
-    // A click before the launch line appears does nothing, and neither does Enter.
-    await loader(page).click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("Enter");
-    await advance(page, 1);
-    expect(await stage(page)).toBe("run");
-    await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
-  });
-
-  test("launches at the last character when the line is pressed while it types", async ({ page }) => {
-    await begin(page);
-    await advance(page, 10.2);
-    expect(await stage(page)).toBe("ready");
-    await page.keyboard.press("Enter");
-    // Held until the last character, then launched.
-    await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
+    await expect(loader(page)).toBeVisible();
+    await advance(page, 4);
+    await pageIsClosed(page);
+    await advance(page, 3.6);
+    await pageIsClosed(page);
+    // The film is 7.8 s long, from its first frame.
     await advance(page, 0.5);
     await pageIsOpen(page);
+    expect(await seen(page)).toBe("seen");
+    await expect(page.locator("header")).not.toHaveJSProperty("inert", true);
+  });
+
+  test("shows no word, no counter, and no wordmark: the cover holds a canvas and a hidden progress bar", async ({ page }) => {
+    await begin(page);
+    await advance(page, 3);
+    await expect(loader(page)).toHaveText("");
+    await expect(canvas(page)).toHaveAttribute("aria-hidden", "true");
+    await expect(loader(page).locator("button, a, input, [tabindex]")).toHaveCount(0);
+    // Nothing else: the cover is the canvas and the bar.
+    await expect(loader(page).locator(":scope > *")).toHaveCount(2);
   });
 
   test("reports its progress to a screen reader, in steps of 5, up to 100", async ({ page }) => {
     await begin(page);
-    const bar = page.getByRole("progressbar", { name: "Loading Piloo" });
-    await expect(bar).toHaveAttribute("aria-valuemin", "0");
-    await expect(bar).toHaveAttribute("aria-valuemax", "100");
-    await expect(bar).toHaveAttribute("aria-valuenow", "0");
-    const seen: number[] = [];
-    for (let second = 0; second < 11; second++) {
+    await expect(page.getByRole("progressbar", { name: "Loading Piloo" })).toHaveAttribute("aria-valuemin", "0");
+    await expect(page.getByRole("progressbar", { name: "Loading Piloo" })).toHaveAttribute("aria-valuemax", "100");
+    // Once the film ends the cover goes, and with it the bar from the accessibility tree: read the element itself.
+    const bar = page.locator("[data-loader-progress]");
+    const values: number[] = [];
+    for (let second = 0; second < 8; second++) {
       await advance(page, 1);
-      seen.push(Number(await bar.getAttribute("aria-valuenow")));
+      values.push(Number(await bar.getAttribute("aria-valuenow")));
     }
-    expect(seen[seen.length - 1]).toBe(100);
-    for (const [index, value] of seen.entries()) {
+    expect(values[values.length - 1]).toBe(100);
+    for (const [index, value] of values.entries()) {
       expect(value % 5).toBe(0);
-      if (index > 0) expect(value).toBeGreaterThanOrEqual(seen[index - 1]);
+      if (index > 0) expect(value).toBeGreaterThanOrEqual(values[index - 1]);
     }
-    // Mid-run, between a third and two thirds: 2.5 s into the 5 s glide it is about half.
-    expect(seen[7]).toBeGreaterThan(30);
-    expect(seen[7]).toBeLessThan(70);
+    // 3 s into 7.8 s is about 38%.
+    expect(values[2]).toBeGreaterThan(30);
+    expect(values[2]).toBeLessThan(45);
   });
 
-  test("holds the page behind it inert and shut: nothing to focus, and no entrance has played", async ({ page }) => {
+  test("holds the page behind it inert and still: nothing to focus, no scroll, no entrance", async ({ page }) => {
     await begin(page);
     await advance(page, 3);
     await expect(page.locator("header")).toHaveJSProperty("inert", true);
     await expect(page.locator("main")).toHaveJSProperty("inert", true);
     await expect(page.locator("header")).not.toHaveAttribute("data-entrance", /.*/);
     await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
-    // A touch cannot pan the page behind the veil, but a visitor may still pinch to enlarge the panel.
-    await expect(loader(page)).toHaveCSS("touch-action", "pinch-zoom");
+    await page.mouse.move(100, 100);
+    await page.mouse.wheel(0, 900);
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("End");
+    await advance(page, 0.5);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.keyboard.press("Tab");
-    const behind = await page.evaluate(() => !!document.activeElement?.closest("header, main, .skip-link"));
-    expect(behind).toBe(false);
+    expect(await page.evaluate(() => !!document.activeElement?.closest("header, main, .skip-link"))).toBe(false);
     // The headings wait too: nothing of them shows until the page opens.
     expect(await page.locator("#projects-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
   });
-});
 
-test.describe("launching", () => {
-  test("opens the page for a click or a tap on the launch line, and plays the entrances then", async ({ page, hasTouch }) => {
+  test("lets the page scroll again, and plays its entrances, once it has opened", async ({ page }) => {
     await begin(page);
-    await reachLine(page);
-    await expect(launchLine(page)).toBeFocused();
-    if (hasTouch) await launchLine(page).tap();
-    else await launchLine(page).click();
+    await advance(page, 8);
     await pageIsOpen(page);
-    await expect(page.locator("header")).not.toHaveJSProperty("inert", true);
     await expect(page.locator("main")).not.toHaveJSProperty("inert", true);
     await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
-    // The header and the heading in view play after the launch, not before.
     await advance(page, 2);
-    await whenSettled(page);
+    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
     expect(await page.locator("#projects-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-    expect(await page.evaluate((key) => sessionStorage.getItem(key), LOADER_KEY)).toBe("seen");
   });
 
-  test("opens the page for a tap or a click anywhere on the loader once the line is typed", async ({ page, hasTouch }) => {
+  test("ends on empty Black, in the Black of DESIGN.md", async ({ page }) => {
     await begin(page);
-    await reachLine(page);
-    const corner = { position: { x: 10, y: 10 } };
-    if (hasTouch) await loader(page).tap(corner);
-    else await loader(page).click(corner);
-    await pageIsOpen(page);
+    await advance(page, 7.6);
+    const { data, info } = await sharp(await pngOf(page)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let other = 0;
+    for (let i = 0; i < info.width * info.height; i++) {
+      const at = i * 4;
+      if (data[at] !== 0x12 || data[at + 1] !== 0x0e || data[at + 2] !== 0x0c) other++;
+    }
+    expect(other, "pixels that are not Black").toBe(0);
   });
 
-  test("opens the page for Enter", async ({ page }) => {
+  test("opens for no key and no click: only the end of the film opens the page", async ({ page }) => {
     await begin(page);
-    await reachLine(page);
+    await advance(page, 5);
     await page.keyboard.press("Enter");
-    await pageIsOpen(page);
-    await advance(page, 2);
-    await whenSettled(page);
+    await loader(page).click({ position: { x: 5, y: 5 } });
+    await advance(page, 0.5);
+    await pageIsClosed(page);
   });
 
-  test("starts the next Tab at the top of the page", async ({ page }) => {
-    await begin(page);
-    await reachLine(page);
-    await page.keyboard.press("Enter");
-    await pageIsOpen(page);
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  });
+  test("starts over, with the page still shut, when its setup is cleaned up and runs again", async ({ page }) => {
+    // React's Strict Mode runs a setup, its cleanup, and the setup again in development, and the
+    // production build never does. GSAP runs a setup's cleanup and the setup again when a media
+    // query of its context changes, so the test makes the no-preference query go false and true
+    // again, through the one `matchMedia` call GSAP reads it with.
+    await page.addInitScript(() => {
+      const calm = "(prefers-reduced-motion: no-preference)";
+      const real = window.matchMedia.bind(window);
+      const forced: { calm: boolean | null; onChange: (() => void) | null } = { calm: null, onChange: null };
+      Object.assign(window, { forced });
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        if (query !== calm) return list;
+        return new Proxy(list, {
+          get(target, key) {
+            if (key === "matches" && forced.calm !== null) return forced.calm;
+            const value = Reflect.get(target, key, target);
+            if ((key === "addListener" || key === "addEventListener") && typeof value === "function") {
+              return (...args: unknown[]) => {
+                const listener = args.find((argument) => typeof argument === "function");
+                forced.onChange = listener as () => void;
+                return value.apply(target, args);
+              };
+            }
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      };
+    });
+    const change = (calm: boolean | null) =>
+      page.evaluate((value) => {
+        const forced = (window as unknown as { forced: { calm: boolean | null; onChange: () => void } }).forced;
+        forced.calm = value;
+        forced.onChange();
+      }, calm);
 
-  test("opens the page on an uncaught error in the page's own code, so nothing stays hidden", async ({ page }) => {
     await begin(page);
     await advance(page, 3);
-    await page.evaluate(() =>
-      window.dispatchEvent(new ErrorEvent("error", { filename: `${location.origin}/_next/static/chunks/app.js`, message: "boom" })),
-    );
+    const bar = page.locator("[data-loader-progress]");
+    expect(Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThan(30);
+
+    // The cleanup runs. It is not the end of the film, so the page does not open.
+    await change(false);
+    await pageIsClosed(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-motion", "off");
+    // GSAP lets a few milliseconds pass between two changes.
+    await advance(page, 0.1);
+
+    // The setup runs again: the film is back at its first frame, and the page is still shut behind it.
+    await change(null);
+    await expect(bar).toHaveAttribute("aria-valuenow", "0");
+    await pageIsClosed(page);
+    await expect(loader(page)).toBeVisible();
+    await expect(page.locator("header")).toHaveJSProperty("inert", true);
+    expect(await seen(page)).toBeNull();
+
+    // It plays through again: the page opens 7.8 s after the restart, not before.
+    await advance(page, 7.5);
+    await pageIsClosed(page);
+    await advance(page, 0.5);
     await pageIsOpen(page);
+    expect(await seen(page)).toBe("seen");
     await expect(page.locator("header")).not.toHaveJSProperty("inert", true);
-    // Not seen: nothing was launched, so the next load plays the loader again.
-    expect(await page.evaluate((key) => sessionStorage.getItem(key), LOADER_KEY)).toBeNull();
   });
 });
 
 test.describe("tab sessions", () => {
-  test("skips the loader on a second load in the same tab, and shows it again in a new tab", async ({ page, context }) => {
+  test("skips the film on a second load in the same tab, and plays it again in a new tab", async ({ page, context }) => {
     await begin(page);
-    await reachLine(page);
-    await page.keyboard.press("Enter");
+    await advance(page, 8);
     await pageIsOpen(page);
 
     await page.reload();
@@ -188,7 +214,7 @@ test.describe("tab sessions", () => {
     await expect(other.locator(".loader")).toBeVisible();
   });
 
-  test("plays the loader for a stored value that is not `seen`", async ({ page }) => {
+  test("plays the film for a stored value that is not `seen`", async ({ page }) => {
     await page.addInitScript((key) => sessionStorage.setItem(key, "true"), LOADER_KEY);
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
@@ -229,7 +255,7 @@ test.describe("with no loader due", () => {
     });
   });
 
-  test("closes the loader and opens the page when the reduced-motion preference comes on during the run", async ({ page }) => {
+  test("closes the loader and opens the page when the reduced-motion preference comes on during the film", async ({ page }) => {
     await begin(page);
     await advance(page, 3);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -238,249 +264,127 @@ test.describe("with no loader due", () => {
   });
 });
 
+test.describe("when something goes wrong", () => {
+  test("opens the page on an uncaught error in the page's own code, so nothing stays hidden", async ({ page }) => {
+    await begin(page);
+    await advance(page, 3);
+    await page.evaluate(() =>
+      window.dispatchEvent(new ErrorEvent("error", { filename: `${location.origin}/_next/static/chunks/app.js`, message: "boom" })),
+    );
+    await pageIsOpen(page);
+    await expect(page.locator("header")).not.toHaveJSProperty("inert", true);
+    // The film was not seen to its end: the next load plays it again.
+    expect(await seen(page)).toBeNull();
+  });
+
+  test("opens the page after 40 s whatever the film does", async ({ page }) => {
+    await begin(page);
+    await advance(page, 2);
+    // One jump of 40 s: timers fire once and the film's ticker takes one short step, so the film is far from its end.
+    await page.clock.fastForward(40_000);
+    await pageIsOpen(page);
+    expect(await seen(page)).toBeNull();
+  });
+
+  test.describe("when the script never starts", () => {
+    test("hides the cover after 24 s by the stylesheet alone", async ({ page }) => {
+      // Every script of the page waits forever: no error, no engine.
+      await page.route(/\/_next\/static\/.*\.js/, () => {});
+      await page.goto("/", { waitUntil: "commit" });
+      await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
+      await expect(loader(page)).toBeVisible();
+      await expect(loader(page)).toHaveCSS("animation-name", "loader-fallback");
+      await expect(loader(page)).toHaveCSS("animation-delay", "24s");
+      // Move the animation to 24.3 s instead of waiting for it.
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          if ((animation as CSSAnimation).animationName === "loader-fallback") animation.currentTime = 24_300;
+        }
+      });
+      await expect(loader(page)).toBeHidden();
+    });
+
+    test("has no such rule once the script runs", async ({ page }) => {
+      await begin(page);
+      await expect(page.locator("html")).toHaveAttribute("data-engine", "");
+      await expect(loader(page)).toHaveCSS("animation-name", "none");
+    });
+  });
+});
+
 /** The pixels of the loader's canvas as drawn, and the layout the page used for it. */
-async function panelPixels(page: Page) {
-  // The screen the loader covers: the viewport less the gutter that holds the page's place for its
-  // scrollbar. The panel is centred in it.
+async function pixels(page: Page) {
   const { viewport, dpr } = await page.evaluate(() => {
     const { clientWidth: width, clientHeight: height } = document.querySelector(".loader")!;
     return { viewport: { width, height }, dpr: devicePixelRatio };
   });
   const layout = layoutFor(viewport.width, viewport.height, dpr);
-  const canvas = page.locator("[data-loader-panel] canvas");
-  // The canvas shows as drawn: its backing store has the size of its box in device pixels, and its
-  // box lies on whole device pixels, so nothing is resampled.
-  const box = await canvas.evaluate((element) => {
+  const { data, info } = await sharp(await pngOf(page)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  // The canvas has the screen's size in device pixels, and its box has that many device pixels, so nothing is resampled.
+  expect(info.width).toBe(layout.Wd);
+  expect(info.height).toBe(layout.Hd);
+  const box = await canvas(page).evaluate((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
-    const { width: w, height: h } = element as HTMLCanvasElement;
-    return { left, top, width, height, w, h };
+    return { left, top, width, height };
   });
-  expect(box.w).toBe(layout.width);
-  expect(box.h).toBe(layout.height);
-  expect(box.width * dpr).toBeCloseTo(layout.width, 1);
-  expect(box.height * dpr).toBeCloseTo(layout.height, 1);
-  expect(box.left * dpr).toBeCloseTo(layout.left, 1);
-  expect(box.top * dpr).toBeCloseTo(layout.top, 1);
-  const url = await canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL("image/png"));
-  const { data, info } = await sharp(Buffer.from(url.split(",")[1], "base64"))
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  expect(info.width).toBe(layout.width);
-  const at = (x: number, y: number): Color => {
+  expect(box.left).toBe(0);
+  expect(box.top).toBe(0);
+  expect(box.width * dpr).toBeCloseTo(layout.Wd, 1);
+  expect(box.height * dpr).toBeCloseTo(layout.Hd, 1);
+  const at = (x: number, y: number) => {
     const i = (y * info.width + x) * 4;
-    return [data[i], data[i + 1], data[i + 2]];
+    return [data[i], data[i + 1], data[i + 2]] as const;
   };
   return { layout, at, width: info.width, height: info.height };
 }
 
-type Panel = Awaited<ReturnType<typeof panelPixels>>;
+type Pixels = Awaited<ReturnType<typeof pixels>>;
 type Color = readonly [number, number, number];
 const WHITE: Color = [235, 231, 223];
-const near = (a: Color, b: Color, tolerance: number) =>
-  Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < tolerance;
-const solid = ({ at }: Panel, x: number, y: number) => near(at(x, y), WHITE, 60);
-/** The number of unbroken runs of `true` in a line of pixels. */
-const runs = (line: boolean[]) => line.reduce((count, on, i) => count + (on && !line[i - 1] ? 1 : 0), 0);
-
-/** The rows of the loading line that hold the bar, found by its first cell being solid. */
-function barRows(panel: Panel) {
-  const { layout } = panel;
-  const rows: number[] = [];
-  for (let y = layout.y(ROW.loading); y < layout.y(ROW.loading + 1); y++) if (solid(panel, layout.x(9) + 2, y)) rows.push(y);
-  return rows;
+const BLACK: Color = [18, 14, 12];
+const near = (a: Color, b: Color, tolerance: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < tolerance;
+const white = ({ at }: Pixels, x: number, y: number) => near(at(x, y), WHITE, 6);
+/** The runs of `true` in a line of pixels, as `[start, end)`. */
+function runs(line: boolean[]) {
+  const found: [number, number][] = [];
+  line.forEach((on, i) => {
+    if (on && !line[i - 1]) found.push([i, i + 1]);
+    else if (on) found[found.length - 1][1] = i + 1;
+  });
+  return found;
 }
 
-function hueOf([r, g, b]: Color) {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const chroma = max - min;
-  if (chroma === 0) return { hue: 0, saturation: 0 };
-  const lightness = (max + min) / 2 / 255;
-  const saturation = chroma / 255 / (1 - Math.abs(2 * lightness - 1));
-  const raw = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
-  return { hue: (raw * 60 + 360) % 360, saturation };
-}
-
-for (const scale of [1, 1.25, 1.5]) {
+for (const scale of [1, 1.25, 1.5, 2]) {
   test.describe(`at a display scaling of ${scale * 100}%`, () => {
     test.use({ deviceScaleFactor: scale });
 
-    test("draws the progress bar with no seam while it fills", async ({ page }) => {
+    test("holds the finished logo with its cells on whole pixels and no seams", async ({ page }) => {
       await begin(page);
-      await advance(page, 7.5);
-      const panel = await panelPixels(page);
-      const { layout } = panel;
-      const rows = barRows(panel);
-      expect(rows.length).toBeGreaterThanOrEqual(3);
-      for (const y of rows) {
-        // The whole cells are one unbroken white run from the first cell, then Red, then empty squares.
-        const line = Array.from({ length: layout.x(9 + layout.cells) - layout.x(9) }, (_, i) => solid(panel, layout.x(9) + i, y));
-        expect(runs(line), `bar row ${y}`).toBe(1);
-        expect(line.filter(Boolean).length).toBeGreaterThan(layout.cw * 3);
-      }
-    });
+      // The hold runs from 5.85 to 6.65 s: the logo is done, still, and on plain Black.
+      await advance(page, 6.2);
+      const frame = await pixels(page);
+      const { layout, width, height } = frame;
+      const { X0, Y0, C } = layout;
 
-    test("draws the frame, the banner, and the finished bar with no seam", async ({ page }) => {
-      await begin(page);
-      await reachLine(page);
-      const panel = await panelPixels(page);
-      const { layout: l, at } = panel;
-      const last = l.columns - 1;
+      // Rows and columns that hold only whole cells: each is white from one cell edge to the next and Black elsewhere.
+      const row = (cells: number) => runs(Array.from({ length: width }, (_, x) => white(frame, x, Y0 + Math.round(cells * C))));
+      expect(row(1.5)).toEqual([[X0, X0 + C], [X0 + 3 * C, X0 + 4 * C]]);
+      expect(row(3.5)).toEqual([[X0, X0 + C]]);
+      // The top row starts at the second cell's edge; its right end is the diagonal of the chamfer.
+      expect(row(0.5)).toHaveLength(1);
+      expect(row(0.5)[0][0]).toBe(X0 + C);
+      const column = runs(Array.from({ length: height }, (_, y) => white(frame, X0 + Math.round(2.5 * C), y)));
+      expect(column).toEqual([[Y0, Y0 + C], [Y0 + 2 * C, Y0 + 3 * C]]);
 
-      // The bar at 100%: every row of its band is white from its first cell to its last, with no gap.
-      const rows = barRows(panel);
-      expect(rows.length).toBeGreaterThanOrEqual(3);
-      for (const y of rows) {
-        for (let x = l.x(9); x < l.x(9 + l.cells); x++) expect(solid(panel, x, y), `bar ${x},${y}`).toBe(true);
-      }
-
-      // The banner: no hole of one or two pixels between solid cells, across or down.
-      const first = (l.columns - BANNER_COLUMNS) / 2;
-      const left = l.x(first);
-      const right = l.x(first + BANNER_COLUMNS);
-      const top = l.y(ROW.frame + ROW_BANNER);
-      const bottom = l.y(ROW.frame + ROW_BANNER + BANNER.length);
-      let holes = 0;
-      let cells = 0;
-      for (let y = top + 2; y < bottom - 2; y++) {
-        for (let x = left + 2; x < right - 2; x++) {
-          if (solid(panel, x, y)) {
-            cells++;
-            continue;
-          }
-          const across = solid(panel, x - 1, y) && (solid(panel, x + 1, y) || solid(panel, x + 2, y));
-          const down = solid(panel, x, y - 1) && (solid(panel, x, y + 1) || solid(panel, x, y + 2));
-          const acrossTwo = solid(panel, x - 2, y) && solid(panel, x + 1, y);
-          const downTwo = solid(panel, x, y - 2) && solid(panel, x, y + 1);
-          if (across || down || acrossTwo || downTwo) holes++;
+      // Everything is White or Black but the two 45 degree chamfers: no other edge is blended into the Black.
+      let blended = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const color = frame.at(x, y);
+          if (!near(color, WHITE, 6) && !near(color, BLACK, 6)) blended++;
         }
       }
-      expect(holes, "holes between solid cells of the banner").toBe(0);
-      // The banner is there, in its five letters: a good part of its box is solid.
-      expect(cells).toBeGreaterThan(((right - left) * (bottom - top)) / 4);
-
-      // The frame: each of its four edges and its divider is one unbroken line from corner to corner.
-      const background = at(l.x(21), l.y(ROW.frame + 1) + 2);
-      const lit = (color: Color) => !near(color, background, 30);
-      const bestRow = (y0: number, y1: number, x0: number, x1: number) => {
-        let best: boolean[] = [];
-        for (let y = y0; y < y1; y++) {
-          const line = Array.from({ length: x1 - x0 }, (_, i) => lit(at(x0 + i, y)));
-          if (line.filter(Boolean).length > best.filter(Boolean).length) best = line;
-        }
-        return best;
-      };
-      const bestColumn = (x0: number, x1: number, y0: number, y1: number) => {
-        let best: boolean[] = [];
-        for (let x = x0; x < x1; x++) {
-          const line = Array.from({ length: y1 - y0 }, (_, i) => lit(at(x, y0 + i)));
-          if (line.filter(Boolean).length > best.filter(Boolean).length) best = line;
-        }
-        return best;
-      };
-      const x0 = l.x(0);
-      const x1 = l.x(l.columns);
-      const y0 = l.y(ROW.frame);
-      const y1 = l.y(ROW.frame + FRAME_ROWS);
-      const edges = {
-        top: bestRow(y0, l.y(ROW.frame + 1), x0, x1),
-        bottom: bestRow(l.y(ROW.frame + FRAME_ROWS - 1), y1, x0, x1),
-        divider: bestRow(l.y(ROW.frame + ROW_DIVIDER), l.y(ROW.frame + ROW_DIVIDER + 1), x0, x1),
-        left: bestColumn(x0, l.x(1), y0, y1),
-        right: bestColumn(l.x(last), x1, y0, y1),
-      };
-      for (const [name, line] of Object.entries(edges)) {
-        const length = name === "left" || name === "right" ? y1 - y0 - l.lh : x1 - x0 - l.cw;
-        expect(runs(line), `${name} edge of the frame`).toBe(1);
-        expect(line.filter(Boolean).length, `${name} edge of the frame`).toBeGreaterThan(length * 0.9);
-      }
+      expect(blended, "pixels that are neither White nor Black").toBeLessThan(6 * C);
     });
   });
 }
-
-test.describe("the loader's colours", () => {
-  test("use Red as the only accent, and never Orange", async ({ page }) => {
-    await begin(page);
-    let red = 0;
-    let orange = 0;
-    // Frames across the run: the flicker, the progress bar's filling cell, and the launch line.
-    for (const second of [3, 4, 3.5]) {
-      await advance(page, second);
-      const { at, width, height } = await panelPixels(page);
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const { hue, saturation } = hueOf(at(x, y));
-          if (saturation < 0.35) continue;
-          if (hue < 15 || hue > 345) red++;
-          else if (hue >= 15 && hue <= 80) orange++;
-        }
-      }
-    }
-    expect(red).toBeGreaterThan(50);
-    expect(orange).toBe(0);
-    // The launch line's own focus is its underline, never the page's Orange outline.
-    await expect(launchLine(page)).toHaveCSS("outline-style", "none");
-  });
-});
-
-test.describe("the face of the panel's text", () => {
-  test("is Departure Mono, whose advance is the cell the layout counts in", async ({ page }) => {
-    // Every font the loader's canvas is given, recorded as it is set.
-    await page.addInitScript(() => {
-      const given = new Set<string>();
-      Object.assign(window, { givenFonts: given });
-      const font = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font")!;
-      Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {
-        ...font,
-        set(value: string) {
-          given.add(value);
-          font.set!.call(this, value);
-        },
-      });
-    });
-    await begin(page);
-    await advance(page, 3);
-    const { given, departure, jetbrains, measured } = await page.evaluate(async () => {
-      const style = getComputedStyle(document.documentElement);
-      const departure = style.getPropertyValue("--font-departure").trim();
-      const jetbrains = style.getPropertyValue("--font-jetbrains").trim();
-      await document.fonts.load(`400 100px ${departure}`);
-      const context = document.createElement("canvas").getContext("2d")!;
-      context.font = `400 100px ${departure}`;
-      return {
-        given: [...(window as unknown as { givenFonts: Set<string> }).givenFonts].filter((font) => !font.startsWith("700")),
-        departure,
-        jetbrains,
-        measured: context.measureText("M").width / 100,
-      };
-    });
-    expect(given.length).toBeGreaterThan(0);
-    for (const font of given) {
-      expect(font, "the panel's text face").toContain(departure);
-      expect(font).not.toContain(jetbrains);
-    }
-    expect(measured).toBeCloseTo(ADVANCE, 4);
-  });
-});
-
-test.describe("the frame that fits", () => {
-  test("is the wide one where it fits, and the narrower one on a phone", async ({ page }) => {
-    await begin(page);
-    const viewport = await page.evaluate(() => {
-      const { clientWidth: width, clientHeight: height } = document.querySelector(".loader")!;
-      return { width, height };
-    });
-    const box = (await page.locator("[data-loader-panel]").boundingBox())!;
-    // The phone's 390 px takes the narrow frame, in cells of 8 px: 41 columns and its side padding.
-    // The panel may be a pixel wider, to share its parity with the screen and so its centre.
-    const columns = viewport.width < 440 ? 41 * 8 + 2 * 14 : 43 * 11 + 2 * 24;
-    expect(Math.abs(box.width - columns)).toBeLessThanOrEqual(1);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-    // Centred on the screen.
-    expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
-    expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
-  });
-});

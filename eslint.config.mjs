@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     ".lighthouseci/**",
     ".worktrees/**",
     ".prototypes/**",
+    // The reference prototype (CLAUDE.md, Reference prototype) is the Tech Lead's, built and bundled by its own script.
+    "design/prototype/**",
     "next-env.d.ts",
   ]),
   {
