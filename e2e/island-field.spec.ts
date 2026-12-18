@@ -46,6 +46,14 @@ const luminance = ([r, g, b]: number[]) => {
 };
 const contrast = (a: number[], b: number[]) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
+/** Scrolls a section into view and waits until the island has seen it (its observer reports on a frame), then lets the tone crossfade (about 1 s) and the field draw. */
+async function showSection(page: Page, id: "top" | "projects" | "contacts") {
+  const title = { top: "Home", projects: "Projects", contacts: "Contacts" }[id];
+  await page.evaluate((target) => document.getElementById(target)!.scrollIntoView({ behavior: "instant" }), id);
+  await expect(page.locator("header [data-name] .sr-only")).toHaveText(title);
+  await advance(page, 1500);
+}
+
 test.describe("the field", () => {
   test("draws about 22 frames a second while the island shows, and none in a hidden tab", async ({ page }) => {
     await countFrames(page);
@@ -83,10 +91,8 @@ test.describe("the field", () => {
       "Ink dim": await token(page, "ink-dim"),
       "Red text": await token(page, "red-text"),
     };
-    for (const id of ["top", "projects", "contacts"]) {
-      await page.evaluate((target) => document.getElementById(target)!.scrollIntoView({ behavior: "instant" }), id);
-      // The tone crossfades over about 1 s, and the field draws a frame every 45 ms.
-      await advance(page, 1500);
+    for (const id of ["top", "projects", "contacts"] as const) {
+      await showSection(page, id);
       const cell = await brightest(page);
       for (const [name, colour] of Object.entries(text)) {
         expect(contrast(colour, cell), `${name} on ${cell} in ${id}`).toBeGreaterThanOrEqual(4.5);
@@ -96,9 +102,8 @@ test.describe("the field", () => {
 
   test("is dimmer in the hero than in Projects, and warmer in Contacts", async ({ page }) => {
     await onHeldClock(page);
-    const toneAt = async (id: string) => {
-      await page.evaluate((target) => document.getElementById(target)!.scrollIntoView({ behavior: "instant" }), id);
-      await advance(page, 1500);
+    const toneAt = async (id: "top" | "projects" | "contacts") => {
+      await showSection(page, id);
       return brightest(page);
     };
     const hero = await toneAt("top");
