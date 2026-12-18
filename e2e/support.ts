@@ -64,8 +64,19 @@ export async function whenSettled(page: Page) {
  * reads are no proof: on a busy runner a frame can take longer than the gap between them.
  */
 export async function islandAtRest(page: Page) {
-  await expect(page.locator("header")).not.toHaveAttribute("data-moving", /.*/);
-  return rect(page, "header");
+  let box = { x: 0, y: 0, width: 0, height: 0 };
+  // The attribute and the box are read in one evaluation, so the box is the one of that instant.
+  await expect
+    .poll(async () => {
+      const read = await page.locator("header").evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { moving: element.hasAttribute("data-moving"), box: { x, y, width, height } };
+      });
+      box = read.box;
+      return read.moving;
+    })
+    .toBe(false);
+  return box;
 }
 
 /**

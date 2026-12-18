@@ -91,7 +91,15 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   // ---- geometry: the widths that depend on text are measured, never guessed (fonts, scaling)
   function measure() {
     dpr = window.devicePixelRatio || 1;
+    // The layout changes kind (a laptop window made narrow, a tablet made wide) at the resize, which
+    // comes before the media query's own event: it is handled here, once, so the island is never
+    // left in one kind's state with the other kind's size.
+    const kindChanged = touch !== touchQuery.matches;
     touch = touchQuery.matches;
+    if (kindChanged) {
+      hovered = focused = false;
+      all.forEach(settle);
+    }
     // The corner steps, the border, and the shadow are whole device pixels at every display scaling.
     host.style.setProperty("--u", `${onGrid(2, dpr)}px`);
     host.style.setProperty("--sh", `${onGrid(3, dpr)}px`);
@@ -111,6 +119,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     host.dataset.state = full() ? "full" : "mini";
     host.dataset.ready = "";
     paint();
+    if (kindChanged) retarget();
   }
 
   // ---- the paint: every value is a function of the springs
@@ -357,13 +366,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   document.fonts.addEventListener("loadingdone", measure);
   addEventListener("resize", measure);
   const stopWatchingDpr = watchDevicePixelRatio(measure);
-  const onTouchChange = () => {
-    hovered = focused = false;
-    all.forEach(settle);
-    measure();
-    retarget();
-  };
-  touchQuery.addEventListener("change", onTouchChange);
+  // The media query can change with no resize (a pointer that turns coarse): measure sees the change.
+  touchQuery.addEventListener("change", measure);
 
   // The motion engine's context: a change of the FX switch or of the preference reverts the digit
   // rolls and runs this again, and with motion off the island is at its final size at once.
@@ -397,7 +401,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     removeEventListener("resize", measure);
     document.removeEventListener("visibilitychange", onVisible);
     document.fonts.removeEventListener("loadingdone", measure);
-    touchQuery.removeEventListener("change", onTouchChange);
+    touchQuery.removeEventListener("change", measure);
     stopWatchingDpr();
     host.removeAttribute("data-ready");
     host.removeAttribute("data-state");
