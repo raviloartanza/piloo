@@ -140,6 +140,12 @@ export function createComets(world: CometWorld) {
     slot.back = RETURN;
   }
 
+  /** Whether any slot holds a comet, or a particle that is not back yet. */
+  function busy() {
+    for (let k = 0; k < COMET_SLOTS; k++) if (slots[k].comet || slots[k].i >= 0) return true;
+    return false;
+  }
+
   /** Every comet gone, every particle back at once. */
   function clear() {
     slots.forEach((slot, k) => {
@@ -158,10 +164,10 @@ export function createComets(world: CometWorld) {
    * Moves every comet on by `dt` seconds. Under `motion` off none flies. A new one is launched only
    * while `launching`: the page is open and the tab is visible.
    */
-  function update(dt: number, state: { motion: boolean; launching: boolean }) {
+  function update(dt: number, motion: boolean, launching: boolean) {
     clock += dt;
-    if (!state.motion) {
-      if (slots.some((slot) => slot.comet || slot.i >= 0)) clear();
+    if (!motion) {
+      if (busy()) clear();
       return;
     }
     let flying = 0;
@@ -184,9 +190,15 @@ export function createComets(world: CometWorld) {
           comet.hy = comet.sy + comet.dy * distance;
           if (flying < COMET_MAX) {
             const at = flying * 4;
-            star.set([comet.hx, comet.hy, comet.dx, comet.dy], at);
+            star[at] = comet.hx;
+            star[at + 1] = comet.hy;
+            star[at + 2] = comet.dx;
+            star[at + 3] = comet.dy;
             // The tail grows, then fades with the comet.
-            starP.set([1, Math.min(comet.tail, 5 + distance * 0.5), 1 - smooth(0.84, 1, u), 0], at);
+            starP[at] = 1;
+            starP[at + 1] = Math.min(comet.tail, 5 + distance * 0.5);
+            starP[at + 2] = 1 - smooth(0.84, 1, u);
+            starP[at + 3] = 0;
             flying++;
           }
           swell[k] = 0;
@@ -205,7 +217,7 @@ export function createComets(world: CometWorld) {
     }
     for (let q = flying; q < COMET_MAX; q++) starP[q * 4] = 0;
     while (recent.length && clock - recent[0].t > RECENT) recent.shift();
-    if (state.launching) {
+    if (launching) {
       wait -= dt;
       if (wait <= 0) wait = launch() ? between(COMET_GAP) : 0.15;
     }

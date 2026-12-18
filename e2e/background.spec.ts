@@ -152,6 +152,94 @@ test.describe("the background with WebGL", () => {
     });
   }
 
+  test("asks for no frame at rest, and draws one still frame again after a scroll, a resize, or a change of motion", async ({
+    page,
+  }) => {
+    // Counts what the scene does: its draw calls, and the frames its loop asks the browser for (each
+    // request is filed under the script it came from; the scene's chunk is found by its content).
+    const key = "test:frames";
+    await page.addInitScript((key) => {
+      const counter = { draws: 0, requests: {} as Record<string, number> };
+      Object.defineProperty(window, Symbol.for(key), { value: counter });
+      for (const method of ["drawElements", "drawArrays"] as const) {
+        const draw = WebGL2RenderingContext.prototype[method] as (...args: unknown[]) => void;
+        WebGL2RenderingContext.prototype[method] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+          counter.draws++;
+          draw.apply(this, args);
+        } as never;
+      }
+      const request = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        const caller = new Error().stack?.split("\n")[2] ?? "";
+        const script = caller.match(/https?:\/\/[^\s)]+?\.js/)?.[0] ?? "";
+        counter.requests[script] = (counter.requests[script] ?? 0) + 1;
+        return request(callback);
+      };
+    }, key);
+    const sceneScripts = new Set<string>();
+    page.on("response", (response) => {
+      if (response.request().resourceType() !== "script") return;
+      response
+        .text()
+        .then((text) => text.includes("WebGLRenderer") && sceneScripts.add(response.url()))
+        .catch(() => {});
+    });
+    const counts = (page: Page) =>
+      page.evaluate((key) => (window as never as Record<symbol, unknown>)[Symbol.for(key)], key) as Promise<{
+        draws: number;
+        requests: Record<string, number>;
+      }>;
+    const drawn = async () => (await counts(page)).draws;
+    const asked = async () =>
+      Object.entries((await counts(page)).requests)
+        .filter(([script]) => sceneScripts.has(script))
+        .reduce((sum, [, count]) => sum + count, 0);
+    /** Waits until no frame has been drawn for a while, and returns the count then. */
+    const atRest = async () => {
+      let before = await drawn();
+      for (let tries = 0; tries < 20; tries++) {
+        await page.waitForTimeout(700);
+        const now = await drawn();
+        if (now === before) return now;
+        before = now;
+      }
+      throw new Error("The scene never came to rest.");
+    };
+
+    await storeFx(page, "off");
+    await page.goto("/");
+    await ready(page);
+    const still = await atRest();
+    expect(still, "the still frame was drawn").toBeGreaterThan(0);
+    expect(sceneScripts.size, "the scene's chunk was found").toBe(1);
+    const requests = await asked();
+    expect(requests, "the loop asked for frames while it drew").toBeGreaterThan(0);
+    await page.waitForTimeout(1200);
+    expect(await drawn(), "no frame at rest").toBe(still);
+    expect(await asked(), "the loop asks for no frame at rest").toBe(requests);
+
+    await scrollByViewport(page, 0.25);
+    await expect.poll(drawn, { message: "a scroll draws the frame again" }).toBeGreaterThan(still);
+    const scrolled = await atRest();
+
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: width - 40, height });
+    await expect.poll(drawn, { message: "a resize draws the frame again" }).toBeGreaterThan(scrolled);
+    const resized = await atRest();
+
+    const fxSwitch = page.getByRole("switch", { name: "FX animations" });
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+    await expect.poll(drawn, { message: "motion on runs the loop" }).toBeGreaterThan(resized + 2);
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    const off = await atRest();
+    const requestsOff = await asked();
+    await page.waitForTimeout(1200);
+    expect(await drawn(), "motion off comes to rest again").toBe(off);
+    expect(await asked(), "and the loop stops asking").toBe(requestsOff);
+  });
+
   test("puts a pointer trail under a mouse and none under a finger", async ({ page }, testInfo) => {
     // Every call to the page waits for a frame of software WebGL.
     test.slow();

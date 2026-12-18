@@ -19,7 +19,10 @@ export function createTrail() {
   texture.minFilter = LinearFilter;
   texture.generateMipmaps = false;
   let live = 0;
-  let last: { x: number; y: number } | null = null;
+  // Where the last stamp was put; `following` is false before the first stamp of a stroke.
+  let lastX = 0;
+  let lastY = 0;
+  let following = false;
 
   function stamp(x: number, y: number) {
     const radius = TRAIL_RADIUS / TEXEL;
@@ -45,18 +48,20 @@ export function createTrail() {
     /** Adds the pointer's path (`pointer` is where it is, or `null` when it does not act) and fades the canvas. */
     update(dt: number, pointer: { x: number; y: number } | null) {
       if (pointer) {
-        if (!last || Math.hypot(pointer.x - last.x, pointer.y - last.y) > MIN_MOVE) {
-          if (last) {
-            const distance = Math.hypot(pointer.x - last.x, pointer.y - last.y);
+        if (!following || Math.hypot(pointer.x - lastX, pointer.y - lastY) > MIN_MOVE) {
+          if (following) {
+            const distance = Math.hypot(pointer.x - lastX, pointer.y - lastY);
             const steps = Math.min(12, Math.ceil(distance / 12));
             for (let i = 1; i <= steps; i++) {
-              stamp(last.x + (pointer.x - last.x) * (i / steps), last.y + (pointer.y - last.y) * (i / steps));
+              stamp(lastX + (pointer.x - lastX) * (i / steps), lastY + (pointer.y - lastY) * (i / steps));
             }
           } else stamp(pointer.x, pointer.y);
-          last = { x: pointer.x, y: pointer.y };
+          lastX = pointer.x;
+          lastY = pointer.y;
+          following = true;
           live = LIVE;
         }
-      } else last = null;
+      } else following = false;
       if (live > 0) {
         live -= dt;
         context.globalCompositeOperation = "destination-out";
@@ -67,11 +72,11 @@ export function createTrail() {
     },
     /** Wipes the path at once. */
     clear() {
-      if (live <= 0 && !last) return;
+      if (live <= 0 && !following) return;
       context.clearRect(0, 0, canvas.width, canvas.height);
       texture.needsUpdate = true;
       live = 0;
-      last = null;
+      following = false;
     },
     dispose() {
       texture.dispose();

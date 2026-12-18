@@ -34,7 +34,7 @@ function world(seed = 7) {
 function run(comets: ReturnType<typeof createComets>, seconds: number, launching: boolean, each?: (time: number) => void) {
   for (let frame = 1; frame <= seconds * 60; frame++) {
     clock.time += 1 / 60;
-    comets.update(1 / 60, { motion: true, launching });
+    comets.update(1 / 60, true, launching);
     each?.(clock.time);
   }
 }
@@ -125,7 +125,7 @@ describe("shooting stars", () => {
       while (launches.length === 0) run(comets, 1 / 60, true);
       let life = 0;
       while (comets.inFlight() > 0) {
-        comets.update(1 / 60, { motion: true, launching: false });
+        comets.update(1 / 60, true, false);
         life += 1 / 60;
       }
       expect(life).toBeGreaterThanOrEqual(0.75 + COMET_DURATION[0] - 0.05);
@@ -159,7 +159,7 @@ describe("shooting stars", () => {
     expect(comets.visible[slot]).toBe(1);
     run(comets, 0.6, false);
     expect(comets.visible[slot]).toBe(0);
-    while (comets.inFlight() > 0) comets.update(1 / 60, { motion: true, launching: false });
+    while (comets.inFlight() > 0) comets.update(1 / 60, true, false);
     expect(comets.visible[slot]).toBe(0);
     run(comets, 0.8, false);
     expect(comets.visible[slot]).toBeGreaterThan(0);
@@ -174,12 +174,12 @@ describe("shooting stars", () => {
     const comets = createComets(made);
     run(comets, 20, true);
     expect(comets.inFlight()).toBeGreaterThan(0);
-    comets.update(1 / 60, { motion: false, launching: true });
+    comets.update(1 / 60, false, true);
     expect(comets.inFlight()).toBe(0);
     expect(flying(comets)).toEqual([]);
     expect(flagged.size).toBe(0);
     const started = launches.length;
-    for (let frame = 0; frame < 600; frame++) comets.update(1 / 60, { motion: false, launching: true });
+    for (let frame = 0; frame < 600; frame++) comets.update(1 / 60, false, true);
     expect(launches).toHaveLength(started);
   });
 

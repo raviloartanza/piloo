@@ -14,8 +14,8 @@ export type PointerState = {
  * motion on. Touch has no trail, no push, and no pointer parallax (DESIGN.md, Effects): a touch
  * reports itself through the pointer events too, so the type is checked.
  */
-export const pointerActs = (state: { motion: boolean; fine: boolean; inside: boolean; type: string }) =>
-  state.motion && state.fine && state.inside && state.type === "mouse";
+export const pointerActs = (motion: boolean, fine: boolean, state: { inside: boolean; type: string }) =>
+  motion && fine && state.inside && state.type === "mouse";
 
 /** Follows the pointer on the window. Returns its state and the call that stops following. */
 export function trackPointer() {

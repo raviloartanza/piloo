@@ -21,7 +21,7 @@ import {
 import { motionOn, pageOpen, subscribeMotion } from "@/effects/motion-engine";
 import { atlasFont, readColours } from "./colours";
 import { createComets } from "./comets";
-import { planFrame } from "./frame-plan";
+import { createFrameLoop, planFrame, type FrameState } from "./frame-plan";
 import { damp } from "./math";
 import { createField, placeField, rescaleField, screenAt, settleField, stepField } from "./particles";
 import { pointerActs, trackPointer } from "./pointer";
@@ -39,9 +39,6 @@ import { createTrail } from "./trail";
 const OPEN_BEAT = 0.48;
 /** The pointer's parallax follows the pointer at this rate (a second). */
 const PARALLAX_RATE = 3;
-/** The longest step of one frame (s), so a stalled frame does not throw the simulation. */
-const MAX_STEP = 0.05;
-
 /** Under a hovering, fine pointer the pointer drives the background (`STACK.md`, Quality bar). */
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
 
@@ -107,12 +104,11 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   let pixelRatio = 1;
   let placed = false;
   let displaced = false;
-  let dirty = true;
-  let drawnAt = -1;
   let simTime = 0;
   let openFor = 0;
   const parallax = { x: 0, y: 0 };
-  // Read by the simulation and the comets every frame, so each is made once.
+  // Read by the loop, the simulation and the comets every frame, so each is made once.
+  const frameState: FrameState = { motion: false, dirty: true, scrollY: 0, drawnAt: -1 };
   const view = { width: 1, height: 1, parX: 0, scrollY: 0 };
   const shift = { parX: 0, parY: 0, scrollY: 0, height: 1 };
 
@@ -236,7 +232,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       rescaleField(field, width / before.width, height / before.height);
       writeDynamic();
     }
-    dirty = true;
+    redraw();
   }
 
   /** One frame of the scene's own clock; `run` is false for the still frame of motion off. */
@@ -244,7 +240,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     if (run) simTime += dt;
     uniforms.uTime.value = simTime;
     uniforms.uScroll.value = run ? scrollY : 0;
-    const acting = pointerActs({ motion: run, fine: fine.matches, inside: pointer.state.inside, type: pointer.state.type });
+    const acting = pointerActs(run, fine.matches, pointer.state);
     // The pointer's parallax follows it smoothly, and returns to centre when it does not act.
     parallax.x = damp(parallax.x, acting ? pointer.state.nx : 0, PARALLAX_RATE, dt);
     parallax.y = damp(parallax.y, acting ? pointer.state.ny : 0, PARALLAX_RATE, dt);
@@ -267,51 +263,65 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       }
       trail.clear();
     }
-    comets.update(dt, { motion: run, launching: run && !document.hidden && placed && openFor > OPEN_BEAT });
+    comets.update(dt, run, run && !document.hidden && placed && openFor > OPEN_BEAT);
     renderer.render(scene, camera);
-    dirty = false;
-    drawnAt = scrollY;
+    frameState.dirty = false;
+    frameState.drawnAt = scrollY;
   }
 
-  let last = 0;
-  function frame(time: number) {
-    const dt = Math.min(MAX_STEP, Math.max(0, (time - last) / 1000));
-    last = time;
-    const plan = planFrame({ motion: motionOn(), dirty, scrollY, drawnAt });
-    if (plan !== "idle") update(dt, plan === "run");
+  // The loop asks the browser for frames only while there is something to draw: always with motion
+  // on, and for one still frame after a scroll, a resize or a change of motion with motion off.
+  const loop = createFrameLoop(
+    { start: (frame) => renderer.setAnimationLoop(frame), stop: () => renderer.setAnimationLoop(null) },
+    () => performance.now(),
+    () => {
+      frameState.motion = motionOn();
+      frameState.scrollY = scrollY;
+      return planFrame(frameState);
+    },
+    update,
+  );
+  // Nothing is drawn before the programs have compiled and the first frame is out, nor in a hidden tab.
+  let ready = false;
+  function wake() {
+    if (ready && !document.hidden) loop.wake();
+  }
+  /** Draws the scene again, and wakes the loop if it rests. */
+  function redraw() {
+    frameState.dirty = true;
+    wake();
   }
 
   let disposed = false;
-  function resume() {
-    last = performance.now();
-    dirty = true;
-    renderer.setAnimationLoop(frame);
-  }
   function onVisibility() {
     if (document.hidden) {
       // A hidden tab draws nothing and flies nothing: no star waits to fall when it comes back.
-      renderer.setAnimationLoop(null);
+      loop.pause();
       comets.clear();
-    } else resume();
+    } else redraw();
   }
 
-  const stopMotion = subscribeMotion(() => (dirty = true));
+  const stopMotion = subscribeMotion(redraw);
   addEventListener("resize", resize);
+  addEventListener("scroll", wake, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
   resize();
   // The programs compile off the main thread where the browser can, and the canvas shows once the first frame is drawn.
   void renderer.compileAsync(scene, camera).then(() => {
     if (disposed) return;
+    ready = true;
     update(0, motionOn());
     canvas.dataset.ready = "";
-    if (!document.hidden) resume();
+    wake();
   });
 
   return () => {
     disposed = true;
-    renderer.setAnimationLoop(null);
+    ready = false;
+    loop.pause();
     stopMotion();
     removeEventListener("resize", resize);
+    removeEventListener("scroll", wake);
     document.removeEventListener("visibilitychange", onVisibility);
     pointer.stop();
     comets.clear();
