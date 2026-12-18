@@ -33,7 +33,7 @@ test.describe("with FX off", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects", "ring"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
   });
 
@@ -65,7 +65,7 @@ test.describe("under reduced motion", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects", "ring"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
   });
@@ -146,7 +146,7 @@ test.describe("with FX on", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
     const before = runs(await entrances(page));
-    expect(before).toEqual({ contacts: 0, hero: 0, projects: 0 });
+    expect(before).toEqual({ contacts: 0, hero: 0, projects: 0, ring: 0 });
 
     await openIsland(page);
     await page.getByRole("switch", { name: "FX animations" }).click();

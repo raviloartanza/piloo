@@ -1,0 +1,32 @@
+/* Line Drawing's frame form: strips exactly on the box's border, as thick as it is (`--frame-w`, 2 px unless the box says otherwise). */
+.frame-strip {
+  position: absolute;
+  z-index: 5;
+  background: var(--frame-color, var(--color-line));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.frame-strip-top {
+  inset: calc(var(--frame-w, 2px) * -1) calc(var(--frame-w, 2px) * -1) auto;
+  height: var(--frame-w, 2px);
+  transform-origin: 0 50%;
+}
+
+.frame-strip-right {
+  inset: calc(var(--frame-w, 2px) * -1) calc(var(--frame-w, 2px) * -1) calc(var(--frame-w, 2px) * -1) auto;
+  width: var(--frame-w, 2px);
+  transform-origin: 50% 0;
+}
+
+.frame-strip-bottom {
+  inset: auto calc(var(--frame-w, 2px) * -1) calc(var(--frame-w, 2px) * -1);
+  height: var(--frame-w, 2px);
+  transform-origin: 100% 50%;
+}
+
+.frame-strip-left {
+  inset: calc(var(--frame-w, 2px) * -1) auto calc(var(--frame-w, 2px) * -1) calc(var(--frame-w, 2px) * -1);
+  width: var(--frame-w, 2px);
+  transform-origin: 50% 100%;
+}
