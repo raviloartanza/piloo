@@ -43,7 +43,7 @@ export type Ring = {
  */
 export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean }): Ring {
   const region = host.querySelector<HTMLElement>("[data-ring]")!;
-  const stage = region.querySelector<HTMLElement>("[data-stage]")!;
+  const stage = region.querySelector<HTMLElement>("[data-ring-stage]")!;
   const reel = region.querySelector<HTMLElement>("[data-reel]")!;
   const track = region.querySelector<HTMLElement>("[data-track]")!;
   const slots = [...track.querySelectorAll<HTMLElement>("[data-slot]")];

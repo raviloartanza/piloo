@@ -65,7 +65,7 @@ describe("Projects as the server renders it", () => {
   });
 
   it("has a scroller a keyboard can reach", () => {
-    const stage = /<div\b[^>]*data-stage[^>]*>/.exec(markup)![0];
+    const stage = /<div\b[^>]*data-ring-stage[^>]*>/.exec(markup)![0];
     expect(attribute(stage, "tabindex")).toBe("0");
   });
 });

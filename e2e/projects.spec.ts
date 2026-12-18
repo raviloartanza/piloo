@@ -1,15 +1,19 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { entrances, expect, recordEntrances, scrollGently, storeFx, test } from "./support";
+import { entrances, expect, openIsland, placeHeading, recordEntrances, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // Projects as a ring of ten slots (DESIGN.md, Effects, Ring Carousel 3D). The ring is reached
 // through its DOM, never through a global.
 
 const NAME = "Piloo, opens piloo.site in a new tab";
 const ring = (page: Page) => page.locator("[data-ring]");
-const stage = (page: Page) => page.locator("[data-stage]");
+const stage = (page: Page) => page.locator("[data-ring-stage]");
 const link = (page: Page) => page.getByRole("link", { name: NAME });
 const counter = (page: Page) => page.locator("[data-counter]");
 const settled = (page: Page) => expect(page.locator("[data-projects]")).toHaveAttribute("data-entrance", "done");
+
+/** Scrolls, without animation, so that the Projects section's top is the top of the view: the page puts the hero above it. */
+const showRing = (page: Page) =>
+  page.evaluate(() => scrollTo({ top: document.getElementById("projects")!.getBoundingClientRect().top + scrollY, behavior: "instant" }));
 
 /** A stand-in for the site the card opens, so the test needs no network. */
 async function stubSite(context: BrowserContext) {
@@ -63,6 +67,8 @@ async function tap(page: Page, point: { x: number; y: number }, touch: boolean) 
 test.describe("with motion on", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
+    await whenSettled(page);
+    await showRing(page);
     await settled(page);
   });
 
@@ -292,25 +298,31 @@ test.describe("entrance", () => {
   test("plays when the ring comes into view and each time it comes back", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    await settled(page);
-    expect((await entrances(page)).ring).toEqual(["run", "done"]);
+    await whenSettled(page);
+    // The hero fills the first screen: the ring waits at its start state.
+    expect((await entrances(page)).ring ?? []).toEqual([]);
 
-    // Wholly out of view below: back at its hidden start state, then it plays again on the way up.
+    // Down: it plays once its top has come up to 88% of the view.
+    await placeHeading(page, "projects", "top", 0.95);
+    await page.waitForTimeout(300);
+    await scrollGently(page, 0.7);
+    await expect.poll(async () => (await entrances(page)).ring).toEqual(["run", "done"]);
+    // It ends with nothing left of its start state on the cards.
+    await expect(page.locator(".frame-strip")).toHaveCount(0);
+    expect(await page.locator("[data-slot]").first().evaluate((e) => getComputedStyle(e.querySelector(".card")!).opacity)).toBe("1");
+
+    // Wholly out of view below: back at its start state, and it plays again on the way up.
     await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     await expect.poll(async () => (await entrances(page)).ring.at(-1)).toBe("wait");
     await page.waitForTimeout(300);
-    // Up to just above the ring's bottom edge, then on in gentle steps: it plays at 12% of the view.
     await page.evaluate(() => {
       const { bottom } = document.querySelector("[data-projects]")!.getBoundingClientRect();
       scrollBy({ top: bottom + innerHeight * 0.1, behavior: "instant" });
     });
     await page.waitForTimeout(300);
     await scrollGently(page, -0.4);
-    await expect.poll(async () => (await entrances(page)).ring.filter((s) => s === "run").length).toBe(2);
+    await expect.poll(async () => (await entrances(page)).ring.filter((state) => state === "run").length).toBe(2);
     await expect.poll(async () => (await entrances(page)).ring.at(-1)).toBe("done");
-    // It ends with nothing left of its start state on the cards.
-    await expect(page.locator(".frame-strip")).toHaveCount(0);
-    expect(await page.locator("[data-slot]").first().evaluate((e) => getComputedStyle(e.querySelector(".card")!).opacity)).toBe("1");
   });
 });
 
@@ -325,11 +337,13 @@ test.describe("when FX is switched", () => {
     await rest(page);
 
     const fxSwitch = page.getByRole("switch", { name: "FX animations" });
+    await openIsland(page);
     await fxSwitch.click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expect(ring(page)).toHaveAttribute("data-ring", "flat");
     await expect(counter(page)).toHaveText("03 / 10");
 
+    await openIsland(page);
     await fxSwitch.click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
     await expect(ring(page)).toHaveAttribute("data-ring", "3d");
@@ -394,6 +408,7 @@ test.describe("without the page's own motion", () => {
         await setup(page);
         await page.goto("/");
         await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+        await showRing(page);
         await expect(ring(page)).toHaveAttribute("data-ring", "flat");
         await expect(counter(page)).toHaveText("01 / 10");
 
