@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import { FX_KEY, LOADER_KEY } from "../src/effects/pre-paint.ts";
 
 export { expect };
@@ -20,17 +20,23 @@ export const test = base.extend<{ loader: "skip" | "run"; webgl: "off" | "on" }>
     if (loader === "skip") {
       await context.addInitScript((key) => sessionStorage.setItem(key, "seen"), LOADER_KEY);
     }
-    if (webgl === "off") {
-      await context.addInitScript(() => {
-        const getContext = HTMLCanvasElement.prototype.getContext as (...args: unknown[]) => unknown;
-        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-          return type.includes("webgl") ? null : getContext.call(this, type, ...rest);
-        } as typeof HTMLCanvasElement.prototype.getContext;
-      });
-    }
+    if (webgl === "off") await withoutWebgl(context);
     await provide(context);
   },
 });
+
+/**
+ * Makes every canvas of the context refuse WebGL. `test` does it for its own context; a test that
+ * opens a context of its own with `browser.newContext` calls it, or the background draws behind
+ * whatever the test measures.
+ */
+export const withoutWebgl = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext as (...args: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.includes("webgl") ? null : getContext.call(this, type, ...rest);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
 
 /** The `data-entrance` states each unit went through, in order, by unit name: `wait`, `run`, `done`. */
 export type Entrances = Record<string, string[]>;
