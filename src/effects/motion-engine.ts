@@ -169,8 +169,8 @@ export type SetupArgs = {
 };
 
 // While the loader runs, the root carries `data-loader` (set by `pre-paint.ts`) and the page behind
-// it is closed: no setup starts, so no entrance plays unseen. The loader opens the page when the
-// visitor launches it, or when motion goes off or an uncaught error shows every final state.
+// it is closed: no setup starts, so no entrance plays unseen. The loader opens the page when its film
+// ends, or when motion goes off, an uncaught error, or the failsafe shows every final state.
 
 /** Whether the page is open: the loader is not running, or was never due. */
 export const pageOpen = () => !root().hasAttribute("data-loader");
