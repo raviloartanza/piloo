@@ -22,21 +22,33 @@ const RINGS = [
 ];
 const SPLASH_COUNT = 11;
 const GRAVITY = 9;
+/** The camera's first zoom: the film opens on it, and the droplet is sized on the cell it becomes at this zoom. */
+export const ZOOM_OPEN = 1.75;
+/** The rebound after the squash, in seconds: the blob's width swings `hertz` times a second, and the swing dies away over `decay`. */
+const REBOUND = { decay: 0.18, hertz: 2.8 };
+/** The camera's kick on the hit, in seconds: it lasts `end`, and its push, its lift, and its sideways shake each swing at their own rate and die away over their own `decay`. */
+const KICK = { end: 0.72, zoom: { decay: 0.12, hertz: 3 }, lift: { decay: 0.09, hertz: 6 }, shake: { decay: 0.1, hertz: 7 } };
+/** The ripples' ground: its density rises over `rise` seconds after the hit, and falls away from `fadeFrom` over `fadeDuration`. */
+const RIPPLE_GROUND = { rise: 0.2, fadeFrom: 1.8, fadeDuration: 0.65 };
+/** The splash droplets leave `SPLASH_LAG` seconds after the hit, each up to `SPLASH_SPREAD` seconds later, and stay one cell wide for `SPLASH_LANDED` seconds once they have landed. */
+const SPLASH_LAG = 0.03;
+const SPLASH_SPREAD = 0.03;
+const SPLASH_LANDED = 0.06;
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
-/** The droplet's width: 0.46 of the cell it becomes (the cell at the camera's first zoom of 1.75). */
-const dropWidth = (layout: Layout) => 0.46 * 1.75 * layout.C;
+/** The droplet's width: 0.46 of the cell it becomes (the cell at the camera's first zoom). */
+const dropWidth = (layout: Layout) => 0.46 * ZOOM_OPEN * layout.C;
 /** The ground the droplet lands on. */
 const groundY = (layout: Layout) => layout.cy + 0.28 * dropWidth(layout);
 /** The width of the blob after the squash: 1.8, then a taller rebound, then round. */
-const spring = (tau: number) => 1 + 0.8 * Math.exp(-tau / 0.18) * Math.cos(2 * Math.PI * 2.8 * tau);
+const spring = (tau: number) => 1 + 0.8 * Math.exp(-tau / REBOUND.decay) * Math.cos(2 * Math.PI * REBOUND.hertz * tau);
 
 type Drop = { cx: number; cy: number; w: number; h: number; tear: number; u: number; mode: "hang" | "fall" | "land"; v?: number };
 
 /** The droplet at time `t` (before the camera), or null when it is not on screen. */
 function dropShape(t: number, layout: Layout): Drop | null {
   const D = dropWidth(layout);
-  const cell = 1.75 * layout.C;
+  const cell = ZOOM_OPEN * layout.C;
   const ground = groundY(layout);
   if (t < DROP.hang || t >= DROP.swellTo) return null;
   if (t < DROP.fall) {
@@ -94,11 +106,11 @@ function camera(t: number, layout: Layout) {
   if (t >= DROP.fall && t < DROP.hit) {
     const f = (t - DROP.fall) / (DROP.hit - DROP.fall);
     z = 1 + 0.05 * f * f;
-  } else if (t >= DROP.hit && t < DROP.hit + 0.72) {
+  } else if (t >= DROP.hit && t < DROP.hit + KICK.end) {
     const tau = t - DROP.hit;
-    z = 1 + 0.05 * Math.exp(-tau / 0.12) * Math.cos(2 * Math.PI * 3 * tau);
-    dy = Math.round(-0.012 * layout.Hd * Math.exp(-tau / 0.09) * Math.cos(2 * Math.PI * 6 * tau));
-    dx = Math.round(0.004 * layout.Wd * Math.exp(-tau / 0.1) * Math.sin(2 * Math.PI * 7 * tau));
+    z = 1 + 0.05 * Math.exp(-tau / KICK.zoom.decay) * Math.cos(2 * Math.PI * KICK.zoom.hertz * tau);
+    dy = Math.round(-0.012 * layout.Hd * Math.exp(-tau / KICK.lift.decay) * Math.cos(2 * Math.PI * KICK.lift.hertz * tau));
+    dx = Math.round(0.004 * layout.Wd * Math.exp(-tau / KICK.shake.decay) * Math.sin(2 * Math.PI * KICK.shake.hertz * tau));
   }
   return { z, dx, dy };
 }
@@ -136,7 +148,9 @@ function ripples(g: CanvasRenderingContext2D, layout: Layout, t: number, cam: Re
   const base = Math.min(layout.Wd, layout.Hd * 1.1) * (layout.portrait ? 1.3 : 1.1);
   const rMax = 0.56 * base;
   const sigma = 3.2 * cell;
-  const density0 = 0.15 * smooth(clamp(tau / 0.2, 0, 1)) * (1 - smooth(clamp((t - 1.8) / 0.65, 0, 1)));
+  const rise = smooth(clamp(tau / RIPPLE_GROUND.rise, 0, 1));
+  const fade = smooth(clamp((t - RIPPLE_GROUND.fadeFrom) / RIPPLE_GROUND.fadeDuration, 0, 1));
+  const density0 = 0.15 * rise * (1 - fade);
   const rings = RINGS.flatMap((ring) => {
     const f = (tau - ring.delay) / ring.duration;
     if (f <= 0 || f >= 1) return [];
@@ -193,12 +207,12 @@ const SPLASH = Array.from({ length: SPLASH_COUNT }, (_, k) => ({
   vy: 2.3 + 2 * hash(k * 7 + 2),
   x0: (hash(k * 7 + 3) - 0.5) * 0.7,
   size: 2 + Math.floor(hash(k * 7 + 4) * 2),
-  delay: 0.03 * hash(k * 7 + 5),
+  delay: SPLASH_SPREAD * hash(k * 7 + 5),
 }));
 
 /** Pixel droplets thrown up by the impact, in arcs under gravity; each lands in the ground and is gone. */
 function splash(g: CanvasRenderingContext2D, layout: Layout, t: number, cam: ReturnType<typeof camera>) {
-  const tau = t - DROP.hit - 0.03;
+  const tau = t - DROP.hit - SPLASH_LAG;
   if (tau <= 0) return;
   const D = dropWidth(layout);
   const cell = ditherCell(layout);
@@ -207,7 +221,7 @@ function splash(g: CanvasRenderingContext2D, layout: Layout, t: number, cam: Ret
   for (const p of SPLASH) {
     const tt = tau - p.delay;
     const life = (2 * p.vy) / GRAVITY;
-    if (tt <= 0 || tt >= life + 0.06) continue;
+    if (tt <= 0 || tt >= life + SPLASH_LANDED) continue;
     const x = layout.cx + (p.x0 + p.vx * Math.min(tt, life)) * D;
     const y = ground - Math.max(0, p.vy * tt - 0.5 * GRAVITY * tt * tt) * D;
     const size = cell * (tt > life ? 1 : p.size);

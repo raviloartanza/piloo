@@ -1,5 +1,5 @@
 import { gsap } from "gsap";
-import { DROP, OPENING_END, drawOpening } from "./loader-drop";
+import { DROP, OPENING_END, ZOOM_OPEN, drawOpening } from "./loader-drop";
 import { createText, cutPoly, drawCursor, ditherRing, line, type CursorKind, type Point } from "./loader-editor";
 import { GROUND, Ground, ditherMask } from "./loader-ground";
 import { clamp, ditherCell, ez, lerp, type Layout } from "./loader-layout";
@@ -38,6 +38,30 @@ const T = {
   /** The whole logo's opacity falls to 0 as one piece. */
   fade: [6.65, 7.45],
 };
+
+/**
+ * The camera's moves (`DESIGN.md`, Motion Logo Loader, Camera), in seconds: when each starts, how long
+ * it takes, and where it ends. The zoom runs 1.75 to 2.0 to 1.4 to 1 and the roll tilts at most
+ * 0.052 rad (3 degrees); the focus (`fx`, `fy`) is the point of the logo's 1600 by 1600 plane held
+ * at the screen's centre.
+ */
+const ZOOM = { open: ZOOM_OPEN, punch: 2.0, group: 1.4, settle: 1 };
+const ROLL = 0.052;
+const CAMERA = {
+  panToCopy: { at: 1.95, duration: 0.45, z: 1.7, fx: 800 },
+  panToLeft: { at: 2.4, duration: 0.7, z: 1.5, fx: 600 },
+  punchIn: { at: 3.22, duration: 0.3, z: ZOOM.punch, fx: 250 },
+  tiltIn: { at: 3.58, duration: 0.3, r: -ROLL },
+  tiltOut: { at: 3.9, duration: 0.9, r: 0 },
+  pullBack: { at: 3.72, duration: 0.78, z: ZOOM.group, fx: 800, fy: 800 },
+  settle: { at: 5.3, duration: 0.5, z: ZOOM.settle },
+};
+/** The focus the film opens on. */
+const FOCUS_OPEN = { fx: 600, fy: 1000 };
+/** The dither field under the work: it starts at `at`, takes `density` seconds to show, and spreads to its reach over `reach` seconds. */
+const FIELD = { at: 2.2, density: 0.3, reach: 1.7 };
+/** A copy fades in over `appear` seconds as it is made, and turns from Red to White over `recolor`, `recolorDelay` after it lands. */
+const COPY = { appear: 0.09, recolor: 0.35, recolorDelay: 0.04 };
 
 type Window = readonly [number, number];
 
@@ -105,7 +129,7 @@ export function newFilmState(): FilmState {
       pieces[id].oy = SLOT[drag.parents[k]][1] - SLOT[id][1];
     });
   }
-  return { camera: { z: 1.75, r: 0, fx: 600, fy: 1000, fd: 0, fr: 0, lo: 1 }, pieces };
+  return { camera: { z: ZOOM.open, r: 0, ...FOCUS_OPEN, fd: 0, fr: 0, lo: 1 }, pieces };
 }
 
 /**
@@ -120,25 +144,26 @@ export function buildFilm(timeline: gsap.core.Timeline, { camera, pieces }: Film
   timeline.set(pieces[SEED], { a: 1 }, T.swellTo);
   for (const drag of DRAGS) {
     for (const id of drag.ids) {
-      to(pieces[id], { a: 1, duration: 0.09, ease: "sine.out" }, drag.from);
+      to(pieces[id], { a: 1, duration: COPY.appear, ease: "sine.out" }, drag.from);
       to(pieces[id], { ox: 0, oy: 0, duration: drag.to - drag.from, ease: drag.ease }, drag.from);
-      to(pieces[id], { c: 1, duration: 0.35, ease: "sine.inOut" }, drag.to + 0.04);
+      to(pieces[id], { c: 1, duration: COPY.recolor, ease: "sine.inOut" }, drag.to + COPY.recolorDelay);
     }
   }
   for (const pen of PEN) timeline.set(pieces[pen.piece], { cut: 1 }, pen.cut);
 
   // The camera follows the work: a pan to the first copy, to the left side, a punch in for the first cut with one 3 degree tilt, a pull back for the group move, a settle on the mark.
-  to(camera, { z: 1.7, fx: 800, duration: 0.45, ease: "sine.inOut" }, 1.95);
-  to(camera, { z: 1.5, fx: 600, duration: 0.7, ease: "sine.inOut" }, 2.4);
-  to(camera, { z: 2.0, fx: 250, duration: 0.3, ease: "expo.out" }, 3.22);
-  to(camera, { r: -0.052, duration: 0.3, ease: "expo.out" }, 3.58);
-  to(camera, { r: 0, duration: 0.9, ease: "sine.inOut" }, 3.9);
-  to(camera, { z: 1.4, fx: 800, fy: 800, duration: 0.78, ease: "power2.inOut" }, 3.72);
-  to(camera, { z: 1, duration: 0.5, ease: "power3.out" }, 5.3);
+  const move = ({ at, ...vars }: { at: number } & gsap.TweenVars) => to(camera, vars, at);
+  move({ ...CAMERA.panToCopy, ease: "sine.inOut" });
+  move({ ...CAMERA.panToLeft, ease: "sine.inOut" });
+  move({ ...CAMERA.punchIn, ease: "expo.out" });
+  move({ ...CAMERA.tiltIn, ease: "expo.out" });
+  move({ ...CAMERA.tiltOut, ease: "sine.inOut" });
+  move({ ...CAMERA.pullBack, ease: "power2.inOut" });
+  move({ ...CAMERA.settle, ease: "power3.out" });
 
   // The ground: a calm dither field spreads from the cell as the camera pulls back, and sinks to plain Black once the logo is complete, so the hold and the fade run on it.
-  to(camera, { fd: GROUND.density, duration: 0.3, ease: "sine.inOut" }, 2.2);
-  to(camera, { fr: GROUND.reach, duration: 1.7, ease: "power2.out" }, 2.2);
+  to(camera, { fd: GROUND.density, duration: FIELD.density, ease: "sine.inOut" }, FIELD.at);
+  to(camera, { fr: GROUND.reach, duration: FIELD.reach, ease: "power2.out" }, FIELD.at);
   to(camera, { fd: 0, duration: T.sink[1] - T.sink[0], ease: "sine.inOut" }, T.sink[0]);
 
   // The exit, on plain Black: after the hold the whole logo's opacity falls to 0, and the film ends on empty Black.

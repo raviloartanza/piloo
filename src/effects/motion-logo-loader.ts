@@ -141,6 +141,8 @@ export function setupMotionLogoLoader(host: HTMLElement) {
         stop();
         behind.forEach((element) => ((element as HTMLElement).inert = false));
         // Interrupted, not finished: the loader waits again, and the next setup runs it from the start.
+        // Without the state the unit holds, `dispose` would reset it, and a reset opens the page.
+        delete host.dataset.entrance;
         unit.dispose();
       };
     },

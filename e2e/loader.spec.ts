@@ -131,6 +131,71 @@ test.describe("the film", () => {
     await advance(page, 0.5);
     await pageIsClosed(page);
   });
+
+  test("starts over, with the page still shut, when its setup is cleaned up and runs again", async ({ page }) => {
+    // React's Strict Mode runs a setup, its cleanup, and the setup again in development, and the
+    // production build never does. GSAP runs a setup's cleanup and the setup again when a media
+    // query of its context changes, so the test makes the no-preference query go false and true
+    // again, through the one `matchMedia` call GSAP reads it with.
+    await page.addInitScript(() => {
+      const calm = "(prefers-reduced-motion: no-preference)";
+      const real = window.matchMedia.bind(window);
+      const forced: { calm: boolean | null; onChange: (() => void) | null } = { calm: null, onChange: null };
+      Object.assign(window, { forced });
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        if (query !== calm) return list;
+        return new Proxy(list, {
+          get(target, key) {
+            if (key === "matches" && forced.calm !== null) return forced.calm;
+            const value = Reflect.get(target, key, target);
+            if ((key === "addListener" || key === "addEventListener") && typeof value === "function") {
+              return (...args: unknown[]) => {
+                const listener = args.find((argument) => typeof argument === "function");
+                forced.onChange = listener as () => void;
+                return value.apply(target, args);
+              };
+            }
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      };
+    });
+    const change = (calm: boolean | null) =>
+      page.evaluate((value) => {
+        const forced = (window as unknown as { forced: { calm: boolean | null; onChange: () => void } }).forced;
+        forced.calm = value;
+        forced.onChange();
+      }, calm);
+
+    await begin(page);
+    await advance(page, 3);
+    const bar = page.locator("[data-loader-progress]");
+    expect(Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThan(30);
+
+    // The cleanup runs. It is not the end of the film, so the page does not open.
+    await change(false);
+    await pageIsClosed(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-motion", "off");
+    // GSAP lets a few milliseconds pass between two changes.
+    await advance(page, 0.1);
+
+    // The setup runs again: the film is back at its first frame, and the page is still shut behind it.
+    await change(null);
+    await expect(bar).toHaveAttribute("aria-valuenow", "0");
+    await pageIsClosed(page);
+    await expect(loader(page)).toBeVisible();
+    await expect(page.locator("header")).toHaveJSProperty("inert", true);
+    expect(await seen(page)).toBeNull();
+
+    // It plays through again: the page opens 7.8 s after the restart, not before.
+    await advance(page, 7.5);
+    await pageIsClosed(page);
+    await advance(page, 0.5);
+    await pageIsOpen(page);
+    expect(await seen(page)).toBe("seen");
+    await expect(page.locator("header")).not.toHaveJSProperty("inert", true);
+  });
 });
 
 test.describe("tab sessions", () => {
