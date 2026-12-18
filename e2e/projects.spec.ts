@@ -161,8 +161,8 @@ test.describe("keyboard", () => {
     await expect(counter(page)).toHaveText("10 / 10");
     await link(page).focus();
     await expect(counter(page)).toHaveText("01 / 10");
-    await rest(page);
-    expect(await page.locator("[data-slot]").first().evaluate((e) => getComputedStyle(e).transform)).toBe("none");
+    // It comes to rest on the slot itself, flat.
+    await expect.poll(() => page.locator("[data-slot]").first().evaluate((e) => getComputedStyle(e).transform)).toBe("none");
   });
 });
 
@@ -194,6 +194,29 @@ test.describe("pointer", () => {
     await expect(counter(page)).toHaveText("01 / 10");
     await rest(page);
     expect(opened()).toBe(0);
+  });
+
+  test("turns with a swipe and rests on a slot, and a swipe that starts on the front card opens nothing", async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name === "laptop", "a swipe is the touch screens'");
+    await stubSite(context);
+    const opened = countTabs(context);
+    const unit = await step(page);
+    const cdp = await context.newCDPSession(page);
+    const box = (await stage(page).boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    // A finger drawn to the left from the middle of the front card, past half a slot, turns the ring forward.
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - (i * 0.7 * unit) / 12, y }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const resting = await rest(page);
+    expect(resting % unit).toBeLessThan(1.5);
+    await expect(counter(page)).not.toHaveText("01 / 10");
+    expect(opened()).toBe(0);
+    expect(page.url()).toContain("127.0.0.1");
   });
 
   test("throws the ring with a mouse drag, rests on a slot, and opens nothing", async ({ page, context }, testInfo) => {
@@ -288,6 +311,33 @@ test.describe("entrance", () => {
     // It ends with nothing left of its start state on the cards.
     await expect(page.locator(".frame-strip")).toHaveCount(0);
     expect(await page.locator("[data-slot]").first().evaluate((e) => getComputedStyle(e.querySelector(".card")!).opacity)).toBe("1");
+  });
+});
+
+test.describe("when FX is switched", () => {
+  test("turns into the plain row when FX goes off, and back into the ring when it comes on, where it stood", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await stage(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(counter(page)).toHaveText("03 / 10");
+    await rest(page);
+
+    const fxSwitch = page.getByRole("switch", { name: "FX animations" });
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    await expect(ring(page)).toHaveAttribute("data-ring", "flat");
+    await expect(counter(page)).toHaveText("03 / 10");
+
+    await fxSwitch.click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+    await expect(ring(page)).toHaveAttribute("data-ring", "3d");
+    await expect(counter(page)).toHaveText("03 / 10");
+    await stage(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(counter(page)).toHaveText("04 / 10");
+    expect(errors).toEqual([]);
   });
 });
 

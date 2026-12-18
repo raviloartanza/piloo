@@ -89,7 +89,7 @@ export function Projects() {
             ))}
           </div>
         </div>
-        <div data-ring role="region" aria-roledescription="carousel" aria-label="Projects" className="ring-region">
+        <div data-ring="" role="region" aria-roledescription="carousel" aria-label="Projects" className="ring-region">
           <div data-stage tabIndex={0} role="group" aria-label="Projects. Swipe, drag, or use the arrow keys." className="ring-stage">
             <div data-reel className="ring-reel">
               <div className="ring-scene">

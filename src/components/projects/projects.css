@@ -1,11 +1,5 @@
 /* ---- Projects: the counter, the tick bar, and the ring (DESIGN.md, Interface Components and Effects) ---- */
 
-/* Content holds the section's height now, not a screen of placeholder. */
-#projects.section {
-  min-height: 0;
-  padding-bottom: 24px;
-}
-
 /* The counter and the tick bar sit directly under the heading, 20 px above the ring. */
 .ring-foot {
   display: flex;

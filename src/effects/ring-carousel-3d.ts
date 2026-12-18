@@ -153,19 +153,28 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   let drag: { id: number; x0: number; left0: number; moved: boolean; lastX: number; lastT: number; v: number } | null = null;
   let glide: Glide | null = null;
   let justDragged = false;
-  let checked = Number.NaN;
+  // Set when the ring has stood still between two slots for one look; the next look that finds it
+  // still (no scroll in between) takes it that nothing is going to finish the turn.
+  let stood = false;
   const recentre = () => {
     if (drag || glide || touching) return;
-    if (Math.abs(position() - Math.round(position())) > AT_REST) {
-      // Native snapping is still on its way. When it has not moved the ring since the last look it has
-      // given up (a focus scrolled the card into view and stopped between two slots): finish the turn.
-      if (position() === checked) stage.scrollTo({ left: Math.round(position()) * step, behavior: behavior(true) });
-      checked = position();
+    const aimed = goal !== null && Math.abs(position() - goal) > AT_REST;
+    if (aimed || Math.abs(position() - Math.round(position())) > AT_REST) {
+      // Native snapping, or a keyboard move, is still on its way. If the ring has stood still for two
+      // looks it has stopped short (a focus scrolled the card into view and left it between two slots):
+      // finish the move it was making, or the turn to the nearest slot.
+      if (stood) {
+        stage.scrollTo({ left: (aimed ? goal! : Math.round(position())) * step, behavior: "instant" });
+        stood = false;
+      } else stood = true;
       recentreTimer = window.setTimeout(recentre, RECENTRE_AFTER);
       return;
     }
-    checked = Number.NaN;
+    stood = false;
     const rest = Math.round(position());
+    // A few pixels short of the slot (an interrupted glide leaves that): the front card is not flat
+    // until it is exact, so the last of the way is made at once.
+    if (Math.abs(stage.scrollLeft - rest * step) >= 0.5) stage.scrollLeft = rest * step;
     const shift = rest < n ? n : rest >= 2 * n ? -n : 0;
     if (shift) {
       stage.scrollLeft += shift * step;
@@ -179,6 +188,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
 
   let frame = 0;
   const onScroll = () => {
+    stood = false;
     if (goal !== null && Math.abs(position() - goal) < 0.01) goal = null;
     if (!frame) {
       frame = requestAnimationFrame(() => {
@@ -367,7 +377,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       reel.style.removeProperty("width");
       track.style.removeProperty("--x0");
       delete stage.dataset.dragging;
-      delete region.dataset.ring;
+      region.dataset.ring = "";
       for (const slot of slots) {
         for (const name of ["transform", "z-index"]) slot.style.removeProperty(name);
         slot.removeAttribute("data-far");
