@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { LOADER_KEY } from "../src/effects/pre-paint.ts";
-import { entrances, expect, recordEntrances, scrollGently, storeFx, test } from "./support";
+import { entrances, expect, recordEntrances, scrollGently, storeFx, test, withoutWebgl } from "./support";
 
 // The hero (DESIGN.md, Typography, Interface Components, Effects, Motion). The entrance's timing is
 // read from its timeline in a unit test, never sampled here (CLAUDE.md, Timing in tests); these tests
@@ -183,6 +183,7 @@ test.describe("the entrance", () => {
     for (const deviceScaleFactor of [1, 1.25, 1.5]) {
       const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, deviceScaleFactor });
       await context.addInitScript((key) => sessionStorage.setItem(key, "seen"), LOADER_KEY);
+      await withoutWebgl(context);
       const page = await context.newPage();
       await page.goto("/");
       await settled(page);

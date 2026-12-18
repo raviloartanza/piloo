@@ -21,6 +21,8 @@ const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=()"
 export default function nextConfig(phase: string): NextConfig {
   return {
     output: "standalone",
+    // TOOLKIT.md, Three.js: the package ships ES modules for the bundler to compile with the app.
+    transpilePackages: ["three"],
     // The agent files `next dev` writes are documents, and a reminder to upgrade could stop a build.
     agentRules: false,
     experimental: { agentUpgrade: false },
