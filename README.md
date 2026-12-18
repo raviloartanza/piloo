@@ -4,7 +4,7 @@
 
 ## About
 
-Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the applications they have built, their skills, and how to reach them for custom application work. It is the main application of the workspace, served at the domain itself, and the hub that leads to every other application at `<app>.piloo.site`. It is built for prospective clients and hiring managers, and it aims to be an experience worth coming back to: a terminal loader, a living pixel background, and a resident cat.
+Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the applications they have built, and how to reach them for custom application work. It is the main application of the workspace, served at the domain itself, and the hub that leads to every other application at `<app>.piloo.site`. It is built for prospective clients and hiring managers, and it aims to be an experience worth coming back to: a loader film that builds the logo, a header that reshapes itself like an island, a living pixel background, and a resident cat.
 
 ## Install
 
@@ -14,7 +14,7 @@ Node.js on its active LTS line, the version named in `engines.node` of `package.
 
 Production: https://piloo.site
 
-Open the site, then click, tap, or press Enter on `ready to launch.` when the loader finishes. Use the navigation (01 Projects, 02 Skills, 03 Contacts) or scroll. Drag or swipe the Projects carousel; select a skill card to turn it over. The FX switch in the header turns animations off and on.
+Open the site; the page opens by itself when the loader finishes. Use the navigation in the island at the top (hover it on a laptop to open it: 01 Projects, 02 Contacts) or scroll. Drag or swipe the ring of projects, or use the arrow keys; click the front card to open that application in a new tab. The FX switch in the island turns animations off and on.
 
 ## Documentation
 
