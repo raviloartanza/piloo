@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./support";
+import { expect, islandAtRest, storeFx, test, whenSettled } from "./support";
 import { siteVersion } from "../scripts/site-version.ts";
 
 const description =
@@ -87,9 +87,23 @@ test("knows the version of the site", async ({ page }) => {
 });
 
 // An empty page paints nothing, and Lighthouse then reports no First or Largest Contentful Paint
-// at all, so `test:perf` could not pass. The logo of the island is always painted, from the first frame.
-test("paints the logo of the island on the dark page", async ({ page }) => {
+// at all, so `test:perf` could not pass. With FX off the logo of the island is painted from the
+// first frame; with FX on the island arrives out of its droplet (the droplet's canvas and the
+// loader are what paint first), and the logo is whole once it has.
+test("paints the logo of the island on the dark page from the first frame with FX off", async ({ page }) => {
+  await storeFx(page, "off");
   await page.goto("/");
+
+  const logo = page.locator("header img");
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect(await logo.evaluate((img) => getComputedStyle(img.closest("header a")!).opacity)).toBe("1");
+});
+
+test("paints the logo of the island on the dark page once the island has arrived", async ({ page }) => {
+  await page.goto("/");
+  await whenSettled(page);
+  await islandAtRest(page);
 
   const logo = page.locator("header img");
   await expect(logo).toBeVisible();

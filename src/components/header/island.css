@@ -1,0 +1,673 @@
+/* The island (GLOSSARY.md): the header. Imported by `header.tsx`. */
+
+/*
+ * One floating box at the top centre. Its shape is a pixel-stepped rectangle: three layers share one
+ * stepped-corner polygon (three steps of --u): the offset shadow (--sh, Line dim, no blur), the
+ * border, and the fill, which is inset by the border and clips everything inside it. The script
+ * sets its width, height, and top on springs, and --u and --sh from the device pixel ratio, so the
+ * steps, the border, and the shadow are whole device pixels. --hc is the height inside the border;
+ * the contents centre on it, so they follow the island while it grows. With no script it is the
+ * full header.
+ */
+.island {
+  --u: 2px;
+  --b: var(--u);
+  --sh: 3px;
+  --top: 12px;
+  --wf: 640px;
+  --hf: 56px;
+  --hc: 52px;
+  /* 1 while the island has just taken over from the droplet (White), 0 once its fill is Black (the script turns it). */
+  --seed: 0;
+  --bdc: color-mix(in oklch, var(--color-white) calc(var(--seed) * 100%), var(--color-line));
+  --fillc: color-mix(in oklch, var(--color-white) calc(var(--seed) * 100%), var(--color-black));
+  --pc: polygon(0 calc(var(--u) * 3), var(--u) calc(var(--u) * 3), var(--u) calc(var(--u) * 2), calc(var(--u) * 2) calc(var(--u) * 2), calc(var(--u) * 2) var(--u), calc(var(--u) * 3) var(--u), calc(var(--u) * 3) 0, calc(100% - calc(var(--u) * 3)) 0, calc(100% - calc(var(--u) * 3)) var(--u), calc(100% - calc(var(--u) * 2)) var(--u), calc(100% - calc(var(--u) * 2)) calc(var(--u) * 2), calc(100% - var(--u)) calc(var(--u) * 2), calc(100% - var(--u)) calc(var(--u) * 3), 100% calc(var(--u) * 3), 100% calc(100% - calc(var(--u) * 3)), calc(100% - var(--u)) calc(100% - calc(var(--u) * 3)), calc(100% - var(--u)) calc(100% - calc(var(--u) * 2)), calc(100% - calc(var(--u) * 2)) calc(100% - calc(var(--u) * 2)), calc(100% - calc(var(--u) * 2)) calc(100% - var(--u)), calc(100% - calc(var(--u) * 3)) calc(100% - var(--u)), calc(100% - calc(var(--u) * 3)) 100%, calc(var(--u) * 3) 100%, calc(var(--u) * 3) calc(100% - var(--u)), calc(var(--u) * 2) calc(100% - var(--u)), calc(var(--u) * 2) calc(100% - calc(var(--u) * 2)), var(--u) calc(100% - calc(var(--u) * 2)), var(--u) calc(100% - calc(var(--u) * 3)), 0 calc(100% - calc(var(--u) * 3)));
+  --pci: polygon(0 calc(var(--u) * 2), var(--u) calc(var(--u) * 2), var(--u) var(--u), calc(var(--u) * 2) var(--u), calc(var(--u) * 2) 0, calc(100% - calc(var(--u) * 2)) 0, calc(100% - calc(var(--u) * 2)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(var(--u) * 2), 100% calc(var(--u) * 2), 100% calc(100% - calc(var(--u) * 2)), calc(100% - var(--u)) calc(100% - calc(var(--u) * 2)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - calc(var(--u) * 2)) calc(100% - var(--u)), calc(100% - calc(var(--u) * 2)) 100%, calc(var(--u) * 2) 100%, calc(var(--u) * 2) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - calc(var(--u) * 2)), 0 calc(100% - calc(var(--u) * 2)));
+  position: fixed;
+  z-index: 50;
+  top: var(--top);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: var(--wf);
+  height: var(--hf);
+  font: 400 13px/1 var(--font-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The hit area reaches 10 px beyond the island, so a pointer that wobbles at its edge neither flickers it open nor shuts it. */
+.island::before {
+  content: "";
+  position: absolute;
+  inset: -10px -14px;
+}
+
+.island-shadow,
+.island-border {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--pc);
+  pointer-events: none;
+}
+
+.island-shadow {
+  background: var(--color-line-dim);
+  translate: var(--sh) var(--sh);
+}
+
+.island-border {
+  background: var(--bdc);
+}
+
+.island-fill {
+  position: absolute;
+  inset: var(--b);
+  clip-path: var(--pci);
+  background: var(--fillc);
+}
+
+.island-fill > * {
+  position: absolute;
+  margin: 0;
+}
+
+/* The soft field behind the contents: one canvas pixel per cell, scaled up crisp, centred on the island, which clips it to its own width. */
+.island-field {
+  left: 50%;
+  top: 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The entrance droplet's canvas: under the island (z-index 50), over the page, from the top edge. */
+.island-drop {
+  position: fixed;
+  z-index: 49;
+  left: 50%;
+  top: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.island-drop[hidden] {
+  display: none;
+}
+
+/*
+ * Hidden from the moment the page opens until its entrance has handed over to it (`data-in`), with
+ * motion on. While the loader plays it is painted behind the cover, which hides it from the visitor
+ * and leaves the page its first and largest paint (the cover is a canvas, which neither counts
+ * for); the cover goes in the same frame that this rule starts. A script that never measures the
+ * island (`data-ready`) shows it after 3 s, whole.
+ */
+html[data-motion="on"]:not([data-loader]) .island:not([data-in]) {
+  visibility: hidden;
+}
+
+html[data-motion="on"] .island:not([data-ready]) {
+  animation: island-show 0.01s 3s forwards;
+}
+
+@keyframes island-show {
+  to {
+    visibility: visible;
+  }
+}
+
+/* The scroll-progress line: 2 px on the bottom border row, in whole 4 px cells (the script scales it from its left edge). */
+.island-progress {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.island-progress i {
+  display: block;
+  height: 2px;
+  width: 100%;
+  background: var(--color-red);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/*
+ * The logo is 16 px, so its 4 x 4 cells are 4 px and stay whole device pixels at 100%, 125%, 150%,
+ * and 200%; it is the largest size that keeps 12 px from the island's top and bottom edges in the
+ * 44 px mini island. The wordmark's capitals are 10 px (62.5% of the logo). The brand is one link in
+ * every state, 14 px from the island's left edge.
+ */
+.brand {
+  /* Above the stage, which spans the whole island and would otherwise take the clicks meant for the logo. */
+  z-index: 3;
+  left: calc(14px + var(--bx, 0px));
+  top: calc(var(--hc) / 2 - 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 16px;
+  text-transform: none;
+}
+
+.brand img {
+  width: 16px;
+  height: 16px;
+}
+
+/* Antonio 700 sets the wordmark; 0.859375 is its cap height as a share of its size. */
+.wordmark {
+  position: relative;
+  pointer-events: none;
+  font: 700 calc(10px / 0.859375) / 1 var(--font-wordmark);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The mini island's label: the section's number in Red text, a digit roll in each cell, and its name. Shown only when the script runs. */
+.island-mini {
+  display: none;
+  left: 54px;
+  top: calc(var(--hc) / 2 - 8px);
+  height: 16px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--color-ink-dim);
+}
+
+html[data-motion] .island-mini {
+  display: flex;
+}
+
+.island-number {
+  display: inline-flex;
+  color: var(--color-red-text);
+}
+
+.digit {
+  position: relative;
+  display: block;
+  height: 16px;
+  overflow: hidden;
+}
+
+.digit > span {
+  display: block;
+  height: 16px;
+}
+
+.digit > span + span {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.island-name {
+  display: inline-block;
+  text-align: left;
+}
+
+.scramble-out {
+  white-space: pre;
+}
+
+/* The navigation sits at the island's centre, in a stage that keeps its size and place while the island grows round it; the Sliding Highlight is laid in it. */
+.island-stage {
+  left: 50%;
+  top: calc(var(--hc) / 2 - 16px);
+  width: calc(var(--wf) - 4px);
+  height: 32px;
+  margin-left: calc((var(--wf) - 4px) / -2);
+}
+
+/* --ny: the Sliding Highlight puts the text's baseline on a whole device pixel. */
+.island-nav {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  gap: 16px;
+  translate: -50% calc(-50% + var(--ny, 0px));
+}
+
+/* Each item has 8 px of room each side for the highlight block; the gap between two texts is still 32 px. */
+.island-nav a {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  color: var(--color-ink-dim);
+}
+
+.nav-number {
+  color: var(--color-red-text);
+}
+
+.nav-label {
+  display: inline-block;
+  color: var(--color-ink-dim);
+  transition: color 0.15s ease-out;
+}
+
+.island-nav a:hover .nav-label,
+.island-nav a:focus-visible .nav-label {
+  color: var(--color-white);
+}
+
+html[data-motion="off"] .nav-label {
+  transition: none;
+}
+
+/*
+ * The Sliding Highlight: one solid Red block behind the item of the section in view, moved by
+ * translateX and scaleX only. The navigation's own text is always painted in its own colours and
+ * never depends on a clip or on transparent text to be seen. The text on the block is a second,
+ * aria-hidden copy of the navigation in Black, in a layer over it: a Red fill, clipped to exactly
+ * the block's rectangle, so it can only add dark text where the block is.
+ */
+.highlight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 1px;
+  height: 100%;
+  background: var(--color-red);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.highlight.running {
+  will-change: transform;
+}
+
+.highlight-copy {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--color-red);
+  visibility: hidden;
+  clip-path: inset(0 100% 0 0);
+}
+
+.highlight-copy .nav-number,
+.highlight-copy .nav-label,
+.highlight-copy a {
+  color: var(--color-black);
+}
+
+/* The keyboard focus ring, drawn again above the block. */
+.highlight-copy a.focus {
+  outline: 2px solid var(--color-orange);
+  outline-offset: -2px;
+}
+
+.baseline {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
+/* The PO's time in Jakarta follows the island's right edge; the script moves it left of the FX switch as the island opens. */
+.clock {
+  right: 14px;
+  top: calc(var(--hc) / 2 - 8px);
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
+
+.clock-colon {
+  display: inline-block;
+  animation: blink 1s steps(1) infinite;
+}
+
+html[data-motion="off"] .clock-colon {
+  animation: none;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Without script the clock has no time to show, and the switch nothing to switch. */
+html:not([data-motion]) .clock,
+html:not([data-motion]) .fx-switch {
+  display: none;
+}
+
+/* The live line: what an activity says, in place of the mini label (laptop), or under the row (tablet and phone). Shown only when the script runs. */
+.island-live {
+  display: none;
+  left: 54px;
+  top: calc(var(--hc) / 2 - 8px);
+  height: 16px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--color-white);
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-motion] .island-live {
+  display: flex;
+}
+
+.live-arrow {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  color: var(--color-orange);
+}
+
+.island-live:not([data-icon]) .live-arrow {
+  display: none;
+}
+
+.island-tools {
+  right: 8px;
+  top: calc(var(--hc) / 2 - 16px);
+  display: flex;
+  align-items: center;
+}
+
+.island :is(a, button):focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+/*
+ * The FX switch: the label FX and a pixel switch, a track of 22 x 10 px with a 6 px square knob, in
+ * the island's own font and size. Red with the knob on the right when animations are on, an outline
+ * with the knob on the left when they are off. The button keeps a 32 px tall target (44 px on touch).
+ * The state is the root's, set before first paint, so no switch flashes the wrong way.
+ */
+.fx-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding-inline: 3px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  color: var(--color-ink-dim);
+  transition: color 0.15s ease-out;
+}
+
+.fx-label {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+}
+
+.fx-switch:hover,
+.fx-switch:focus-visible {
+  color: var(--color-white);
+}
+
+.fx-switch[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.fx-track {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 10px;
+  /* Ink mute, not Line: a control's outline needs 3:1 against the page (Line is 2.1:1, Ink mute 6.2:1). */
+  box-shadow: inset 0 0 0 1px var(--color-ink-mute);
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+}
+
+.fx-knob {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  background: var(--color-ink-mute);
+  transition:
+    translate 0.2s cubic-bezier(0.2, 0.75, 0.1, 1),
+    background-color 0.2s ease-out;
+}
+
+.fx-switch:hover .fx-track,
+.fx-switch:focus-visible .fx-track {
+  box-shadow: inset 0 0 0 1px var(--color-red);
+}
+
+html[data-motion="on"] .fx-track {
+  background: var(--color-red);
+  box-shadow: inset 0 0 0 1px var(--color-red);
+}
+
+html[data-motion="on"] .fx-knob {
+  translate: 12px 0;
+  background: var(--color-black);
+}
+
+.fx-switch:active .fx-knob {
+  scale: 0.85;
+}
+
+.fx-switch[aria-disabled="true"]:active .fx-knob {
+  scale: 1;
+}
+
+/*
+ * A tablet or a phone (below 1024 px, or a coarse pointer): the island stays full. Its width is the
+ * window's less 16 px (at most 640 px) and its row is 56 px; the contents are one row of a grid with
+ * 44 px targets. The clock shows from 900 px and the wordmark from 480 px.
+ */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  .island {
+    --top: 8px;
+    --hf: 56px;
+    width: min(calc(100% - 16px), 640px);
+    font-size: 12px;
+  }
+
+  .island::before {
+    display: none;
+  }
+
+  .island-fill {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 52px auto;
+    align-items: center;
+    column-gap: 2px;
+    padding-inline: 6px 4px;
+  }
+
+  .island-fill > * {
+    position: relative;
+    z-index: 1;
+    inset: auto;
+  }
+
+  .island-fill > .island-field {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: 6px;
+    gap: 8px;
+  }
+
+  .island-mini,
+  html[data-motion] .island-mini {
+    display: none;
+  }
+
+  .island-stage {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin: 0;
+    height: 44px;
+  }
+
+  .island-nav {
+    gap: 4px;
+  }
+
+  .island-nav a {
+    height: 44px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .clock {
+    grid-column: 3;
+    grid-row: 1;
+    padding-inline: 4px;
+  }
+
+  .island-tools {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  /* A live activity extends the island downward by one slim line, then retracts. */
+  .island-live {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: stretch;
+    justify-content: center;
+    height: auto;
+    border-top: 2px solid var(--color-line-dim);
+    font-size: 11px;
+  }
+
+  .fx-switch {
+    height: 44px;
+    min-width: 44px;
+    padding: 0 8px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .clock {
+    display: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .island {
+    font-size: 11px;
+  }
+
+  .island-nav a {
+    padding: 0 8px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .brand .wordmark {
+    display: none;
+  }
+
+  .brand {
+    padding-inline: 2px;
+  }
+}
+
+/*
+ * On a laptop with the script running, the island rests as the mini island from the first paint, so
+ * the page never shows it full and then collapses it: the same values the script writes, until it
+ * has measured the island (`data-ready`). A script that never runs shows the full header after 3 s.
+ */
+@media (min-width: 1024px) and (not (pointer: coarse)) {
+  html[data-motion] .island:not([data-ready]) {
+    --hc: 40px;
+    width: 272px;
+    height: 44px;
+    animation: island-full 0.01s 3s forwards;
+  }
+
+  html[data-motion] .island:not([data-ready]) .wordmark {
+    opacity: 0;
+    transform: translateX(-6px);
+    animation: island-wordmark 0.01s 3s forwards;
+  }
+
+  /* Hidden, they are out of the keyboard's reach too, until the script has measured the island or the 3 s have passed. */
+  html[data-motion] .island:not([data-ready]) :is(.island-stage, .island-tools) {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    animation: island-part 0.01s 3s forwards;
+  }
+
+  html[data-motion] .island:not([data-ready]) .island-mini {
+    animation: island-mini 0.01s 3s forwards;
+  }
+}
+
+@keyframes island-full {
+  to {
+    --hc: 52px;
+    width: 640px;
+    height: 56px;
+    visibility: visible;
+  }
+}
+
+@keyframes island-wordmark {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes island-part {
+  to {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
+}
+
+@keyframes island-mini {
+  to {
+    opacity: 0;
+  }
+}
