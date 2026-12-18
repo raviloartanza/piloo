@@ -18,13 +18,15 @@ export function FxSwitch() {
       aria-checked={fx && !reduced}
       aria-disabled={reduced}
       aria-label="FX animations"
-      title={reduced ? "Animations are off in your system settings." : undefined}
+      title={reduced ? "Animations are off, set by your system. Cannot be turned on here." : "Animations on/off"}
       className="fx-switch"
       onClick={() => {
         if (!reduced) setFx(!fx);
       }}
     >
-      <span>FX</span>
+      <span data-scramble className="fx-label">
+        FX
+      </span>
       <span data-fx-track aria-hidden="true" className="fx-track">
         <i className="fx-knob" />
       </span>

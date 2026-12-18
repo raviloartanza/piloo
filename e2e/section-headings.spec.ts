@@ -1,17 +1,16 @@
 import type { Page } from "@playwright/test";
-import { entrances, expect, placeHeading, recordEntrances, scrollByViewport, scrollGently, test, titleOpacity } from "./support";
+import { entrances, expect, placeHeading, recordEntrances, scrollGently, test, titleOpacity, whenSettled } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },
-  { id: "skills", title: "Skills", number: "02" },
-  { id: "contacts", title: "Contacts", number: "03" },
+  { id: "contacts", title: "Contacts", number: "02" },
 ] as const;
 
 const scrollHeadingTo = (page: Page, id: string, ratio: number) => placeHeading(page, id, "top", ratio);
 
 const unitStates = async (page: Page, id: string) => (await entrances(page))[id] ?? [];
 
-test("has the Projects, Skills, and Contacts sections, each under its numbered heading", async ({ page }) => {
+test("has the Projects and Contacts sections after the hero, each under its numbered heading", async ({ page }) => {
   await page.goto("/");
   for (const { id, title, number } of sections) {
     const section = page.locator(`main > section#${id}`);
@@ -21,6 +20,9 @@ test("has the Projects, Skills, and Contacts sections, each under its numbered h
     // The number is real text next to the heading.
     await expect(section.locator("[data-block-reveal]")).toContainText(number);
   }
+  // The hero is the first place of the page, and the island's "00 Home".
+  await expect(page.locator("main > section").first()).toHaveAttribute("id", "top");
+  await expect(page.locator("main > section")).toHaveCount(3);
   await expect(page.locator("main")).toHaveAttribute("id", "main");
   await expect(page.locator("main")).toHaveAttribute("tabindex", "-1");
 });
@@ -52,21 +54,21 @@ test.describe("Block Reveal", () => {
   test("plays for each heading, when its top reaches 88% of the viewport, with the number counting up", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    // Projects is in view when the page opens, so it plays at once.
-    await expect.poll(() => unitStates(page, "projects")).toEqual(["run", "done"]);
+    await whenSettled(page);
+    // The hero fills the first screen, so nothing has played.
+    expect(await unitStates(page, "projects")).toEqual([]);
 
-    // Skills waits while its top is below 88% of the viewport.
-    expect(await unitStates(page, "skills")).toEqual([]);
-    await scrollHeadingTo(page, "skills", 0.92);
+    // Projects waits while its top is below 88% of the viewport.
+    await scrollHeadingTo(page, "projects", 0.92);
     await page.waitForTimeout(500);
-    expect(await unitStates(page, "skills")).toEqual([]);
-    expect(await page.locator("#skills-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    expect(await unitStates(page, "projects")).toEqual([]);
+    expect(await page.locator("#projects-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
 
     // At 88% it plays: the Red block covers the heading and goes, and the number counts.
     await page.evaluate(() => {
       const numbers: string[] = [];
-      const bar = document.querySelector("#skills [data-block]")!;
-      const count = document.querySelector("#skills [data-count]")!;
+      const bar = document.querySelector("#projects [data-block]")!;
+      const count = document.querySelector("#projects [data-count]")!;
       let blockSeen = false;
       const watch = () => {
         blockSeen ||= getComputedStyle(bar).visibility === "visible" && new DOMMatrix(getComputedStyle(bar).transform).a > 0.5;
@@ -77,19 +79,19 @@ test.describe("Block Reveal", () => {
       Object.assign(window, { __watch: () => ({ numbers, blockSeen }) });
     });
     await scrollGently(page, 0.08);
-    await expect.poll(() => unitStates(page, "skills")).toEqual(["run", "done"]);
+    await expect.poll(() => unitStates(page, "projects")).toEqual(["run", "done"]);
     const seen = await page.evaluate(() => (window as unknown as { __watch: () => { numbers: string[]; blockSeen: boolean } }).__watch());
     expect(seen.blockSeen).toBe(true);
     expect(seen.numbers).toContain("00");
-    expect(seen.numbers.at(-1)).toBe("02");
-    expect(await page.locator("#skills-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-    expect(await page.locator("#skills [data-block]").evaluate((e) => getComputedStyle(e).visibility)).toBe("hidden");
+    expect(seen.numbers.at(-1)).toBe("01");
+    expect(await page.locator("#projects-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    expect(await page.locator("#projects [data-block]").evaluate((e) => getComputedStyle(e).visibility)).toBe("hidden");
   });
 
   test("takes about 0.8 s: the block grows over 0.36 s and retracts over 0.46 s", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    await expect.poll(() => unitStates(page, "projects")).toEqual(["run", "done"]);
+    await whenSettled(page);
     await scrollHeadingTo(page, "contacts", 0.95);
     await page.waitForTimeout(300);
     const started = await page.evaluate(() => {
@@ -113,19 +115,19 @@ test.describe("Block Reveal", () => {
   test("shows the final state of a heading scrolled past quickly", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    await expect.poll(() => unitStates(page, "projects")).toEqual(["run", "done"]);
+    await whenSettled(page);
     await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     // Contacts is in view at the end of the jump: its final state, with no entrance played.
     await expect.poll(() => unitStates(page, "contacts")).toEqual(["done"]);
     expect(await titleOpacity(page, "contacts")).toBe("1");
-    await expect(page.locator("#contacts [data-count]")).toHaveText("03");
-    // Skills was passed and is wholly out of view: back at its start state, never played.
-    await expect.poll(() => titleOpacity(page, "skills")).toBe("0");
-    expect((await unitStates(page, "skills")).includes("run")).toBe(false);
+    await expect(page.locator("#contacts [data-count]")).toHaveText("02");
+    // Projects was passed and is wholly out of view: at its start state, never played.
+    await expect.poll(() => titleOpacity(page, "projects")).toBe("0");
+    expect((await unitStates(page, "projects")).includes("run")).toBe(false);
     // And a jump back to it shows it whole, again without playing.
-    await scrollByViewport(page, -1);
-    await expect.poll(() => unitStates(page, "skills")).toEqual(["done"]);
-    expect(await titleOpacity(page, "skills")).toBe("1");
+    await placeHeading(page, "projects", "top", 0.5);
+    await expect.poll(() => unitStates(page, "projects")).toEqual(["done"]);
+    expect(await titleOpacity(page, "projects")).toBe("1");
   });
 
   test("fetches the scroll plugin only once the first screen has played and the visitor scrolls", async ({ page }) => {
@@ -135,7 +137,7 @@ test.describe("Block Reveal", () => {
       if ((await response.text()).includes("scrollerProxy")) plugin.push(response.url());
     });
     await page.goto("/");
-    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
+    await whenSettled(page);
     expect(plugin).toEqual([]);
     await page.evaluate(() => scrollBy({ top: 40, behavior: "instant" }));
     await expect.poll(() => plugin.length).toBe(1);
@@ -150,7 +152,7 @@ test.describe("Block Reveal", () => {
       else await route.fulfill({ response, body });
     });
     await page.goto("/");
-    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
+    await whenSettled(page);
     await page.evaluate(() => scrollBy({ top: 40, behavior: "instant" }));
     for (const { id, number } of sections) {
       await expect(page.locator(`#${id} [data-block-reveal]`)).toHaveAttribute("data-entrance", "done");

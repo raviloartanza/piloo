@@ -53,9 +53,37 @@ export async function storeFx(page: Page, value: string) {
   );
 }
 
-/** The page has hydrated and its motion engine has set the header up. */
+/** The page has hydrated: its motion engine runs and the island has measured itself. */
 export async function whenSettled(page: Page) {
-  await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
+  await expect(page.locator("html")).toHaveAttribute("data-engine", "");
+  await expect(page.locator("header")).toHaveAttribute("data-ready", "");
+}
+
+/**
+ * The island's box once it holds still: two reads 100 ms apart that agree. The island is on springs
+ * and overshoots, so one read in the middle of a morph says nothing.
+ */
+export async function islandAtRest(page: Page) {
+  const read = () => rect(page, "header");
+  let before = await read();
+  for (let tries = 0; tries < 50; tries++) {
+    await page.waitForTimeout(100);
+    const now = await read();
+    if (now.width === before.width && now.height === before.height && now.y === before.y) return now;
+    before = now;
+  }
+  throw new Error("the island never held still");
+}
+
+/**
+ * Opens the island and waits until it is full and at rest. A laptop rests as the mini island and a
+ * hover opens it; a tablet and a phone are always full, and the hover changes nothing there.
+ */
+export async function openIsland(page: Page) {
+  await whenSettled(page);
+  await page.mouse.move(page.viewportSize()!.width / 2, 30);
+  await expect(page.locator("header")).toHaveAttribute("data-state", "full");
+  return islandAtRest(page);
 }
 
 export const rect = (page: Page, selector: string) =>

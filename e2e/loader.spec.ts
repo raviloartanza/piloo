@@ -86,7 +86,6 @@ test.describe("the film", () => {
     await advance(page, 3);
     await expect(page.locator("header")).toHaveJSProperty("inert", true);
     await expect(page.locator("main")).toHaveJSProperty("inert", true);
-    await expect(page.locator("header")).not.toHaveAttribute("data-entrance", /.*/);
     await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 900);
@@ -107,8 +106,8 @@ test.describe("the film", () => {
     await expect(page.locator("main")).not.toHaveJSProperty("inert", true);
     await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
     await advance(page, 2);
-    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
-    expect(await page.locator("#projects-title").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    // The island is set up once the page has opened, and not before.
+    await expect(page.locator("header")).toHaveAttribute("data-ready", "");
   });
 
   test("ends on empty Black, in the Black of DESIGN.md", async ({ page }) => {
