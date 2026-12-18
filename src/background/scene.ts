@@ -18,7 +18,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { motionOn, pageOpen, subscribeMotion } from "@/effects/motion-engine";
+import { motionOn, riftBegun, subscribeMotion } from "@/effects/motion-engine";
 import { atlasFont, readColours } from "./colours";
 import { createComets } from "./comets";
 import { createFrameLoop, planFrame, type FrameState } from "./frame-plan";
@@ -26,6 +26,7 @@ import { damp } from "./math";
 import { createField, placeField, rescaleField, screenAt, settleField, stepField } from "./particles";
 import { pointerActs, trackPointer } from "./pointer";
 import { budget } from "./quality";
+import { settleScene } from "./scene-ready";
 import { FAR_OPACITY, MID_OPACITY, RAMP, TRAIL_OPACITY } from "./settings";
 import { POINTS_FRAGMENT, POINTS_VERTEX, QUAD_FRAGMENT, QUAD_VERTEX } from "./shaders";
 import { createTrail } from "./trail";
@@ -35,8 +36,8 @@ import { createTrail } from "./trail";
 // the floating particles, which the pointer pushes away, and from which shooting stars are born.
 // Every layer shifts with scroll and pointer by its own depth.
 
-/** Seconds the page has been open before the first shooting star may start. */
-const OPEN_BEAT = 0.48;
+/** Seconds after the rift's first block (or after the scene starts, where there is no rift) before the first shooting star may start. */
+const FIRST_STAR = 0.48;
 /** The pointer's parallax follows the pointer at this rate (a second). */
 const PARALLAX_RATE = 3;
 /** Under a hovering, fine pointer the pointer drives the background (`STACK.md`, Quality bar). */
@@ -105,7 +106,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   let placed = false;
   let displaced = false;
   let simTime = 0;
-  let openFor = 0;
+  let sinceRift = 0;
   const parallax = { x: 0, y: 0 };
   // Read by the loop, the simulation and the comets every frame, so each is made once.
   const frameState: FrameState = { motion: false, dirty: true, scrollY: 0, drawnAt: -1 };
@@ -246,7 +247,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     parallax.y = damp(parallax.y, acting ? pointer.state.ny : 0, PARALLAX_RATE, dt);
     uniforms.uPar.value.set(run ? parallax.x : 0, run ? parallax.y : 0);
     if (run) {
-      openFor = pageOpen() ? openFor + dt : 0;
+      sinceRift = riftBegun() ? sinceRift + dt : 0;
       view.width = width;
       view.height = height;
       view.parX = parallax.x;
@@ -263,7 +264,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       }
       trail.clear();
     }
-    comets.update(dt, run, run && !document.hidden && placed && openFor > OPEN_BEAT);
+    comets.update(dt, run, run && !document.hidden && placed && sinceRift > FIRST_STAR);
     renderer.render(scene, camera);
     frameState.dirty = false;
     frameState.drawnAt = scrollY;
@@ -312,6 +313,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     ready = true;
     update(0, motionOn());
     canvas.dataset.ready = "";
+    settleScene();
     wake();
   });
 
