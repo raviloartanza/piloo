@@ -332,7 +332,7 @@ test.describe("the page without WebGL", () => {
     expect((await Promise.all(scripts)).filter((text) => text.includes("WebGLRenderer"))).toEqual([]);
     expect(errors).toEqual([]);
     // The page itself is whole.
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Projects", exact: true })).toBeVisible();
   });
 });
 

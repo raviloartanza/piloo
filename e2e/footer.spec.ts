@@ -16,7 +16,7 @@ const labels = (links: Locator) =>
     }),
   );
 const column = (page: Page, title: string) =>
-  footer(page).locator("[data-footer-column]").filter({ has: page.getByRole("heading", { name: title, level: 4 }) });
+  footer(page).locator("[data-footer-column]").filter({ has: page.getByRole("heading", { name: title, level: 4, exact: true }) });
 
 /** Scrolls, without animation, so that the footer's top sits at `ratio` of the viewport's height. */
 const placeFooter = (page: Page, ratio: number) =>
