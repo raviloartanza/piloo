@@ -91,7 +91,7 @@ test.describe("the background with WebGL", () => {
 
     const timing = await page.evaluate((url) => {
       const fetched = performance.getEntriesByType("resource").find((entry) => entry.name === url)!;
-      const paint = performance.getEntriesByName("first-paint")[0];
+      const paint = performance.getEntriesByName("first-contentful-paint")[0];
       return { fetchedAt: fetched.startTime, paintedAt: paint.startTime };
     }, scene[0].url);
     // The server's HTML never names it: the page asks for it itself.

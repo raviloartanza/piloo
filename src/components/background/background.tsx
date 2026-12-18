@@ -3,29 +3,45 @@
 import { useEffect, useRef } from "react";
 import { createContext } from "@/background/context";
 
+/** Calls `done` once the browser has painted the page's first content; returns the call that cancels. */
+function whenPainted(done: () => void) {
+  const painted = () => performance.getEntriesByName("first-contentful-paint").length > 0;
+  // A browser that does not report paints is not waited for.
+  if (painted() || !PerformanceObserver.supportedEntryTypes?.includes("paint")) {
+    done();
+    return () => {};
+  }
+  const observer = new PerformanceObserver(() => {
+    if (!painted()) return;
+    observer.disconnect();
+    done();
+  });
+  observer.observe({ type: "paint", buffered: true });
+  return () => observer.disconnect();
+}
+
 /**
- * Calls `run` after the page's load, once two frames have been drawn, so the first paint is behind
- * it, and at an idle moment; returns the call that cancels.
+ * Calls `run` after the page's load and first paint, at an idle moment; returns the call that
+ * cancels. A tab opened in the background has not painted, so it waits until it is shown.
  */
 function afterFirstPaint(run: () => void) {
   // Safari has no `requestIdleCallback`.
   const idle = "requestIdleCallback" in window;
-  let frame = 0;
   let handle = 0;
   let cancelled = false;
+  let stopWaiting = () => {};
   const whenIdle = () => {
-    handle = idle ? requestIdleCallback(run, { timeout: 2000 }) : window.setTimeout(run, 200);
+    if (!cancelled) handle = idle ? requestIdleCallback(run, { timeout: 2000 }) : window.setTimeout(run, 200);
   };
   const go = () => {
-    if (cancelled) return;
-    frame = requestAnimationFrame(() => (frame = requestAnimationFrame(whenIdle)));
+    if (!cancelled) stopWaiting = whenPainted(whenIdle);
   };
   if (document.readyState === "complete") go();
   else addEventListener("load", go, { once: true });
   return () => {
     cancelled = true;
     removeEventListener("load", go);
-    cancelAnimationFrame(frame);
+    stopWaiting();
     if (idle) cancelIdleCallback(handle);
     else clearTimeout(handle);
   };
