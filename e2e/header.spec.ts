@@ -522,6 +522,40 @@ async function expectWholeShell(page: Page) {
   await expect(page.locator("header [data-mini]")).toBeHidden();
 }
 
+test("keeps the navigation and the FX switch out of the keyboard's reach until the island is measured, and shows them after 3 s if it never is", async ({ page }, testInfo) => {
+  test.skip(!isLaptop(testInfo.project.name), "only a laptop starts as the mini island, before its script runs");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(island(page)).toBeVisible();
+  await expect(island(page)).not.toHaveAttribute("data-ready", /.*/);
+
+  const controls = island(page).locator("[data-stage] a, [data-tools] button");
+  expect(await controls.count()).toBe(3);
+  /** Whether each control takes focus when asked to. */
+  const focusable = () =>
+    controls.evaluateAll((elements) =>
+      elements.map((element) => {
+        (element as HTMLElement).focus();
+        return document.activeElement === element;
+      }),
+    );
+  expect(await focusable()).toEqual([false, false, false]);
+  for (let press = 0; press < 4; press++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("[data-stage], [data-tools]")), `Tab ${press + 1}`).toBe(false);
+  }
+
+  // A script that never comes: the full header shows at 3 s, and its controls take the keyboard.
+  await expect(controls.first()).toHaveCSS("visibility", "visible", { timeout: 6000 });
+  expect(await focusable()).toEqual([true, true, true]);
+  release();
+});
+
 test.describe("when the page's scripts fail to load", () => {
   test("shows the full island and the two headings, as with no script", async ({ page }) => {
     await page.route("**/_next/static/**/*.js", (route) => route.abort());
@@ -538,6 +572,34 @@ test.describe("without JavaScript", () => {
     await page.goto("/");
     await expectWholeShell(page);
   });
+});
+
+test("draws the scroll progress by scaling a line as wide as the island, to whole cells of 4 px", async ({ page }) => {
+  await page.goto("/");
+  await whenSettled(page);
+  const line = page.locator("[data-progress]");
+  const read = () =>
+    line.evaluate((element) => ({
+      shown: element.getBoundingClientRect().width,
+      laidOut: (element as HTMLElement).offsetWidth,
+      full: element.parentElement!.getBoundingClientRect().width,
+      width: (element as HTMLElement).style.width,
+      transform: getComputedStyle(element).transform,
+    }));
+  expect((await read()).shown).toBe(0);
+
+  await page.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+  await expect.poll(async () => (await read()).shown).toBeGreaterThan(0);
+  const middle = await read();
+  // The line keeps the island's inner width and is scaled: no width is ever written to it.
+  expect(middle.width).toBe("");
+  expect(Math.abs(middle.laidOut - middle.full)).toBeLessThanOrEqual(0.5);
+  expect(middle.transform).toMatch(/^matrix\(/);
+  expect(middle.shown % 4).toBeCloseTo(0, 3);
+  expect(middle.shown / middle.full).toBeCloseTo(0.5, 1);
+
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => Math.abs((await read()).shown - (await read()).full)).toBeLessThanOrEqual(2.001);
 });
 
 test("keeps the page from shifting while it loads: cumulative layout shift below 0.05", async ({ page }) => {

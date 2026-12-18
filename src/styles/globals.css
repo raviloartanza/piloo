@@ -154,7 +154,7 @@ html[data-motion="on"] {
   margin: 0;
 }
 
-/* The scroll-progress line: 2 px on the bottom border row, in whole 4 px cells (the script sets its width). */
+/* The scroll-progress line: 2 px on the bottom border row, in whole 4 px cells (the script scales it from its left edge). */
 .island-progress {
   position: absolute;
   left: 8px;
@@ -167,8 +167,10 @@ html[data-motion="on"] {
 .island-progress i {
   display: block;
   height: 2px;
-  width: 0;
+  width: 100%;
   background: var(--color-red);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
 }
 
 /*
@@ -618,9 +620,11 @@ html[data-motion="on"] .fx-knob {
     animation: island-wordmark 0.01s 3s forwards;
   }
 
+  /* Hidden, they are out of the keyboard's reach too, until the script has measured the island or the 3 s have passed. */
   html[data-motion] .island:not([data-ready]) :is(.island-stage, .island-tools) {
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
     animation: island-part 0.01s 3s forwards;
   }
 
@@ -648,6 +652,7 @@ html[data-motion="on"] .fx-knob {
   to {
     opacity: 1;
     pointer-events: auto;
+    visibility: visible;
   }
 }
 

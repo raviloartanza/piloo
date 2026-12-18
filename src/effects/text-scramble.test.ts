@@ -1,66 +1,81 @@
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import { describe, expect, it } from "vitest";
-import { frameText, scheduleFor } from "./text-scramble";
+import { gsap } from "./motion-engine";
+import { GLYPHS, HOVER_DURATION, SECTION_DURATION, scrambleTween, SHUFFLE_SHARE } from "./text-scramble";
 
-/** A repeatable stand-in for `Math.random`. */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
+// The motion engine registers the plugin in a browser; GSAP registers none without a window, unless
+// the plugin says it may run headless, as it may here, on a stand-in for an element.
+gsap.registerPlugin({ ...ScrambleTextPlugin, headless: true });
+
+/** What the plugin reads and writes of an element: its text, and its markup (it writes that). */
+function fakeElement(text: string) {
+  return { nodeType: 1, textContent: text, innerHTML: text };
 }
 
-describe("a label scrambling", () => {
-  const text = "Projects";
-  const plan = scheduleFor(text.length, 420, seeded(1));
+/** A tween held at rest, so a test sets its progress and reads what the plugin wrote. */
+function held(from: string, to: string, duration = SECTION_DURATION) {
+  const element = fakeElement(from);
+  const tween = gsap.to(element, { ...scrambleTween(to, duration), paused: true });
+  return { element, tween };
+}
 
-  it("plans every character to start in the first 40% of the time and to be done inside it", () => {
-    for (let at = 0; at < text.length; at++) {
-      expect(plan.start[at]).toBeGreaterThanOrEqual(0);
-      expect(plan.start[at]).toBeLessThan(420 * 0.4);
-      expect(plan.end[at]).toBeGreaterThan(plan.start[at]);
-      expect(plan.end[at]).toBeLessThan(420);
+describe("the scramble's settings", () => {
+  it("takes the time the design gives: 0.42 s for the section name, 0.48 s for a label on hover", () => {
+    expect(scrambleTween("Projects", SECTION_DURATION).duration).toBe(0.42);
+    expect(scrambleTween("Projects", HOVER_DURATION).duration).toBe(0.48);
+  });
+
+  it("shuffles first, and resolves the characters within the rest of the time", () => {
+    const { duration, scrambleText } = scrambleTween("Projects", 0.5);
+    expect(scrambleText.revealDelay).toBeCloseTo(0.5 * SHUFFLE_SHARE);
+    expect(scrambleText.revealDelay).toBeGreaterThan(0);
+    expect(scrambleText.revealDelay).toBeLessThan(duration);
+  });
+
+  it("keeps the final length from the first frame, so the box keeps its size", () => {
+    expect(scrambleTween("Projects", 0.5).scrambleText.tweenLength).toBe(false);
+  });
+
+  it("draws no glyph that is markup, because the plugin writes its output as markup", () => {
+    for (const markup of ["<", ">", "&"]) expect(GLYPHS).not.toContain(markup);
+  });
+});
+
+describe("a label scrambling, run by the plugin", () => {
+  it("shows its own text at the start, and the exact final text at the end", () => {
+    const { element, tween } = held("Home", "Projects");
+    tween.progress(0);
+    expect(element.innerHTML).toBe("Home");
+    tween.progress(1);
+    expect(element.innerHTML).toBe("Projects");
+  });
+
+  it("keeps the length of the final text in every frame, and draws only glyphs of the set or its own letters", () => {
+    const { element, tween } = held("Home", "Contacts");
+    // Frames between the first one, which is the old text, and the last, which is the new one.
+    for (let progress = 0.03; progress < 1; progress += 0.05) {
+      tween.progress(progress);
+      expect(element.innerHTML, `at ${progress}`).toHaveLength("Contacts".length);
+      for (const char of element.innerHTML) expect(GLYPHS + "Contacts", `at ${progress}`).toContain(char);
     }
   });
 
-  it("keeps the length of the text in every frame, so the box keeps its size", () => {
-    const random = seeded(2);
-    const last: (string | null)[] = new Array(text.length).fill(null);
-    for (let elapsed = 0; elapsed <= 420; elapsed += 16) {
-      expect(frameText(text, elapsed, plan, last, random).text).toHaveLength(text.length);
+  it("resolves from the left, one character after another, and never takes a resolved one back", () => {
+    const { element, tween } = held("Home", "Contacts");
+    let resolved = 0;
+    for (let progress = 0; progress <= 1; progress += 0.02) {
+      tween.progress(progress);
+      let now = 0;
+      while (now < "Contacts".length && element.innerHTML[now] === "Contacts"[now]) now++;
+      expect(now, `at ${progress}`).toBeGreaterThanOrEqual(resolved);
+      resolved = now;
     }
+    expect(resolved).toBe("Contacts".length);
   });
 
-  it("shows the exact final text once every character has resolved, and says it is done", () => {
-    const last: (string | null)[] = new Array(text.length).fill(null);
-    expect(frameText(text, 420, plan, last, seeded(3))).toEqual({ text, done: true });
-  });
-
-  it("is not done while a character is still changing, and shows other glyphs then", () => {
-    const random = seeded(4);
-    const last: (string | null)[] = new Array(text.length).fill(null);
-    const middle = frameText(text, 150, plan, last, random);
-    expect(middle.done).toBe(false);
-    expect(middle.text).not.toBe(text);
-  });
-
-  it("never changes a space", () => {
-    const spaced = "Open now";
-    const spacedPlan = scheduleFor(spaced.length, 420, seeded(5));
-    const last: (string | null)[] = new Array(spaced.length).fill(null);
-    const random = seeded(6);
-    for (let elapsed = 0; elapsed <= 420; elapsed += 20) {
-      expect(frameText(spaced, elapsed, spacedPlan, last, random).text[4]).toBe(" ");
-    }
-  });
-
-  it("draws only glyphs of the page's own set, as text", () => {
-    const last: (string | null)[] = new Array(text.length).fill(null);
-    const random = seeded(7);
-    const seen = new Set<string>();
-    for (let elapsed = 0; elapsed < 420; elapsed += 8) {
-      for (const char of frameText(text, elapsed, plan, last, random).text) seen.add(char);
-    }
-    for (const char of seen) expect(char).toMatch(/[A-Za-z0-9<>/_\-=+*#%@[\]{}$&:;]/);
+  it("is still shuffling, not yet resolving, in its first share of the time", () => {
+    const { element, tween } = held("Projects", "Projects", 1);
+    tween.progress(SHUFFLE_SHARE / 2);
+    expect(element.innerHTML).not.toBe("Projects");
   });
 });

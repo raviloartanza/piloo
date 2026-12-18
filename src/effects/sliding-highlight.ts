@@ -1,4 +1,4 @@
-import { onGrid, watchDevicePixelRatio } from "./device-pixels";
+import { onGrid, snap, watchDevicePixelRatio } from "./device-pixels";
 import { gsap, motionOn, registerSetup } from "./motion-engine";
 import { isScrambling } from "./text-scramble";
 
@@ -35,11 +35,13 @@ export const RETRACT_EASE = "power3.inOut";
 export function blockEdges(left: number, right: number, dpr: number, padX = PAD_X): [number, number] {
   const centre = (left + right) / 2;
   const wanted = (right - left + 2 * padX) * dpr;
+  const nearest = snap(right - left + 2 * padX, dpr);
   let width = 0;
   let start = 0;
   let best = Infinity;
-  for (let candidate = Math.round(wanted) - 2; candidate <= Math.round(wanted) + 2; candidate++) {
-    const at = Math.round(centre * dpr - candidate / 2);
+  for (let candidate = nearest - 2; candidate <= nearest + 2; candidate++) {
+    // The candidate is a width in device pixels: its left edge, centred on the text, on the grid.
+    const at = snap(centre - candidate / (2 * dpr), dpr);
     const score = Math.abs(2 * centre * dpr - 2 * at - candidate) + 0.12 * Math.abs(candidate - wanted);
     if (score < best) {
       best = score;
@@ -55,8 +57,8 @@ export function blockEdges(left: number, right: number, dpr: number, padX = PAD_
  * the capitals, on whole device pixels.
  */
 export function blockRows(baseline: number, capHeight: number, dpr: number, height = BLOCK_HEIGHT) {
-  const rows = Math.round(height * dpr);
-  const top = Math.round((onGrid(baseline, dpr) - capHeight / 2) * dpr - rows / 2);
+  const rows = snap(height, dpr);
+  const top = snap(onGrid(baseline, dpr) - capHeight / 2 - rows / (2 * dpr), dpr);
   return { top: top / dpr, height: rows / dpr };
 }
 
@@ -107,10 +109,13 @@ export function setupSlidingHighlight(stage: HTMLElement): SlidingHighlight {
   stage.append(layer);
 
   // The copy follows what the real text shows (Text Scramble changes a label letter by letter) and
-  // which link has the keyboard focus (its ring is drawn again in the layer, above the block).
+  // which link has the keyboard focus (its ring is drawn again in the layer, above the block). It
+  // takes the part's nodes, copied, never markup written as a string.
   const mirror = () =>
     parts.forEach((part, at) => {
-      if (copyParts[at].innerHTML !== part.innerHTML) copyParts[at].innerHTML = part.innerHTML;
+      if (copyParts[at].textContent !== part.textContent) {
+        copyParts[at].replaceChildren(...Array.from(part.childNodes, (node) => node.cloneNode(true)));
+      }
     });
   mirror();
   const mutations = new MutationObserver(mirror);

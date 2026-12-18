@@ -17,7 +17,7 @@ import {
 } from "./island-springs";
 import { gsap, motionOn, registerSetup } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
-import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble } from "./text-scramble";
+import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble, showScrambleText } from "./text-scramble";
 
 // Dynamic Island (TOOLKIT.md): the header, one floating box at the top centre. On a laptop it rests
 // as the mini island and opens into the full header on hover or keyboard focus; on a tablet and a
@@ -35,7 +35,7 @@ const DIGIT_TRAVEL = 16;
 const MINI_ROOM = 60 + 8 + 18 + 16;
 /** The brand's distance from the island's inside left edge, in pixels, on a laptop. */
 const BRAND_LEFT = 14;
-/** The scroll-progress line grows in whole cells of this many pixels, inset 8 px each side. */
+/** The scroll-progress line grows in whole cells of this many pixels, inset 8 px each side (`scaleX`). */
 const PROGRESS_CELL = 4;
 const PROGRESS_INSET = 16;
 /** The island on a laptop: 1024 px and wider with a fine pointer; otherwise it is a touch layout. */
@@ -78,7 +78,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   let focused = false;
   let section = 0;
   let scrolled = 0;
-  let shownCells = -1;
+  let shownScale = -1;
   let ticking = false;
   let context: gsap.Context | undefined;
   let key = "";
@@ -86,7 +86,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
 
   const nameChars = Math.max(...positions.map(({ title }) => title.length));
   const highlight = setupSlidingHighlight(stage);
-  const hover = fineQuery.matches ? setupHoverScramble(host) : () => {};
+  const hover = fineQuery.matches ? setupHoverScramble(host, () => context) : () => {};
 
   // ---- geometry: the widths that depend on text are measured, never guessed (fonts, scaling)
   function measure() {
@@ -117,8 +117,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const written = new WeakMap<HTMLElement, string>();
   function put(element: HTMLElement, { opacity, x, y }: Look) {
     const o = Math.round(opacity * 1000) / 1000;
-    const tx = x ? Math.round(x * dpr) / dpr : 0;
-    const ty = y ? Math.round(y * dpr) / dpr : 0;
+    const tx = x ? onGrid(x, dpr) : 0;
+    const ty = y ? onGrid(y, dpr) : 0;
     const value = `${o} ${tx} ${ty}`;
     if (written.get(element) === value) return;
     written.set(element, value);
@@ -162,11 +162,15 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     paintProgress();
   }
 
+  // The line is as wide as the island less its inset, and scaled from its left edge to a whole
+  // number of cells: `transform` only, as every effect's motion is.
   function paintProgress() {
-    const cells = Math.round((scrolled * (box.width - PROGRESS_INSET)) / PROGRESS_CELL) * PROGRESS_CELL;
-    if (cells === shownCells) return;
-    shownCells = cells;
-    progress.style.width = `${cells}px`;
+    const full = box.width - PROGRESS_INSET;
+    const cells = Math.round((scrolled * full) / PROGRESS_CELL) * PROGRESS_CELL;
+    const scale = full > 0 ? cells / full : 0;
+    if (scale === shownScale) return;
+    shownScale = scale;
+    progress.style.transform = scale ? `scaleX(${scale})` : "";
   }
 
   // ---- the springs on the engine's ticker, idle at rest
@@ -306,7 +310,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
         });
       });
     });
-    if (animate) scramble(name, { to: next.title, duration: SECTION_DURATION, force: true });
+    if (animate) scramble(name, { to: next.title, duration: SECTION_DURATION, force: true, context });
     else setScrambleText(name, next.title);
     say(`${next.number} ${next.title}`);
   }
@@ -367,6 +371,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     context = ctx;
     setDigits(positions[section].number);
     setScrambleText(name, positions[section].title);
+    // A scramble the context reverted leaves the text it started from.
+    host.querySelectorAll<HTMLElement>("[data-scramble]").forEach(showScrambleText);
     if (!anim) finish();
     return () => {
       context = undefined;
