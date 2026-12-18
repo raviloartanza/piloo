@@ -116,6 +116,22 @@ test.describe("structure", () => {
     await expect(counter(page)).toBeVisible();
   });
 
+  test("hides the tick bar at 560 px and narrower, as the reference does, and shows it from 561 px", async ({ page }) => {
+    const ticks = page.locator("[data-ticks]");
+    for (const [width, shown] of [
+      [640, true],
+      [561, true],
+      [560, false],
+      [390, false],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      if (shown) await expect(ticks, `${width} px`).toBeVisible();
+      else await expect(ticks, `${width} px`).toBeHidden();
+      // The counter stays at every width.
+      await expect(counter(page)).toBeVisible();
+    }
+  });
+
   test("sizes the cards for the device", async ({ page }, testInfo) => {
     const box = await page.locator("[data-slot]").first().locator(".card").evaluate((e) => {
       const { width, height } = e.getBoundingClientRect();
