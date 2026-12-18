@@ -1,0 +1,351 @@
+/* ---- Projects: the counter, the tick bar, and the ring (DESIGN.md, Interface Components and Effects) ---- */
+
+/* Content holds the section's height now, not a screen of placeholder. */
+#projects.section {
+  min-height: 0;
+  padding-bottom: 24px;
+}
+
+/* The counter and the tick bar sit directly under the heading, 20 px above the ring. */
+.ring-foot {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-block: 22px 20px;
+}
+
+.ring-counter {
+  font: 400 14px/1 var(--font-label);
+  color: var(--color-ink-mute);
+  letter-spacing: 0.1em;
+}
+
+.ring-counter b {
+  font: inherit;
+  color: var(--color-white);
+}
+
+.ring-ticks {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  max-width: 360px;
+}
+
+.ring-ticks i {
+  flex: 1;
+  height: 8px;
+  background: var(--color-line-dim);
+  transition: background-color 0.18s ease-out;
+}
+
+.ring-ticks i[data-tick="past"] {
+  background: var(--color-red);
+}
+
+.ring-ticks i[data-tick="now"] {
+  background: var(--color-orange);
+}
+
+/* The tick bar is hidden on the phone; the counter stays. */
+@media (max-width: 767.98px) {
+  .ring-foot {
+    gap: 14px;
+  }
+
+  .ring-ticks {
+    display: none;
+  }
+}
+
+/* ---- The ring ---- */
+
+/* Not `.ring`: Tailwind has a utility of that name, which draws a 1 px outline. */
+.ring-region {
+  position: relative;
+  --card-w: min(52vw, 720px);
+  --gap: clamp(14px, 1.8vw, 28px);
+  /* The camera is level with the ring's middle, 2.8 card widths in front of the front slot. */
+  --persp: calc(var(--card-w) * 2.8);
+}
+
+@media (max-width: 900px) {
+  .ring-region {
+    --card-w: min(64vw, 600px);
+  }
+}
+
+@media (max-width: 560px) {
+  .ring-region {
+    --card-w: 68vw;
+  }
+}
+
+/* The scroller only carries the position, and the page moves on when it is not a swipe along the row. */
+.ring-stage {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  padding-block: 26px 34px;
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+  cursor: grab;
+}
+
+.ring-stage::-webkit-scrollbar {
+  display: none;
+}
+
+.ring-stage[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+.ring-stage:focus-visible {
+  outline-offset: -4px;
+}
+
+/* `.ring-reel` is as wide as the whole scroll distance (the script sets it) and holds one snap marker per rest position;
+   `.ring-scene` sticks to the left edge, so it stays put in the view while the scroller moves under it, and holds the slots in one grid cell. */
+.ring-reel {
+  position: relative;
+}
+
+.ring-snap {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+  pointer-events: none;
+}
+
+.ring-scene {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+}
+
+.ring-track {
+  display: grid;
+  justify-items: center;
+  column-gap: var(--gap);
+}
+
+[data-ring="3d"] .ring-track {
+  perspective: var(--persp);
+  perspective-origin: 50% 50%;
+}
+
+/*
+ * A slot. Without script, and until it runs, the slots stand as the plain row: the front slot in the
+ * middle, the others one card and a gap apart (`--d` slots from it). The script writes the rest.
+ */
+.ring-slot {
+  grid-area: 1 / 1;
+  position: relative;
+  justify-self: start;
+  margin-left: var(--x0, calc((100cqw - var(--card-w)) / 2));
+  width: var(--card-w);
+  transform: translateX(calc(var(--d, 0) * (var(--card-w) + var(--gap))));
+  transform-origin: 50% 50%;
+}
+
+.ring-slot:first-child {
+  transform: none;
+}
+
+[data-ring] .ring-slot {
+  will-change: transform;
+}
+
+/* The dark veil over a slot that is not at the front is its own layer, never a blur, so its opacity changes on the compositor. */
+.ring-slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-black);
+  opacity: var(--dim, 0.4);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ring-slot:not([data-far])::after {
+  will-change: opacity;
+}
+
+.ring-slot[data-far] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A hidden slot's link stays in the tab order, so focus can bring its slot to the front. */
+.ring-slot[data-far]:has(.card-link) {
+  visibility: visible;
+  opacity: 0;
+}
+
+/* The far half of the ring is only there to be seen: a press on it goes to the scroller (a drag), never to a card behind. */
+.ring-slot[data-back] {
+  pointer-events: none;
+}
+
+/* ---- A card ---- */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  text-align: left;
+  background: var(--color-panel);
+  border: 2px solid var(--color-line);
+  box-shadow: 6px 6px 0 var(--color-line-dim);
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.15s ease-out;
+}
+
+@media (max-width: 560px) {
+  .card {
+    aspect-ratio: 9 / 14;
+  }
+}
+
+/* An empty slot is nearly opaque (94%): a translucent card would show the card behind it through itself and the ring would turn muddy. */
+.card-empty {
+  border-style: dashed;
+  background: color-mix(in oklch, var(--color-panel) 94%, transparent);
+  box-shadow: none;
+}
+
+.card-link {
+  color: inherit;
+  text-decoration: none;
+  -webkit-user-drag: none;
+  cursor: pointer;
+}
+
+.card-link:focus-visible {
+  border-color: var(--color-red);
+  box-shadow: 9px 9px 0 var(--color-red-dim);
+  outline-offset: 5px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-link:hover {
+    border-color: var(--color-red);
+    box-shadow: 9px 9px 0 var(--color-red-dim);
+  }
+}
+
+/* The header strip: the slot number in Red text, the title, a rule, and a mark at the right. */
+.card-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 2px dashed var(--color-line);
+  font: 400 12px/1 var(--font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-ink-dim);
+}
+
+.card-no {
+  color: var(--color-red-text);
+}
+
+.card-title {
+  white-space: nowrap;
+}
+
+.card-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-ink-mute);
+  white-space: nowrap;
+}
+
+.card-host {
+  text-transform: lowercase;
+}
+
+/* A rule of 8 px lines every 3 px. */
+.card-rule {
+  flex: 1;
+  min-width: 6px;
+  height: 8px;
+  background: repeating-linear-gradient(0deg, var(--color-line) 0 1px, transparent 1px 3px);
+  opacity: 0.8;
+}
+
+/* The filled card's strip on the phone, a little tighter so the name and the host both fit; the host gives way last. */
+@media (max-width: 560px) {
+  .card-bar-filled {
+    gap: 8px;
+    padding-inline: 12px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .card-bar-filled .card-host {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.card-field {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+.card canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * The entrance's start state, only with motion on and until the unit has played: a card's frame is
+ * drawn by four strips (Line Drawing) and its fill sits on the strip and the body while they fade
+ * in, so a fade moves nothing else. When the frame is whole, the real border (dashed on an empty
+ * slot) fades in as the strips fade out.
+ */
+html[data-motion="on"] [data-projects]:not([data-entrance="done"]) .card {
+  background: none;
+  border-color: transparent;
+  overflow: visible;
+  box-shadow: none;
+  transition: none;
+}
+
+html[data-motion="on"] [data-projects]:not([data-entrance="done"]) .card[data-framed] {
+  border-color: var(--color-line);
+  transition: border-color 0.35s linear;
+}
+
+html[data-motion="on"] [data-projects]:not([data-entrance="done"]) .card :is(.card-bar, .card-field) {
+  opacity: 0;
+  background: var(--card-fill, var(--color-panel));
+}
+
+html[data-motion="on"] [data-projects]:not([data-entrance="done"]) .card-empty {
+  --card-fill: color-mix(in oklch, var(--color-panel) 94%, transparent);
+}
+
+html[data-motion="on"] [data-projects]:not([data-entrance="done"]) :is(.ring-counter, .ring-ticks i) {
+  opacity: 0;
+}

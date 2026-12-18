@@ -1,0 +1,11 @@
+{
+  "slug": "piloo",
+  "name": "Piloo",
+  "version": "v1.0.0",
+  "url": "https://piloo.site",
+  "preview": {
+    "wide": { "video": "/projects/piloo/preview-wide.webm", "poster": "/projects/piloo/preview-wide.jpg" },
+    "tall": { "video": "/projects/piloo/preview-tall.webm", "poster": "/projects/piloo/preview-tall.jpg" }
+  },
+  "order": 1
+}
