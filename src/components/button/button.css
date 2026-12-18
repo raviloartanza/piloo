@@ -1,0 +1,113 @@
+/*
+ * The buttons of DESIGN.md (Interface Components, Buttons): 54 px tall, 24 px of side padding, a 2 px
+ * border, and a hard shadow with no blur. `red` is the primary and `line` the outlined one. Hover and
+ * focus lift 2 px up-left with a 6 px shadow; pressed moves 2 px down-right with no shadow. The pixel
+ * fill (Pixel Transition) and the pull (Magnetic Button) come from script on a fine pointer only.
+ */
+
+.btn {
+  --mx: 0px;
+  --my: 0px;
+  /* The three colours of a button, which its entrance builds from: frame, fill, and press shadow. */
+  --bc: var(--color-white);
+  --fillc: transparent;
+  --shc: var(--color-line);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 54px;
+  padding: 0 24px;
+  border: 2px solid var(--color-white);
+  font: 700 13px/1 var(--font-jetbrains);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 4px 4px 0 var(--color-line);
+  transform: translate(var(--mx), var(--my));
+  /* The one stepped response of the page: the lift takes 0.1 s in two steps (DESIGN.md, Buttons). */
+  transition:
+    translate 0.1s steps(2),
+    box-shadow 0.1s steps(2),
+    background-color 0.1s steps(2);
+}
+
+/* The label drifts 0.6 of the button's pull, so it travels a little further than the button's border. */
+.btn-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  transform: translate(calc(var(--mx) * 0.6), calc(var(--my) * 0.6));
+}
+
+.btn:hover,
+.btn:focus-visible {
+  translate: -2px -2px;
+  box-shadow: 6px 6px 0 var(--color-line);
+}
+
+.btn:active {
+  translate: 2px 2px;
+  box-shadow: 0 0 0 var(--color-line);
+}
+
+.btn-red {
+  --bc: var(--color-red);
+  --fillc: var(--color-red);
+  --shc: var(--color-red-dim);
+  background: var(--color-red);
+  border-color: var(--color-red);
+  color: var(--color-black);
+  box-shadow: 4px 4px 0 var(--color-red-dim);
+}
+
+.btn-red:hover,
+.btn-red:focus-visible {
+  box-shadow: 6px 6px 0 var(--color-red-dim);
+}
+
+.btn-red:active {
+  box-shadow: 0 0 0 var(--color-red-dim);
+}
+
+.btn-line {
+  --bc: var(--color-ink-dim);
+  --fillc: color-mix(in oklch, var(--color-black) 60%, transparent);
+  --shc: var(--color-line-dim);
+  background: color-mix(in oklch, var(--color-black) 60%, transparent);
+  border-color: var(--color-ink-dim);
+  color: var(--color-white);
+  box-shadow: 4px 4px 0 var(--color-line-dim);
+}
+
+/* The outlined button's shadow turns from Line dim to Line when it lifts, as the reference's does. */
+.btn-line:hover,
+.btn-line:focus-visible {
+  border-color: var(--color-white);
+}
+
+/* Without the pixel fill (script not run yet, or no script) a fine pointer gets the plain fill. Touch has none. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not([data-fill-ready]):is(:hover, :focus-visible) {
+    background: var(--color-orange);
+    border-color: var(--color-orange);
+    color: var(--color-black);
+  }
+
+  .btn-line:not([data-fill-ready]):is(:hover, :focus-visible) {
+    background: var(--color-white);
+    border-color: var(--color-white);
+  }
+}
+
+/* The pixel fill's canvas: over the border box, behind the label of a filled button and over the label of an outlined one. */
+.btn > .px {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-line > .px {
+  z-index: 2;
+}

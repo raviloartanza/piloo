@@ -1,0 +1,325 @@
+/*
+ * The hero (DESIGN.md: Typography, Layout and Spacing, Interface Components, Motion). The first
+ * screen after the island: the name with its Red hard shadow, the role bubble above it, the tagline,
+ * and two buttons. On a laptop it has two columns and leaves the right one for the cat; below
+ * 1024 px it is one column with the larger name.
+ */
+
+.hero {
+  position: relative;
+  min-height: 100svh;
+  padding-top: 56px;
+  display: grid;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 24px;
+  padding-block: 24px 132px;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.name-wrap {
+  --nfs: clamp(104px, 17.4vw, 268px);
+  position: relative;
+  padding-top: 58px;
+}
+
+.hero-name {
+  font: 700 var(--nfs) / 0.84 var(--font-pixelify);
+  letter-spacing: -0.01em;
+  color: var(--color-white);
+  text-shadow: calc(0.05em * var(--sh, 1)) calc(0.05em * var(--sh, 1)) 0 var(--color-red);
+  margin-left: -0.04em;
+  white-space: nowrap;
+}
+
+.hero-tagline {
+  margin-top: 38px;
+  max-width: 21em;
+  font: 500 clamp(19px, 1.9vw, 28px) / 1.34 var(--font-jetbrains);
+  letter-spacing: -0.02em;
+}
+
+.hero-cta {
+  margin-top: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 20px;
+}
+
+/* The right column, left for the cat (its own ticket). */
+.cat-anchor {
+  justify-self: center;
+  align-self: center;
+  width: min(100%, 56vh, 520px);
+  aspect-ratio: 1 / 1;
+  min-height: 300px;
+  margin-bottom: 2vh;
+}
+
+/* A name letter in its own mask: the entrance raises it from below the mask; once the entrance is done only the mask goes. */
+.hero-name [data-mask] {
+  display: inline-block;
+  vertical-align: baseline;
+  clip-path: inset(-0.5em -0.2em -0.08em -0.2em);
+}
+
+.hero-name [data-letter] {
+  display: inline-block;
+  vertical-align: baseline;
+}
+
+.hero[data-entrance="done"] .hero-name [data-mask] {
+  clip-path: none;
+}
+
+/* ---- Role bubble: the cat's bubble drawn again above "Piloo", its tail between the two o ---- */
+
+/* The script places it (the wrapper's translate, the tail's left, the box's width) and keeps it between the screen's edges. */
+.role-bubble {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 58px - var(--nfs) * 0.096 + 17px);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.bubble-pop {
+  --q: 4px;
+  --step: polygon(
+    0 calc(var(--q) * 2),
+    var(--q) calc(var(--q) * 2),
+    var(--q) var(--q),
+    calc(var(--q) * 2) var(--q),
+    calc(var(--q) * 2) 0,
+    calc(100% - var(--q) * 2) 0,
+    calc(100% - var(--q) * 2) var(--q),
+    calc(100% - var(--q)) var(--q),
+    calc(100% - var(--q)) calc(var(--q) * 2),
+    100% calc(var(--q) * 2),
+    100% calc(100% - var(--q) * 2),
+    calc(100% - var(--q)) calc(100% - var(--q) * 2),
+    calc(100% - var(--q)) calc(100% - var(--q)),
+    calc(100% - var(--q) * 2) calc(100% - var(--q)),
+    calc(100% - var(--q) * 2) 100%,
+    calc(var(--q) * 2) 100%,
+    calc(var(--q) * 2) calc(100% - var(--q)),
+    var(--q) calc(100% - var(--q)),
+    var(--q) calc(100% - var(--q) * 2),
+    0 calc(100% - var(--q) * 2)
+  );
+  position: relative;
+  /* A flow root, or the box's 3 px margins collapse through it and the outline loses its top and bottom edges. */
+  display: flow-root;
+  font: 500 17px / 1 var(--font-jetbrains);
+  letter-spacing: 0.02em;
+  color: var(--color-white);
+  white-space: nowrap;
+  transform-origin: var(--tx, 50%) 100%;
+}
+
+.bubble-pop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-white);
+  clip-path: var(--step);
+}
+
+.bubble-box {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  margin: 3px;
+  padding: 13px 18px;
+  background: var(--color-panel);
+  clip-path: var(--step);
+}
+
+.bubble-line {
+  display: inline-block;
+}
+
+.bubble-line b {
+  font-weight: inherit;
+}
+
+.bubble-tail {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 18px;
+  height: 13px;
+  margin: -3px 0 0 -9px;
+  background: var(--color-white);
+  clip-path: polygon(0 0, 100% 0, 100% 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, calc(100% - 8px) 8px, calc(100% - 8px) 13px, 8px 13px, 8px 8px, 4px 8px, 4px 4px, 0 4px);
+}
+
+.bubble-tail::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 0;
+  height: 9px;
+  background: var(--color-panel);
+  clip-path: polygon(0 0, 100% 0, 100% 1px, calc(100% - 4px) 1px, calc(100% - 4px) 5px, calc(100% - 8px) 5px, calc(100% - 8px) 9px, 4px 9px, 4px 5px, 0 5px);
+}
+
+/* The Red block cursor, 7 × 15 px, pulsing about once a second; only while the page types. */
+.bubble-cursor {
+  display: none;
+  width: 7px;
+  height: 15px;
+  margin-left: 3px;
+  background: var(--color-red);
+  vertical-align: -2px;
+  animation: bubble-cursor 1.1s ease-in-out infinite;
+}
+
+html[data-motion="on"] .bubble-cursor {
+  display: inline-block;
+}
+
+@keyframes bubble-cursor {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---- The entrance's start state: only with motion on, and only until the hero's entrance begins ---- */
+
+html[data-motion="on"] .hero:not([data-entrance]) :is([data-name], [data-tagline], [data-bubble]) {
+  opacity: 0;
+}
+
+/* Each line of the tagline sits in a mask with room for its descenders. */
+html[data-motion="on"] .hero-tagline .split-mask {
+  padding-block: 0.14em;
+  margin-block: -0.14em;
+}
+
+/*
+ * A button's entrance: the frame opens from a thin line (`--g`), the fill wipes in from the left
+ * (`--f`), the label slides in, and the press shadow drops in (`--s`). The real border, fill, and
+ * shadow are set aside until it has played and come back, identical, when it ends.
+ */
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn {
+  --a: 0;
+  --g: 0;
+  --f: 0;
+  --s: 0;
+  border-color: transparent;
+  background: transparent;
+  transition: none;
+  box-shadow: calc(var(--s) * 4px) calc(var(--s) * 4px) 0 var(--shc);
+}
+
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fillc);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--f));
+}
+
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: -2px;
+  border: 2px solid var(--bc);
+  transform: scaleY(var(--g));
+  opacity: var(--a);
+  pointer-events: none;
+}
+
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn-in {
+  opacity: 0;
+}
+
+.hero[data-entrance="run"] .btn::before,
+.hero[data-entrance="run"] .btn::after {
+  will-change: transform, opacity;
+}
+
+/* ---- The tablet and the phone: one column, the larger name, no cat ---- */
+
+@media (max-width: 1023.98px) {
+  .cat-anchor {
+    display: none;
+  }
+
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    padding-block: 8px 112px;
+  }
+
+  .name-wrap {
+    --nfs: clamp(96px, 39vw, 420px);
+    padding-top: 46px;
+  }
+
+  .hero-tagline {
+    margin-top: clamp(22px, 4vh, 40px);
+    max-width: 16em;
+    font-size: clamp(22px, 5.6vw, 38px);
+  }
+
+  .hero-cta {
+    margin-top: clamp(26px, 4.5vh, 42px);
+  }
+
+  .role-bubble {
+    bottom: calc(100% - 46px - var(--nfs) * 0.096 + 13px);
+  }
+
+  .bubble-pop {
+    --q: 3px;
+    font-size: 14px;
+  }
+
+  .bubble-box {
+    margin: 2px;
+    padding: 10px 14px;
+  }
+
+  .bubble-tail {
+    width: 14px;
+    height: 10px;
+    margin: -2px 0 0 -7px;
+    clip-path: polygon(0 0, 100% 0, 100% 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, calc(100% - 6px) 6px, calc(100% - 6px) 10px, 6px 10px, 6px 6px, 3px 6px, 3px 3px, 0 3px);
+  }
+
+  .bubble-tail::after {
+    left: 2px;
+    right: 2px;
+    height: 7px;
+    clip-path: polygon(0 0, 100% 0, 100% 1px, calc(100% - 3px) 1px, calc(100% - 3px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 7px, 3px 7px, 3px 4px, 0 4px);
+  }
+
+  .bubble-cursor {
+    width: 6px;
+    height: 12px;
+  }
+}
+
+@media (max-width: 1020px) {
+  .hero {
+    padding-top: 104px;
+  }
+}

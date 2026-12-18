@@ -1,6 +1,10 @@
 import { gsap } from "gsap";
 import { describe, expect, it } from "vitest";
 import {
+  BUTTON_FRAME,
+  BUTTON_LABEL,
+  BUTTON_SHADOW,
+  buildButton,
   DROP_DURATION,
   fadeIn,
   ENTRANCE_EASE,
@@ -70,5 +74,52 @@ describe("the settings of the header's entrance", () => {
     expect(target.opacity).toBeCloseTo(0.8704, 3);
     timeline.seek(0.7);
     expect(target.opacity).toBe(1);
+  });
+});
+
+describe("a button building", () => {
+  type Part = Record<string, number | string>;
+  const parts = () => ({ button: {} as Part, label: {} as Part });
+
+  it("opens its frame from a thin line, wipes its fill in, slides its label in, and drops its shadow", () => {
+    const timeline = gsap.timeline({ paused: true });
+    const { button, label } = parts();
+    buildButton(timeline, button as unknown as HTMLElement, label as unknown as HTMLElement, 0);
+    timeline.time(0);
+    expect(Number(button["--g"])).toBe(0);
+    expect(Number(button["--f"])).toBe(0);
+    expect(Number(button["--s"])).toBe(0);
+    expect(Number(label.opacity)).toBe(0);
+    timeline.progress(1);
+    expect(Number(button["--g"])).toBe(1);
+    expect(Number(button["--f"])).toBe(1);
+    expect(Number(button["--s"])).toBe(1);
+    expect(Number(label.opacity)).toBe(1);
+    expect(Number(label.x)).toBe(0);
+  });
+
+  it("builds in the order frame, fill, label, shadow, each starting a little after the one before", () => {
+    const timeline = gsap.timeline({ paused: true });
+    const { button, label } = parts();
+    buildButton(timeline, button as unknown as HTMLElement, label as unknown as HTMLElement, 0.44);
+    const start = (target: object, property: string) =>
+      timeline.getChildren().find((tween) => (tween as gsap.core.Tween).targets().includes(target) && property in (tween as gsap.core.Tween).vars)!.startTime();
+    const frame = start(button, "--g");
+    const fill = start(button, "--f");
+    const text = start(label, "opacity");
+    const shadow = start(button, "--s");
+    expect(frame).toBeCloseTo(0.44, 10);
+    expect(fill).toBeGreaterThan(frame);
+    expect(text).toBeGreaterThan(fill);
+    expect(shadow).toBeGreaterThan(text);
+    expect(BUTTON_FRAME + BUTTON_LABEL + BUTTON_SHADOW).toBeLessThanOrEqual(1.5);
+  });
+
+  it("is quicker at a higher speed", () => {
+    const slow = gsap.timeline({ paused: true });
+    const quick = gsap.timeline({ paused: true });
+    buildButton(slow, {} as HTMLElement, {} as HTMLElement, 0);
+    buildButton(quick, {} as HTMLElement, {} as HTMLElement, 0, 0.5);
+    expect(quick.duration()).toBeLessThan(slow.duration());
   });
 });

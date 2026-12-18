@@ -669,11 +669,6 @@ html[data-motion="on"] .fx-knob {
   padding-block: 96px 40px;
 }
 
-/* The hero's place: a screen of page until its own ticket fills it. */
-.hero {
-  min-height: 100dvh;
-}
-
 .section-heading {
   display: flex;
   flex-wrap: wrap;

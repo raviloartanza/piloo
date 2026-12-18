@@ -33,7 +33,7 @@ test.describe("with FX off", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "projects"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
   });
 
@@ -65,7 +65,7 @@ test.describe("under reduced motion", () => {
     await expectFinalState(page);
 
     const seen = await entrances(page);
-    expect(Object.keys(seen).sort()).toEqual(["contacts", "projects"]);
+    expect(Object.keys(seen).sort()).toEqual(["contacts", "hero", "projects"]);
     for (const states of Object.values(seen)) expect(states).toEqual(["done"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
   });
@@ -87,13 +87,17 @@ test.describe("with FX on", () => {
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
+    // The hero, in view when the page opened, was cut short; the two sections below the fold never ran.
     const seen = await entrances(page);
+    expect(seen.hero.at(-1)).toBe("done");
     expect(seen.projects).toEqual(["done"]);
     expect(seen.contacts).toEqual(["done"]);
   });
 
-  /** Both sections are below the fold, at their hidden start state. */
+  /** The hero is in view and whole; Projects and Contacts, below the fold, are at their hidden start state. */
   async function expectHiddenBelowTheFold(page: Page) {
+    await expect(page.locator("section#top")).toHaveAttribute("data-entrance", "done");
+    expect(await page.locator(".hero-name").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     for (const id of ["projects", "contacts"]) {
       expect(await titleOpacity(page, id), `${id} title`).toBe("0");
       expect(await page.locator(`#${id} [data-badge]`).evaluate((e) => getComputedStyle(e).opacity), `${id} badge`).toBe("0");
@@ -142,13 +146,13 @@ test.describe("with FX on", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expectFinalState(page);
     const before = runs(await entrances(page));
-    expect(before).toEqual({ contacts: 0, projects: 0 });
+    expect(before).toEqual({ contacts: 0, hero: 0, projects: 0 });
 
     await openIsland(page);
     await page.getByRole("switch", { name: "FX animations" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
     await expectHiddenBelowTheFold(page);
-    // Nothing played on the way.
+    // Nothing played on the way: the hero in view keeps its final state.
     expect(runs(await entrances(page))).toEqual(before);
   });
 });
