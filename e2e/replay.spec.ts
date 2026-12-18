@@ -13,47 +13,53 @@ test.describe("replay of the section headings", () => {
   test("plays each time a heading comes into view, scrolling down and scrolling up", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    await expect.poll(() => states(page, "projects")).toEqual(["run", "done"]);
+    await whenSettled(page);
+    // The hero fills the first screen: nothing has played.
+    expect(await states(page, "projects")).toEqual([]);
 
-    // Down: Skills plays when its top reaches 88% of the viewport, not before.
-    await placeHeading(page, "skills", "top", 0.95);
+    // Down: Projects plays when its top reaches 88% of the viewport, not before.
+    await placeHeading(page, "projects", "top", 0.95);
     await settle(page);
-    expect(await titleOpacity(page, "skills")).toBe("0");
-    expect(await runs(page, "skills")).toBe(0);
+    expect(await titleOpacity(page, "projects")).toBe("0");
+    expect(await runs(page, "projects")).toBe(0);
     await scrollGently(page, 0.12);
-    await expect.poll(() => runs(page, "skills")).toBe(1);
-    await expect.poll(async () => (await states(page, "skills")).at(-1)).toBe("done");
+    await expect.poll(() => runs(page, "projects")).toBe(1);
+    await expect.poll(async () => (await states(page, "projects")).at(-1)).toBe("done");
 
     // Wholly out of view above: back at its start state.
-    await placeHeading(page, "skills", "bottom", -0.1);
-    await expect.poll(() => states(page, "skills")).toEqual(["run", "done", "wait"]);
-    expect(await titleOpacity(page, "skills")).toBe("0");
+    await placeHeading(page, "projects", "bottom", -0.1);
+    await expect.poll(() => states(page, "projects")).toEqual(["run", "done", "wait"]);
+    expect(await titleOpacity(page, "projects")).toBe("0");
     await settle(page);
 
     // Up: it plays when its bottom reaches 12% of the viewport, not when its first sliver shows.
     await scrollGently(page, -0.15);
     await settle(page);
-    expect(await runs(page, "skills")).toBe(1);
-    expect(await titleOpacity(page, "skills")).toBe("0");
+    expect(await runs(page, "projects")).toBe(1);
+    expect(await titleOpacity(page, "projects")).toBe("0");
     await scrollGently(page, -0.1);
-    await expect.poll(() => runs(page, "skills")).toBe(2);
-    await expect.poll(async () => (await states(page, "skills")).at(-1)).toBe("done");
-    expect(await titleOpacity(page, "skills")).toBe("1");
-    await expect(page.locator("#skills [data-count]")).toHaveText("02");
+    await expect.poll(() => runs(page, "projects")).toBe(2);
+    await expect.poll(async () => (await states(page, "projects")).at(-1)).toBe("done");
+    expect(await titleOpacity(page, "projects")).toBe("1");
+    await expect(page.locator("#projects [data-count]")).toHaveText("01");
 
     // Wholly out of view below, then down again: it plays a third time.
-    await placeHeading(page, "skills", "top", 1.1);
-    await expect.poll(async () => (await states(page, "skills")).at(-1)).toBe("wait");
-    expect(await titleOpacity(page, "skills")).toBe("0");
+    await placeHeading(page, "projects", "top", 1.1);
+    await expect.poll(async () => (await states(page, "projects")).at(-1)).toBe("wait");
+    expect(await titleOpacity(page, "projects")).toBe("0");
     await settle(page);
     await scrollGently(page, 0.25);
-    await expect.poll(() => runs(page, "skills")).toBe(3);
-    await expect.poll(async () => (await states(page, "skills")).at(-1)).toBe("done");
+    await expect.poll(() => runs(page, "projects")).toBe(3);
+    await expect.poll(async () => (await states(page, "projects")).at(-1)).toBe("done");
   });
 
   test("returns a heading to its start state only once it is wholly out of view", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
+    await whenSettled(page);
+    await placeHeading(page, "projects", "top", 0.95);
+    await settle(page);
+    await scrollGently(page, 0.12);
     await expect.poll(() => states(page, "projects")).toEqual(["run", "done"]);
     await settle(page);
 
@@ -72,7 +78,7 @@ test.describe("replay of the section headings", () => {
   test("never hides a heading that is in view, whichever way the page scrolls", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
-    await expect.poll(() => states(page, "projects")).toEqual(["run", "done"]);
+    await whenSettled(page);
     // Watch every frame: a title that goes from showing to hidden while its heading is in the
     // viewport, and no entrance is playing, is a heading that vanished in sight.
     await page.evaluate(() => {
@@ -98,24 +104,5 @@ test.describe("replay of the section headings", () => {
       await page.waitForTimeout(350);
     }
     expect(await page.evaluate(() => (window as unknown as { __vanished: string[] }).__vanished)).toEqual([]);
-  });
-});
-
-test.describe("the header", () => {
-  test("plays its entrance once, after the page opens, and never on scroll", async ({ page }) => {
-    await recordEntrances(page);
-    await page.goto("/");
-    await whenSettled(page);
-    for (const share of [0.5, 0.5, 1, 1, -1, -1, -1]) {
-      await scrollByViewport(page, share);
-      await page.waitForTimeout(350);
-    }
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForTimeout(500);
-    expect((await entrances(page)).header).toEqual(["run", "done"]);
-    await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
-    for (const part of await page.locator("header nav a").all()) {
-      expect(await part.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
-    }
   });
 });

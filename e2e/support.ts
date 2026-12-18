@@ -53,9 +53,41 @@ export async function storeFx(page: Page, value: string) {
   );
 }
 
-/** The page has hydrated and its motion engine has set the header up. */
+/** The page has hydrated: its motion engine runs and the island has measured itself. */
 export async function whenSettled(page: Page) {
-  await expect(page.locator("header")).toHaveAttribute("data-entrance", "done");
+  await expect(page.locator("html")).toHaveAttribute("data-engine", "");
+  await expect(page.locator("header")).toHaveAttribute("data-ready", "");
+}
+
+/**
+ * The island's box once its springs have come to rest (the host loses `data-moving`). Two equal
+ * reads are no proof: on a busy runner a frame can take longer than the gap between them.
+ */
+export async function islandAtRest(page: Page) {
+  let box = { x: 0, y: 0, width: 0, height: 0 };
+  // The attribute and the box are read in one evaluation, so the box is the one of that instant.
+  await expect
+    .poll(async () => {
+      const read = await page.locator("header").evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { moving: element.hasAttribute("data-moving"), box: { x, y, width, height } };
+      });
+      box = read.box;
+      return read.moving;
+    })
+    .toBe(false);
+  return box;
+}
+
+/**
+ * Opens the island and waits until it is full and at rest. A laptop rests as the mini island and a
+ * hover opens it; a tablet and a phone are always full, and the hover changes nothing there.
+ */
+export async function openIsland(page: Page) {
+  await whenSettled(page);
+  await page.mouse.move(page.viewportSize()!.width / 2, 30);
+  await expect(page.locator("header")).toHaveAttribute("data-state", "full");
+  return islandAtRest(page);
 }
 
 export const rect = (page: Page, selector: string) =>

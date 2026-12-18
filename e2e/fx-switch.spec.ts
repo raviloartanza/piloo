@@ -1,5 +1,5 @@
 import { FX_KEY } from "../src/effects/pre-paint.ts";
-import { expect, storeFx, test } from "./support";
+import { expect, openIsland, storeFx, test } from "./support";
 
 const stored = (page: import("@playwright/test").Page) =>
   page.evaluate((key) => localStorage.getItem(key), FX_KEY);
@@ -11,16 +11,20 @@ test.describe("FX switch", () => {
     await expect(fxSwitch).toBeVisible();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
-    // The visible label is FX; its track is 28 by 14 px, and the switch is 32 px tall on the laptop
-    // and 44 px on the touch layouts.
+    // The visible label is FX; its track is 22 by 10 px with a 6 px knob, and the switch is 32 px
+    // tall on the laptop and 44 px on the touch layouts.
     await expect(fxSwitch).toContainText("FX");
     expect((await fxSwitch.boundingBox())!.height).toBe(testInfo.project.name === "laptop" ? 32 : 44);
     const track = await fxSwitch.locator("[data-fx-track]").boundingBox();
-    expect([track!.width, track!.height]).toEqual([28, 14]);
+    expect([track!.width, track!.height]).toEqual([22, 10]);
+    const knob = await fxSwitch.locator("[data-fx-track] i").boundingBox();
+    expect([knob!.width, knob!.height]).toEqual([6, 6]);
+    await expect(fxSwitch).toHaveAttribute("title", "Animations on/off");
   });
 
   test("toggles by click", async ({ page }) => {
     await page.goto("/");
+    await openIsland(page);
     const fxSwitch = page.getByRole("switch", { name: "FX animations" });
     await fxSwitch.click();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");
@@ -54,6 +58,7 @@ test.describe("FX switch", () => {
 
   test("keeps the choice across a reload and in a new tab", async ({ page, context }) => {
     await page.goto("/");
+    await openIsland(page);
     const fxSwitch = page.getByRole("switch", { name: "FX animations" });
     await fxSwitch.click();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");
@@ -68,6 +73,7 @@ test.describe("FX switch", () => {
     await expect(other.getByRole("switch", { name: "FX animations" })).toHaveAttribute("aria-checked", "false");
     await expect(other.locator("html")).toHaveAttribute("data-motion", "off");
 
+    await openIsland(other);
     await other.getByRole("switch", { name: "FX animations" }).click();
     expect(await stored(other)).toBe("on");
     await page.reload();
@@ -103,9 +109,11 @@ test.describe("FX switch under reduced motion", () => {
 
   test("shows off, cannot be turned on here, and keeps the stored choice", async ({ page }) => {
     await page.goto("/");
+    await openIsland(page);
     const fxSwitch = page.getByRole("switch", { name: "FX animations" });
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");
     await expect(fxSwitch).toHaveAttribute("aria-disabled", "true");
+    await expect(fxSwitch).toHaveAttribute("title", "Animations are off, set by your system. Cannot be turned on here.");
     // Playwright waits for an enabled control, so the click is forced to try the disabled one.
     await fxSwitch.click({ force: true });
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");

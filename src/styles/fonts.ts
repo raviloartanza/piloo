@@ -1,13 +1,14 @@
 import localFont from "next/font/local";
 
 // The four typefaces of `DESIGN.md` (Typography), Latin subset, served from the site's own
-// origin. Only Antonio preloads: the wordmark is on the first paint and is the one text there
-// whose width a late swap would change. The rest of the header and the section headings are under
-// their CSS start state until their entrance plays, and the switch's label is two characters of a
-// monospace face. Every preload is a request ahead of the scripts that play the entrances, so a
-// ticket that puts more text on the first paint preloads its face. `next/font` reads these options
-// at build time, so each call spells them out. No fallback face is metric-adjusted: the
-// adjustment is made for text faces, and these four are pixel, monospace, and condensed.
+// origin. Antonio and Departure Mono preload: the island is on the first paint, with the wordmark in
+// Antonio and its labels, its clock, and its mini island's text in Departure Mono, and the width of
+// the mini island is measured from that text, so a late swap would change it. The section headings
+// are under their CSS start state until their entrance plays, and the switch's label is two
+// characters of a monospace face. Every preload is a request ahead of the scripts, so a ticket that
+// puts more text on the first paint preloads its face. `next/font` reads these options at build
+// time, so each call spells them out. No fallback face is metric-adjusted: the adjustment is made
+// for text faces, and these four are pixel, monospace, and condensed.
 
 const pixelify = localFont({
   variable: "--font-pixelify",
@@ -25,7 +26,7 @@ const departure = localFont({
   variable: "--font-departure",
   fallback: ["monospace"],
   display: "swap",
-  preload: false,
+  preload: true,
   adjustFontFallback: false,
   src: [{ path: "./fonts/departure-mono-latin-400-normal.woff2", weight: "400" }],
 });

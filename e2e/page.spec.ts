@@ -87,8 +87,8 @@ test("knows the version of the site", async ({ page }) => {
 });
 
 // An empty page paints nothing, and Lighthouse then reports no First or Largest Contentful Paint
-// at all, so `test:perf` could not pass. The logo of the header is always painted, before any entrance.
-test("paints the logo of the header on the dark page", async ({ page }) => {
+// at all, so `test:perf` could not pass. The logo of the island is always painted, from the first frame.
+test("paints the logo of the island on the dark page", async ({ page }) => {
   await page.goto("/");
 
   const logo = page.locator("header img");

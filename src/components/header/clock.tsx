@@ -1,29 +1,40 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { localClockText } from "./clock-format";
+import { clockValue, jakartaTime } from "./clock-format";
 
 /**
- * The visitor's local time and GMT offset. The server cannot know either, so it renders the element
- * empty (its width is reserved by the stylesheet) and the browser fills it in, again on every
- * minute. The element's text is written here and, during the header's entrance, by the digit roll,
- * which sets `data-rolling` so the two never write at once.
+ * The PO's own time, in Jakarta (`HH:MM WIB`), whatever the visitor's zone, with a blinking colon.
+ * The server renders it with dashes, because the page is static and the time is the browser's to
+ * say, and the browser fills it in on each minute. The colon blinks in CSS, and only with motion on.
  */
 export function Clock() {
   const element = useRef<HTMLTimeElement>(null);
 
   useEffect(() => {
     const clock = element.current!;
+    const hours = clock.querySelector("[data-hours]")!;
+    const minutes = clock.querySelector("[data-minutes]")!;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       const now = new Date();
-      if (!clock.hasAttribute("data-rolling")) clock.textContent = localClockText(now);
-      clock.dateTime = localClockText(now).slice(0, 5);
+      const time = jakartaTime(now);
+      hours.textContent = time.hours;
+      minutes.textContent = time.minutes;
+      clock.dateTime = clockValue(time);
       timer = setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 20);
     };
     tick();
     return () => clearTimeout(timer);
   }, []);
 
-  return <time ref={element} data-clock className="clock" />;
+  return (
+    <time ref={element} data-clock aria-label="Time in Jakarta" className="clock">
+      <span data-hours>--</span>
+      <span aria-hidden="true" className="clock-colon">
+        :
+      </span>
+      <span data-minutes>--</span> WIB
+    </time>
+  );
 }

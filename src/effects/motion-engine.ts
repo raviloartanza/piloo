@@ -1,7 +1,12 @@
 import { gsap } from "gsap";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import type { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FX_KEY, ownFailure, type Failure } from "./pre-paint";
 import { stepFor, type Step } from "./replay";
+
+// Text Scramble (TOOLKIT.md) is built on this plugin: 4 kB compressed, registered with the core
+// because the island's section name and its labels scramble on any device.
+gsap.registerPlugin(ScrambleTextPlugin);
 
 export { gsap };
 
@@ -243,7 +248,7 @@ const REACH = 0.88;
 /** Scrolling up, it arrives when its bottom reaches this share. */
 const REACH_UP = 0.12;
 
-// The first screen needs GSAP's core and no plugin, so ScrollTrigger (18 kB compressed) is fetched
+// The first screen needs GSAP's core and the small ScrambleTextPlugin, and no scroll plugin, so ScrollTrigger (18 kB compressed) is fetched
 // after the page has settled: at the first scroll, key press, or touch, or after a pause if the
 // visitor does nothing. It is the engine's only dynamic import.
 const SETTLE = 2500;
