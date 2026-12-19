@@ -163,7 +163,7 @@ test.describe("when the scripts come late", () => {
 test.describe("after the loader", () => {
   test.use({ loader: "run" });
 
-  test("is painted behind the cover while the film plays, and hides the moment the page opens, for the droplet", async ({ page }) => {
+  test("is painted behind the cover while the film plays, and hides from the rift on, for the droplet", async ({ page }) => {
     await countDrops(page);
     await opened(page);
     await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
@@ -172,7 +172,13 @@ test.describe("after the loader", () => {
     await expect(page.locator("header img")).toBeVisible();
     expect(await shown(page)).toBe(0);
 
-    // The film ends and the page opens: the cover goes, the island is hidden, and the droplet is up, in one frame.
+    // The film ends and the rift takes the cover's place: the page is still shut, and the island stays hidden, so the gap never shows it.
+    for (let step = 0; step < 120 && (await page.locator("html").getAttribute("data-loader")) === "on"; step++) await advance(page, 100);
+    await expect(page.locator("html")).toHaveAttribute("data-loader", "rift");
+    await expect(island(page)).toHaveCSS("visibility", "hidden");
+    expect(await shown(page)).toBe(0);
+
+    // The rift and the beat after it end and the page opens: the island is hidden, and the droplet is up, in one frame.
     for (let step = 0; step < 120 && (await page.locator("html").getAttribute("data-loader")) !== null; step++) await advance(page, 100);
     await expect(page.locator("html")).not.toHaveAttribute("data-loader", /.*/);
     await expect(island(page)).toHaveCSS("visibility", "hidden");

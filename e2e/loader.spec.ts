@@ -554,7 +554,8 @@ test.describe("the rift", () => {
     await advance(page, 0.1);
     await expect(page.locator("html")).not.toHaveAttribute("data-loader", /.*/);
     await expect(page.locator("section#top")).toHaveAttribute("data-entrance", /run|done/);
-    await expect(page.locator(".island")).toHaveCSS("visibility", "visible");
+    // The island is still not there: its droplet starts at this moment and hands over to it (`island-entrance.spec.ts`).
+    await expect(page.locator(".island")).toHaveCSS("visibility", "hidden");
   });
 
   test("waits for the fonts: the cover stays, empty Black, until they are there", async ({ page }) => {
