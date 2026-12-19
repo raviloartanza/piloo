@@ -54,6 +54,14 @@
   gap: 18px 20px;
 }
 
+/* The ASCII divider closes the hero: its 84 px band lies over the foot of the hero, in the grid's bottom padding. */
+.hero .ascii-divider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
 /* The right column, left for the cat (its own ticket). */
 .cat-anchor {
   justify-self: center;
@@ -201,6 +209,11 @@ html[data-motion="on"] .bubble-cursor {
 /* ---- The entrance's start state: only with motion on, and only until the hero's entrance begins ---- */
 
 html[data-motion="on"] .hero:not([data-entrance]) :is([data-name], [data-tagline], [data-bubble]) {
+  opacity: 0;
+}
+
+/* The divider at the hero's foot prints with the hero's entrance: nothing is drawn before it. */
+html[data-motion="on"] .hero:not([data-entrance]) .ascii-divider canvas {
   opacity: 0;
 }
 

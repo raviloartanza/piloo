@@ -7,7 +7,10 @@ const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready",
 
 /** Shows nothing but the background, so a screenshot is the canvas alone. A parent's opacity hides every child, whatever the child's own visibility. */
 const onlyBackground = (page: Page) =>
-  page.addStyleTag({ content: "body > *:not(canvas[data-background]) { opacity: 0 !important; }" });
+  // The scrollbar's thumb moves with a scroll, so it is drawn clear: its gutter stays where it is.
+  page.addStyleTag({
+    content: "body > *:not(canvas[data-background]) { opacity: 0 !important; } html { scrollbar-color: transparent transparent !important; }",
+  });
 
 /** Pretends the tab is hidden or visible again, as the browser does when the visitor switches tabs. */
 const showTab = (page: Page, visible: boolean) =>

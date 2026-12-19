@@ -49,7 +49,8 @@ test.describe("what the hero shows", () => {
   test("sets the name at the size DESIGN.md gives, the larger one on a tablet and a phone", async ({ page }, testInfo) => {
     await page.goto("/");
     await settled(page);
-    const width = page.viewportSize()!.width;
+    // `vw` is the window less the scrollbar's gutter, which a laptop's window has.
+    const width = await page.evaluate(() => document.documentElement.clientWidth);
     const size = await page.locator(".hero-name").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     const expected = touch(testInfo) ? Math.min(420, Math.max(96, width * 0.39)) : Math.min(268, Math.max(104, width * 0.174));
     expect(size).toBeCloseTo(expected, 0);

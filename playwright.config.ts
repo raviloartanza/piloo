@@ -15,7 +15,10 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  // Playwright's browser hides its scrollbars, which the page still makes room for (`scrollbar-gutter: stable`): a laptop's
+  // window would measure 15 px narrower than it paints. Every spec runs with the scrollbars a visitor's laptop draws; a touch
+  // screen draws them over the page and reserves nothing.
+  use: { baseURL: `http://127.0.0.1:${port}`, launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } },
   projects: projects.map(({ name, viewport, touch }) => ({
     name,
     use: { browserName: "chromium", viewport, hasTouch: touch, isMobile: touch },

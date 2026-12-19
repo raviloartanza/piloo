@@ -33,7 +33,8 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
     const style = getComputedStyle(e);
     return { size: style.fontSize, weight: style.fontWeight, lineHeight: style.lineHeight, family: style.fontFamily };
   });
-  const width = page.viewportSize()!.width;
+  // `vw` is the window less the scrollbar's gutter, which a laptop's window has.
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
   expect(title.weight).toBe("700");
   expect(title.family).toMatch(/pixelify/i);
   // clamp(44px, 5.2vw, 76px); 44 px on the phone.

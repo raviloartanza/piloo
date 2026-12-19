@@ -1,3 +1,4 @@
+import { HERO_PRINT_AT, HERO_PRINT_DURATION, printDivider, seedOf, setupDivider } from "@/effects/ascii-divider";
 import { buildButton, popIn } from "@/effects/entrance-choreography";
 import { riseLetters, riseLines, splitLetters } from "@/effects/masked-rise";
 import { createUnit, gsap, onView, registerSetup, type SplitText } from "@/effects/motion-engine";
@@ -5,8 +6,9 @@ import { setupTypewriter } from "@/effects/typewriter";
 
 // The hero as one unit (`DESIGN.md`, Effects, Entrance Choreography): one timeline of about 1.1 s in
 // which the name's letters rise (Masked Rise) and its Red shadow slides out, the tagline is dealt
-// by lines, the role bubble pops in and starts typing (Typewriter), and each button builds. It plays
-// as the page opens and again each time the hero comes back into view.
+// by lines, the role bubble pops in and starts typing (Typewriter), each button builds, and the
+// divider at the hero's foot prints. It plays as the page opens and again each time the hero comes
+// back into view.
 
 /** Seconds into the timeline, as in `DESIGN.md`. */
 const LETTERS_AT = 0.04;
@@ -39,9 +41,11 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
   const pop = host.querySelector<HTMLElement>("[data-bubble] .bubble-pop")!;
   const buttons = [...host.querySelectorAll<HTMLElement>(".btn")];
   const labels = buttons.map((button) => button.querySelector<HTMLElement>(".btn-in")!);
+  const canvas = host.querySelector<HTMLCanvasElement>(".ascii-divider canvas")!;
 
   return registerSetup(({ anim, ctx }) => {
     const typewriter = setupTypewriter(host, roles);
+    const divider = setupDivider(canvas, { animate: anim, seed: seedOf(0) });
     let running: gsap.core.Timeline | undefined;
     let split: SplitText | undefined;
     let ended = false;
@@ -56,6 +60,9 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
       const parts = [name, tagline, pop, ...buttons, ...labels, ...name.querySelectorAll("[data-letter]")];
       gsap.killTweensOf(parts);
       gsap.set(parts, { clearProps: PROPS });
+      gsap.killTweensOf(divider);
+      divider.reveal = 1;
+      divider.paint();
     };
     const unit = createUnit("hero", host, clear);
 
@@ -71,6 +78,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
       ended = true;
       watching.disconnect();
       typewriter.destroy();
+      divider.stop();
     };
 
     if (!anim) {
@@ -98,6 +106,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
           popIn(timeline, pop, BUBBLE_AT);
           timeline.call(typewriter.begin, [], TYPING_AT);
           buttons.forEach((button, i) => buildButton(timeline, button, labels[i], BUTTONS_AT + i * BUTTONS_APART, BUTTONS_SCALE));
+          printDivider(timeline, divider, HERO_PRINT_AT, HERO_PRINT_DURATION);
           running = timeline;
           gsap.set([...buttons, ...labels, pop, tagline], { willChange: "transform, opacity" });
           unit.begin();

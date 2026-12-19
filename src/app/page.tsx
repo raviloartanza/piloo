@@ -1,4 +1,5 @@
 import { Contacts } from "@/components/contacts/contacts";
+import { SectionDivider } from "@/components/divider/section-divider";
 import { Footer } from "@/components/footer/footer";
 import { Header } from "@/components/header/header";
 import { Hero } from "@/components/hero/hero";
@@ -15,6 +16,7 @@ export default function Home() {
       <main id="main" tabIndex={-1} className="focus:outline-none">
         <Hero />
         <Projects />
+        <SectionDivider />
         <Contacts />
       </main>
       <Footer />

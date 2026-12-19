@@ -1,4 +1,5 @@
 import { Button } from "../button/button";
+import { Divider } from "../divider/divider";
 import { HeroEntrance } from "./hero-entrance";
 
 /** The PO's three roles, in the order the role bubble types them (`DESIGN.md`, Effects, Typewriter). */
@@ -6,7 +7,8 @@ const roles = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engine
 
 /**
  * The hero (GLOSSARY.md): the first section after the island, the place the island names `00 Home`.
- * The right column is left for the cat, which a later ticket draws on the background's canvas.
+ * The right column is left for the cat, which a later ticket draws on the background's canvas. An ASCII
+ * divider closes it at the bottom.
  */
 export function Hero() {
   return (
@@ -45,6 +47,7 @@ export function Hero() {
         </div>
         <div aria-hidden="true" className="cat-anchor" />
       </div>
+      <Divider />
     </HeroEntrance>
   );
 }

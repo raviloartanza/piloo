@@ -30,6 +30,8 @@
 
 :root {
   color-scheme: dark;
+  /* The gutter is always reserved (DESIGN.md, Layout and Spacing, Scrollbar), so nothing moves when a scrollbar appears or the loader's scroll lock ends. */
+  scrollbar-gutter: stable;
 }
 
 /* ---- Page frame ---- */
@@ -700,7 +702,6 @@ html[data-motion="on"] .fx-knob {
 /* ---- Sections ---- */
 
 .section {
-  min-height: 100dvh;
   padding-block: 96px 40px;
 }
 
@@ -757,9 +758,8 @@ html[data-motion="on"] [data-block-reveal]:not([data-entrance]) :is(.section-tit
 }
 
 html[data-motion="on"][data-loader="on"] {
-  /* The page behind the loader does not scroll; the gutter stays, so opening it shifts nothing. */
+  /* The page behind the loader does not scroll; the root keeps its gutter, so opening it shifts nothing. */
   overflow: hidden;
-  scrollbar-gutter: stable;
 }
 
 html[data-motion="on"][data-loader="on"] .loader {

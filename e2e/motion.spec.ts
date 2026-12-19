@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { entrances, expect, openIsland, placeHeading, recordEntrances, scrollGently, storeFx, test, titleOpacity, whenSettled } from "./support";
 
-/** Every animated unit of the page: the hero, each section's heading, the Contacts panel, and the footer. */
-const UNITS = ["contacts", "contacts-panel", "footer", "hero", "projects", "ring"];
+/** Every animated unit of the page: the hero, each section's heading, the divider between them, the Contacts panel, and the footer. */
+const UNITS = ["contacts", "contacts-panel", "divider", "footer", "hero", "projects", "ring"];
 
 /** Every element of the page, as the visitor sees it once nothing is left to animate. */
 async function expectFinalState(page: Page) {
