@@ -7,6 +7,7 @@
 | Loader | The film that plays on the first page load of a tab session, before the page opens: a droplet and a cursor build the logo on one canvas | Splash, preloader, intro screen, gate, terminal |
 | Rift | The Pixelated Rift form of Pixel Transition that opens the page from the loader's last frame | Crack transition, split, page transition |
 | Island | The header: one floating box at the top centre, mini at rest and full on hover or focus on a laptop, always full on a tablet and a phone | Header bar, navbar, pill, notch |
+| Divider | The ASCII band of glyphs at the foot of the hero and between Projects and Contacts (`DESIGN.md`, Layout and Spacing) | Separator, rule, wave |
 | Live activity | The short line the island shows for 1.6 s when something happens: the front project changed, a project link opened, FX switched | Toast, notification, snackbar |
 | FX switch | The island control that turns the site's animations on and off | Motion switch, motion toggle, animation toggle |
 | Motion off | The state in which the FX switch is off or the reduced-motion preference is set: every element shows its final state at once | Static mode, no-animation mode |
