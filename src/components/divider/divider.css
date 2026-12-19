@@ -1,0 +1,23 @@
+/*
+ * The ASCII divider (DESIGN.md, Layout and Spacing): an 84 px band across the full width, drawn on
+ * canvas. It sits above the background, takes no pointer events, and is one canvas that fills it.
+ */
+
+.ascii-divider {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 84px;
+  pointer-events: none;
+}
+
+.ascii-divider canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The entrance's start state, for the divider between the sections that is a unit of its own: nothing is printed until it plays. The hero's is hidden by the hero (hero.css). */
+html[data-motion="on"] .ascii-divider[data-unit]:not([data-entrance]) canvas {
+  opacity: 0;
+}

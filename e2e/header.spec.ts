@@ -23,8 +23,9 @@ test.describe("the island at rest", () => {
     const viewport = page.viewportSize()!;
 
     expect(await island(page).evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
-    // Centred in the window, whatever its width.
-    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
+    // Centred in the window, whatever its width: the window less the scrollbar's gutter on a laptop.
+    const visible = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(box.x + box.width / 2 - visible / 2)).toBeLessThanOrEqual(1);
 
     if (isLaptop(testInfo.project.name)) {
       expect(box.width).toBeGreaterThanOrEqual(MINI.least);
@@ -202,7 +203,9 @@ test.describe("the touch layouts", () => {
       await page.setViewportSize({ width, height: 900 });
       await expect(island(page), `${width} px`).toHaveAttribute("data-state", "full");
       // The island is sized on the window's own resize, which a read right after the resize can beat.
-      await expect.poll(async () => (await rect(page, "header")).width, `${width} px`).toBe(touchWidth(width));
+      // `min(100% - 16px, 640px)` of the window less the scrollbar's gutter, which this window, a laptop's, has.
+      const visible = await page.evaluate(() => document.documentElement.clientWidth);
+      await expect.poll(async () => (await rect(page, "header")).width, `${width} px`).toBe(touchWidth(visible));
       const box = await islandAtRest(page);
       expect(box.height, `${width} px`).toBe(56);
       if (clock) await expect(island(page).locator("time"), `${width} px`).toBeVisible();

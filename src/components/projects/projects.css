@@ -1,8 +1,7 @@
 /* ---- Projects: the counter, the tick bar, and the ring (DESIGN.md, Interface Components and Effects) ---- */
 
-/* Projects is as tall as its content, as the reference has it, and not the full screen the placeholder sections keep: 24 px under the ring. */
+/* Projects is as tall as its content, as the reference has it: 24 px under the ring. */
 #projects.section {
-  min-height: 0;
   padding-bottom: 24px;
 }
 
