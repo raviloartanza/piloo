@@ -134,15 +134,14 @@ html[data-motion="on"] .background {
   gap: 10px 20px;
 }
 
+/* The number is a paragraph that holds an inline Red box, as the reference sets it, so the paragraph is a pixel taller than the box. */
 .section-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding-inline: 9px;
+  display: inline-block;
+  padding: 5px 9px 4px;
   background: var(--color-red);
   color: var(--color-black);
-  font: 400 13px/1 var(--font-label);
-  letter-spacing: 0.08em;
+  font: 400 15px/1 var(--font-label);
+  letter-spacing: 0.04em;
 }
 
 .section-title-wrap {
@@ -152,6 +151,7 @@ html[data-motion="on"] .background {
 
 .section-title {
   font: 700 1em/1 var(--font-pixel);
+  letter-spacing: -0.005em;
 }
 
 /* Block Reveal's block: a pixel or two larger than the heading's line box on every side, so no glyph peeks out. */
@@ -168,7 +168,7 @@ html[data-motion="on"] .background {
   will-change: transform;
 }
 
-html[data-motion="on"] [data-block-reveal]:not([data-entrance]) :is(.section-title, .section-badge) {
+html[data-motion="on"] [data-block-reveal]:not([data-entrance]) :is(.section-title, [data-badge]) {
   opacity: 0;
 }
 

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { entrances, expect, placeHeading, recordEntrances, scrollGently, test, titleOpacity, whenSettled } from "./support";
+import { entrances, expect, placeHeading, recordEntrances, scrollGently, storeFx, test, titleOpacity, whenSettled } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },
@@ -42,7 +42,7 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
   expect(parseFloat(title.size)).toBeCloseTo(expected, 1);
   expect(title.lineHeight).toBe(title.size);
 
-  const badge = await page.locator("#projects [data-badge]").evaluate((e) => {
+  const badge = await page.locator("#projects .section-badge").evaluate((e) => {
     const style = getComputedStyle(e);
     return { background: style.backgroundColor, color: style.color, family: style.fontFamily };
   });
@@ -50,6 +50,59 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
   expect(badge.color).toBe("rgb(18, 14, 12)");
   expect(badge.background).not.toBe("rgba(0, 0, 0, 0)");
 });
+
+/**
+ * The reference prototype's own boxes (`design/prototype`, `.sec-head`), read with Playwright at each width with FX off and the
+ * scrollbars of a laptop drawn, so `vw` is 1425 px there and the title is 74.1 px. Offsets are from the heading's left and top edges.
+ * `badge` is the number's paragraph (the flex item), `chip` the Red box painted inside it.
+ */
+const reference = {
+  laptop: { size: 74.1, badge: { w: 39.2, h: 25, top: 24.55 }, chip: { w: 39.2, h: 24 }, titleLeft: 59.2, titleWidth: { projects: 347.05, contacts: 361.05 } },
+  tablet: { size: 44, badge: { w: 39.2, h: 25, top: 9.5 }, chip: { w: 39.2, h: 24 }, titleLeft: 59.2, titleWidth: { projects: 208.25, contacts: 215.25 } },
+  phone: { size: 44, badge: { w: 39.2, h: 25, top: 9.5 }, chip: { w: 39.2, h: 24 }, titleLeft: 59.2, titleWidth: { projects: 208.25, contacts: 215.25 } },
+} as const;
+
+for (const fx of ["off", "on"] as const) {
+  test(`sets each heading's badge and title in the boxes the reference gives, with FX ${fx}`, async ({ page }, testInfo) => {
+    await storeFx(page, fx);
+    await page.goto("/");
+    await whenSettled(page);
+    const expected = reference[testInfo.project.name as keyof typeof reference];
+    for (const { id } of sections) {
+      // After the entrance: one jump to the heading shows its final state, with FX on as with FX off.
+      await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+      await expect(page.locator(`#${id} [data-block-reveal]`)).toHaveAttribute("data-entrance", "done");
+      const read = await page.locator(`#${id} [data-block-reveal]`).evaluate((host) => {
+        const box = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, w: width, h: height };
+        };
+        const head = box(host);
+        const rel = (element: Element) => {
+          const { x, y, w, h } = box(element);
+          return { x: x - head.x, y: y - head.y, w, h };
+        };
+        return {
+          size: parseFloat(getComputedStyle(host.querySelector("h2")!).fontSize),
+          badge: rel(host.querySelector("[data-badge]")!),
+          chip: rel(host.querySelector("[data-badge] > span")!),
+          title: rel(host.querySelector("h2")!),
+        };
+      });
+      const at = (value: number, want: number, what: string) => expect(Math.abs(value - want), `${id} ${what}: ${value} against ${want}`).toBeLessThanOrEqual(0.5);
+      at(read.size, expected.size, "title size");
+      at(read.badge.w, expected.badge.w, "badge width");
+      at(read.badge.h, expected.badge.h, "badge height");
+      at(read.badge.x, 0, "badge left");
+      at(read.badge.y, expected.badge.top, "badge top");
+      at(read.chip.w, expected.chip.w, "painted badge width");
+      at(read.chip.h, expected.chip.h, "painted badge height");
+      at(read.chip.y, expected.badge.top, "painted badge top");
+      at(read.title.x, expected.titleLeft, "title left");
+      at(read.title.w, expected.titleWidth[id], "title width");
+    }
+  });
+}
 
 test.describe("Block Reveal", () => {
   test("plays for each heading, when its top reaches 88% of the viewport, with the number counting up", async ({ page }) => {
