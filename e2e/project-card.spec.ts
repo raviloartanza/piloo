@@ -271,8 +271,9 @@ test.describe("hover and focus", () => {
   test("turn the border Red and the shadow 9 px 9 px in Red dim on a fine pointer", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "laptop", "a fine pointer is the laptop's");
     const style = () => card(page, 0).evaluate((e) => ({ border: getComputedStyle(e).borderTopColor, shadow: getComputedStyle(e).boxShadow }));
+    // The card's own transition settles first (the shadow eases in as the page opens).
+    await expect.poll(async () => (await style()).shadow).toContain("6px 6px");
     expect((await style()).border).not.toBe(await token(page, "--color-red"));
-    expect((await style()).shadow).toContain("6px 6px");
 
     await link(page).hover();
     await expect.poll(async () => (await style()).border).toBe(await token(page, "--color-red"));
@@ -341,6 +342,34 @@ test.describe("Tilt Card", () => {
       await expect(tilting(page)).toHaveCount(0);
       expect(await card(page, 0).evaluate((e) => [getComputedStyle(e).transform, e.style.getPropertyValue("--rx")])).toEqual(["none", ""]);
       await expect(glare).toHaveCSS("opacity", "0");
+    });
+
+    test("asks for frames only while the lean moves, and none once it has arrived or is flat", async ({ page }) => {
+      const onTicker = () =>
+        page.evaluate(() => (document.documentElement.getAttribute("data-frame-loops") ?? "").split(" ").includes("tilt-card"));
+      // Records every change of the root's `data-frame-loops` from here on, so a loop that comes and goes between two looks is seen.
+      await page.evaluate(() => {
+        const seen: boolean[] = [];
+        (window as unknown as { __tilt: boolean[] }).__tilt = seen;
+        new MutationObserver(() =>
+          seen.push((document.documentElement.getAttribute("data-frame-loops") ?? "").split(" ").includes("tilt-card")),
+        ).observe(document.documentElement, { attributes: true, attributeFilter: ["data-frame-loops"] });
+      });
+      const seen = () => page.evaluate(() => (window as unknown as { __tilt: boolean[] }).__tilt);
+
+      expect(await onTicker()).toBe(false);
+      await onCard(page, 0, { x: 0.9, y: 0.2 });
+      // It went on the ticker to lean, and the lean has arrived: the pointer is still, and so is the loop.
+      await expect.poll(async () => Math.abs((await angles(page, 0)).y - 4.8)).toBeLessThan(0.05);
+      await expect.poll(onTicker).toBe(false);
+      expect(await seen()).toContain(true);
+
+      // Leaving puts it on the ticker again until the card is flat, then it is off the ticker.
+      await page.evaluate(() => ((window as unknown as { __tilt: boolean[] }).__tilt.length = 0));
+      await page.mouse.move(8, 8, { steps: 4 });
+      await expect(tilting(page)).toHaveCount(0);
+      await expect.poll(onTicker).toBe(false);
+      expect(await seen()).toContain(true);
     });
 
     test("leans no card but the front one", async ({ page }) => {

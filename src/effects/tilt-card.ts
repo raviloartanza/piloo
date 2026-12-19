@@ -1,4 +1,5 @@
-import { gsap, motionOn } from "./motion-engine";
+import { motionOn } from "./motion-engine";
+import { createTickerLoop } from "./ticker-host";
 
 // Tilt Card (TOOLKIT.md): a card leans a few degrees toward a mouse pointer, the edge nearest the
 // pointer dipping away, while a faint glare follows the pointer across its face; the lean is smoothed
@@ -46,12 +47,10 @@ type Tilt = {
   flat: boolean;
 };
 
-// One loop for every card, on the page's ticker only while a card is moving.
+// One loop for every card, on the page's ticker only while a card is moving (`createTickerLoop`).
 const moving = new Set<Tilt>();
-let awake = false;
 
-function tick(_time: number, deltaMs: number) {
-  const dt = Math.min(0.05, deltaMs / 1000);
+function step(dt: number) {
   for (const tilt of moving) {
     const rate = tilt.flat ? FOLLOW_FLAT : FOLLOW;
     tilt.x = followTilt(tilt.x, tilt.targetX, dt, rate);
@@ -69,20 +68,13 @@ function tick(_time: number, deltaMs: number) {
     // Flat and the pointer gone: the card lets go of its transform.
     if (!tilt.hover) clear(tilt);
   }
-  if (!moving.size) sleep();
 }
+
+const loop = createTickerLoop("tilt-card", () => (moving.size ? "run" : "rest"), step);
 
 function wake(tilt: Tilt) {
   moving.add(tilt);
-  if (awake) return;
-  awake = true;
-  gsap.ticker.add(tick);
-}
-
-function sleep() {
-  if (!awake) return;
-  awake = false;
-  gsap.ticker.remove(tick);
+  loop.wake();
 }
 
 /** Puts the card back to no transform at all. */
@@ -151,7 +143,7 @@ export function setupTiltCard(card: HTMLElement, { max = MAX_DEGREES } = {}): Ti
       card.removeEventListener("pointermove", onMove);
       card.removeEventListener("pointerleave", onLeave);
       moving.delete(tilt);
-      if (!moving.size) sleep();
+      if (!moving.size) loop.pause();
       clear(tilt);
       glare.remove();
     },
