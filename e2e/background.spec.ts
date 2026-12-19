@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { expect, scrollByViewport, storeFx, test } from "./support";
+import { expect, ownLongestTask, scrollByViewport, storeFx, test } from "./support";
 
 const canvas = (page: Page) => page.locator("canvas[data-background]");
 const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready", "", { timeout: 20_000 });
@@ -294,31 +294,6 @@ test.describe("the background with WebGL", () => {
     expect(longest).toBeLessThanOrEqual(50);
   });
 });
-
-/**
- * The longest main-thread task of the page in a Chromium trace, in milliseconds, without the time a
- * frame's commit waits for the GPU. The test browser draws WebGL in software, in a process that
- * the commit waits for, so a frame of the scene counts there as a task that no GPU would make; the
- * page's own scripts, styles, and layout stay in.
- */
-function ownLongestTask(trace: Buffer) {
-  type Event = { ph: string; name: string; pid: number; tid: number; ts: number; dur?: number; args?: { name?: string } };
-  const events = (JSON.parse(trace.toString()) as { traceEvents: Event[] }).traceEvents;
-  const mains = new Set(
-    events.filter((e) => e.ph === "M" && e.name === "thread_name" && e.args?.name === "CrRendererMain").map((e) => `${e.pid}:${e.tid}`),
-  );
-  const onMain = events.filter((e) => e.ph === "X" && mains.has(`${e.pid}:${e.tid}`));
-  const commits = onMain.filter((e) => e.name === "Commit");
-  let longest = 0;
-  for (const task of onMain.filter((e) => e.name === "RunTask")) {
-    const end = task.ts + task.dur!;
-    const waiting = commits
-      .filter((c) => c.pid === task.pid && c.tid === task.tid && c.ts >= task.ts && c.ts + c.dur! <= end)
-      .reduce((sum, c) => sum + c.dur!, 0);
-    longest = Math.max(longest, (task.dur! - waiting) / 1000);
-  }
-  return longest;
-}
 
 test.describe("the page without WebGL", () => {
   test("shows no background and fetches no scene", async ({ page }) => {

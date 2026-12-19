@@ -8,7 +8,9 @@ import { setupMotionLogoLoader } from "@/effects/motion-logo-loader";
  * over the page. Its markup is in the server HTML, so the page never shows before it, and the
  * stylesheet shows it only while the root says the loader plays (`data-loader`). The film is one
  * canvas, drawn by the effect, and has no words; the one thing assistive technology gets is a
- * visually hidden progress bar.
+ * visually hidden progress bar. When the film ends, the rift takes the cover's place: the effect
+ * puts its own canvas on the page, and the root's `data-loader` turns from `on` to `rift`, which
+ * hides this markup.
  */
 export function Loader() {
   const host = useRef<HTMLDivElement>(null);

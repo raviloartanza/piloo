@@ -179,8 +179,8 @@ html[data-motion="on"] [data-block-reveal]:not([data-entrance]) :is(.section-tit
   display: none;
 }
 
-html[data-motion="on"][data-loader="on"] {
-  /* The page behind the loader does not scroll; the root keeps its gutter, so opening it shifts nothing. */
+html[data-motion="on"][data-loader] {
+  /* The page behind the loader and the rift does not scroll; the root keeps its gutter, so opening it shifts nothing. */
   overflow: hidden;
 }
 
@@ -203,6 +203,27 @@ html[data-motion="on"][data-loader="on"] .loader {
   left: 0;
   top: 0;
   display: block;
+}
+
+/*
+ * The rift (Pixel Transition, DESIGN.md, Effects) is a canvas the effect makes when the film ends and
+ * takes off the page when its last block is gone: it takes the cover's place while the root says
+ * `data-loader="rift"`, which hides the cover. Its CSS size is exactly its device pixels, so
+ * `pixelated` only matters where the screen's ratio is above the canvas's 2.
+ */
+.rift {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 300;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* Only the background shows through the rift and the beat after it: the island waits for its entrance. */
+html[data-loader="rift"] .island {
+  visibility: hidden;
 }
 
 /* If the script never starts (the engine's mark never appears on the root), the cover is gone after 24 s. */

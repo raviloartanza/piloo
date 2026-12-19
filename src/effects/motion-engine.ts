@@ -186,11 +186,26 @@ export type SetupArgs = {
 };
 
 // While the loader runs, the root carries `data-loader` (set by `pre-paint.ts`) and the page behind
-// it is closed: no setup starts, so no entrance plays unseen. The loader opens the page when its film
-// ends, or when motion goes off, an uncaught error, or the failsafe shows every final state.
+// it is closed: no setup starts, so no entrance plays unseen. `data-loader` is `on` while the film
+// plays and `rift` from the rift's first block to the end of the beat after it, when the cover is
+// gone and only the background shows. The loader opens the page when the rift and the beat are
+// over, or when motion goes off, an uncaught error, or the failsafe shows every final state.
 
 /** Whether the page is open: the loader is not running, or was never due. */
 export const pageOpen = () => !root().hasAttribute("data-loader");
+
+/** Whether the rift has begun, or the page is open: the background's clock for its first shooting star starts here. */
+export const riftBegun = () => root().getAttribute("data-loader") !== "on";
+
+/** The film is over and the rift's first block is on the screen: the cover goes, the page stays closed. */
+export function beginRift() {
+  if (!pageOpen()) root().setAttribute("data-loader", "rift");
+}
+
+/** A rift cut short, the loader waiting to play again: the cover is back. */
+export function cancelRift() {
+  if (root().getAttribute("data-loader") === "rift") root().setAttribute("data-loader", "on");
+}
 
 const waitingForPage = new Set<() => void>();
 

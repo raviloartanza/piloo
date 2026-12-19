@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createContext } from "@/background/context";
+import { settleScene } from "@/background/scene-ready";
 
 /** Calls `done` once the browser has painted the page's first content; returns the call that cancels. */
 function whenPainted(done: () => void) {
@@ -60,7 +61,8 @@ export function Background() {
     let cancelled = false;
     const start = async () => {
       const context = createContext(canvas.current!);
-      if (!context) return;
+      // No scene will be drawn: the rift does not wait for one.
+      if (!context) return settleScene();
       try {
         const scene = await import("@/background/scene");
         // The glyph atlas is drawn once, so it waits for its face; a face that fails shows a fallback.
@@ -69,6 +71,7 @@ export function Background() {
       } catch (error) {
         // A chunk that did not arrive: the page works without the background.
         console.error("The background did not start.", error);
+        settleScene();
       }
     };
     const cancelStart = afterFirstPaint(() => void start());
