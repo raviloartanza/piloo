@@ -318,6 +318,53 @@
 }
 
 /*
+ * The preview (GLOSSARY.md): the poster picture and the recording, each cropped to cover the body.
+ * The recording sits over the poster and is clear until it has a frame to show; both are the same first frame.
+ */
+.card-preview {
+  overflow: hidden;
+  background: var(--color-black);
+}
+
+.card-preview :is(picture, img, video) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The card is one link: a press on the recording goes to it, so the recording never takes focus. */
+  pointer-events: none;
+}
+
+/*
+ * Tilt Card (DESIGN.md, Effects): the card leans only while `tilt-card.ts` marks it, and at rest it has no
+ * transform at all, so its text sits on whole pixels. The glare is a child the script adds.
+ */
+.card[data-tilting] {
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  will-change: transform;
+}
+
+.card-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    color-mix(in oklch, var(--color-white) 18%, transparent),
+    transparent 55%
+  );
+  transition: opacity 0.15s linear;
+}
+
+.card[data-tilting] .card-glare {
+  opacity: 1;
+}
+
+/*
  * The entrance's start state, only with motion on and until the unit has played: a card's frame is
  * drawn by four strips (Line Drawing) and its fill sits on the strip and the body while they fade
  * in, so a fade moves nothing else. When the frame is whole, the real border (dashed on an empty

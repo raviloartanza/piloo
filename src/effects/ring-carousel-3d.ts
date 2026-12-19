@@ -1,4 +1,6 @@
 import { advanceGlide, startGlide, type Glide } from "./ring-glide";
+import { raiseLiveActivity } from "./live-activity";
+import { setupProjectPreview, type Preview } from "./project-preview";
 import { mod, placeInRing, placeInRow, slotStep, wrapDistance } from "./ring-placement";
 import { setupSlotArt, type SlotArt } from "./slot-art";
 import { createTickerLoop } from "./ticker-host";
@@ -10,7 +12,9 @@ import { createTickerLoop } from "./ticker-host";
 // frame and only when the position changed (`ring-placement.ts` holds the geometry). At rest the
 // front slot has no transform. With motion off the same scroller is a plain flat row. The ring asks
 // for frames only while it moves: a scroll of the scroller is one frame request each, a mouse
-// drag's release is a glide on the page's ticker only until it lands, and at rest there is none.
+// drag's release is a glide on the page's ticker only until it lands, and at rest there is none. It
+// also raises two live activities (GLOSSARY.md): the slot that holds a project names it when it
+// comes to the front, and the card's link says where it opens.
 
 /** The scroller holds this many turns of snap markers and re-centres by one turn after it has rested, so the ring loops. */
 const TURNS = 3;
@@ -42,9 +46,14 @@ export type Ring = {
 /**
  * Sets the ring up on its server-rendered markup. `host` holds the counter, the tick bar, and the
  * region (`[data-ring]`) with the scroller, the reel, the track, and the slots. `flat` is the plain
- * row of motion off. Returns the ring and its cleanup.
+ * row of motion off. `onRest` is told the index of the slot the ring has come to rest on, and -1
+ * when it moves again (Tilt Card leans the front card only while the ring rests); with motion off it
+ * is told nothing. Returns the ring and its cleanup.
  */
-export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean }): Ring {
+export function setupRingCarousel3d(
+  host: HTMLElement,
+  { flat, onRest }: { flat: boolean; onRest?: (index: number) => void },
+): Ring {
   const region = host.querySelector<HTMLElement>("[data-ring]")!;
   const stage = region.querySelector<HTMLElement>("[data-ring-stage]")!;
   const reel = region.querySelector<HTMLElement>("[data-reel]")!;
@@ -55,6 +64,12 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   const ticks = [...host.querySelectorAll<HTMLElement>("[data-ticks] > i")];
   const link = track.querySelector<HTMLElement>("[data-card-link]");
   region.dataset.ring = flat ? "flat" : "3d";
+
+  // The preview of each filled slot (null for an empty one): it plays while its slot is drawn.
+  const previews: (Preview | null)[] = slots.map((slot) => {
+    const video = slot.querySelector<HTMLVideoElement>("video[data-preview]");
+    return video ? setupProjectPreview(video, { motion: !flat, near: host }) : null;
+  });
 
   const art = setupSlotArt([...track.querySelectorAll<HTMLCanvasElement>("canvas[data-n]")], { still: flat });
   const arts = slots.map((slot) => art.arts.find((a) => a.canvas.closest("[data-slot]") === slot) ?? null);
@@ -131,6 +146,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   const distances: number[] = slots.map(() => 0);
   let lastPosition = Number.NaN;
   let front = -1;
+  let rested = -1;
 
   const update = (force = false) => {
     const now = position();
@@ -155,14 +171,25 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
         art.front = d === 0;
         art.held = hidden;
       }
+      previews[i]?.hold(hidden);
     });
     const index = indexNow();
     if (index !== front) {
+      const first = front < 0;
       front = index;
+      // A slot that holds a project names it when it comes to the front; the first placement says nothing.
+      const named = slots[index].dataset.frontActivity;
+      if (!first && named) raiseLiveActivity({ text: named });
       current.textContent = pad(index + 1);
       ticks.forEach((tick, i) => {
         tick.dataset.tick = i < index ? "past" : i === index ? "now" : "";
       });
+    }
+    // At rest on a slot: the front card may lean toward a pointer (Tilt Card); a motion off row never does.
+    const at = !flat && Math.abs(now - Math.round(now)) < AT_REST ? index : -1;
+    if (at !== rested) {
+      rested = at;
+      onRest?.(at);
     }
   };
 
@@ -269,6 +296,11 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
     event.preventDefault();
     goTo(slots.indexOf(slot));
   };
+  // A click that opens the card's link says where it opens. It is heard after `onClick`, which stops a side card's link.
+  const onOpen = (event: MouseEvent) => {
+    const opened = (event.target as Element).closest<HTMLAnchorElement>("[data-card-link]");
+    if (opened && !event.defaultPrevented) raiseLiveActivity({ text: `Opening ${opened.host}`, icon: true });
+  };
   const onFocusIn = (event: FocusEvent) => {
     const slot = (event.target as Element).closest<HTMLElement>("[data-slot]");
     if (slot) goTo(slots.indexOf(slot), false);
@@ -359,6 +391,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   link?.addEventListener("keydown", onLinkKey);
   track.addEventListener("pointerdown", onPress, true);
   track.addEventListener("click", onClick);
+  track.addEventListener("click", onOpen);
   track.addEventListener("focusin", onFocusIn);
   stage.addEventListener("pointerdown", onPointerDown);
   stage.addEventListener("pointermove", onPointerMove);
@@ -396,6 +429,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       link?.removeEventListener("keydown", onLinkKey);
       track.removeEventListener("pointerdown", onPress, true);
       track.removeEventListener("click", onClick);
+      track.removeEventListener("click", onOpen);
       track.removeEventListener("focusin", onFocusIn);
       stage.removeEventListener("pointerdown", onPointerDown);
       stage.removeEventListener("pointermove", onPointerMove);
@@ -403,6 +437,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       stage.removeEventListener("pointercancel", onRelease);
       stage.removeEventListener("click", onDragClick, true);
       art.cleanup();
+      previews.forEach((preview) => preview?.cleanup());
       if (drag?.moved) {
         try {
           stage.releasePointerCapture(drag.id);

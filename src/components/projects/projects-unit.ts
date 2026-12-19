@@ -1,6 +1,8 @@
+import { onFinePointer } from "@/effects/fine-pointer";
 import { addFrame, removeFrame } from "@/effects/line-drawing";
 import { createUnit, gsap, onView, registerSetup } from "@/effects/motion-engine";
 import { pad, setupRingCarousel3d } from "@/effects/ring-carousel-3d";
+import type { TiltCard } from "@/effects/tilt-card";
 import { buildProjectsEntrance, type EntranceCard } from "./projects-entrance";
 
 // The Projects body as one unit (`DESIGN.md`, Effects, Entrance Choreography): the counter, the tick
@@ -23,7 +25,32 @@ export function setupProjects(host: HTMLElement) {
   const totalText = total.textContent!;
 
   return registerSetup(({ anim, ctx }) => {
-    const ring = setupRingCarousel3d(host, { flat: !anim });
+    // Tilt Card: every card is made one, on a fine pointer with motion on, and the ring switches on the one it has come to rest on at the front.
+    let tilts: TiltCard[] = [];
+    let restedOn = -1;
+    const ring = setupRingCarousel3d(host, {
+      flat: !anim,
+      onRest(index) {
+        tilts[restedOn]?.release();
+        restedOn = index;
+        tilts[index]?.enable();
+      },
+    });
+    const stopTilt = anim
+      ? onFinePointer(() => {
+          let cancelled = false;
+          void import("@/effects/tilt-card").then(({ setupTiltCard }) => {
+            if (cancelled) return;
+            tilts = cards.map((card) => setupTiltCard(card));
+            tilts[restedOn]?.enable();
+          });
+          return () => {
+            cancelled = true;
+            tilts.forEach((tilt) => tilt.cleanup());
+            tilts = [];
+          };
+        })
+      : () => {};
     let running: gsap.core.Timeline | undefined;
 
     /** Shows the finished look at once and stops what is still running. */
@@ -51,6 +78,7 @@ export function setupProjects(host: HTMLElement) {
     if (!anim) {
       unit.final();
       return () => {
+        stopTilt();
         ring.cleanup();
         unit.dispose();
       };
@@ -102,6 +130,7 @@ export function setupProjects(host: HTMLElement) {
     const stopView = onView(ctx, [{ unit, play }]);
     return () => {
       stopView();
+      stopTilt();
       ring.cleanup();
       unit.dispose();
     };

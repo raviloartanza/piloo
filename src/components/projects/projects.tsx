@@ -1,11 +1,44 @@
+import Image from "next/image";
 import type { CSSProperties } from "react";
 import { readProjects, SLOTS, type Project } from "@/content/projects";
+import { TALL_QUERY } from "@/effects/project-preview";
 import { placeInRow, wrapDistance } from "@/effects/ring-placement";
 import { Section } from "../section";
 import { ProjectsRing } from "./projects-ring";
 import "./projects.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
+
+/**
+ * The filled card's body (GLOSSARY.md, Preview). The poster is a picture, so the width picks which
+ * one is fetched and a first load carries only that; it is the recording's first frame, and sits
+ * under the `<video>`, which has no source until the script sets it (`project-preview.ts`).
+ */
+function Preview({ project }: { project: Project }) {
+  const { wide, tall } = project.preview;
+  return (
+    <span className="card-field card-preview">
+      <picture>
+        <source media={TALL_QUERY} srcSet={tall.poster} />
+        <Image src={wide.poster} alt="" width={1024} height={584} loading="eager" unoptimized />
+      </picture>
+      <video
+        data-preview
+        muted
+        loop
+        playsInline
+        preload="none"
+        disablePictureInPicture
+        tabIndex={-1}
+        aria-hidden="true"
+        data-wide={wide.video}
+        data-wide-poster={wide.poster}
+        data-tall={tall.video}
+        data-tall-poster={tall.poster}
+      />
+    </span>
+  );
+}
 
 /**
  * One slot. Without script it stands where the plain row puts it (`--d` slots from the front), so
@@ -25,6 +58,8 @@ function Slot({ index, project }: { index: number; project: Project | undefined 
       aria-roledescription="slide"
       aria-label={`${index + 1} of ${SLOTS}`}
       data-far={row.hidden ? "" : undefined}
+      // The live activity the island shows when this slot comes to the front (GLOSSARY.md).
+      data-front-activity={project ? `${project.name} ${project.version}` : undefined}
       style={style}
     >
       {project ? (
@@ -43,7 +78,7 @@ function Slot({ index, project }: { index: number; project: Project | undefined 
             <span className="card-rule" />
             <span className="card-mark card-host">{project.host}</span>
           </span>
-          <span className="card-field" />
+          <Preview project={project} />
         </a>
       ) : (
         <div className="card card-empty">
