@@ -1,14 +1,10 @@
 import {
-  AddEquation,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
-  CustomBlending,
   DynamicDrawUsage,
   LinearFilter,
   Mesh,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
   OrthographicCamera,
   PlaneGeometry,
   Points,
@@ -19,6 +15,8 @@ import {
   WebGLRenderer,
 } from "three";
 import { motionOn, riftBegun, subscribeMotion } from "@/effects/motion-engine";
+import { blending } from "./blending";
+import { CAT_WIDTH } from "./cat/width";
 import { atlasFont, readColours } from "./colours";
 import { createComets } from "./comets";
 import { createFrameLoop, planFrame, type FrameState } from "./frame-plan";
@@ -29,6 +27,7 @@ import { budget } from "./quality";
 import { settleScene } from "./scene-ready";
 import { FAR_OPACITY, MID_OPACITY, RAMP, TRAIL_OPACITY } from "./settings";
 import { POINTS_FRAGMENT, POINTS_VERTEX, QUAD_FRAGMENT, QUAD_VERTEX } from "./shaders";
+import type { Pet } from "./cat/pet";
 import { createTrail } from "./trail";
 
 // The background (GLOSSARY.md): one WebGL canvas, fixed behind every section, in three depth layers.
@@ -82,15 +81,6 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   renderer.setClearColor(0x000000, 0);
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const blending = {
-    blending: CustomBlending,
-    blendEquation: AddEquation,
-    blendSrc: OneFactor,
-    blendDst: OneMinusSrcAlphaFactor,
-    blendSrcAlpha: OneFactor,
-    blendDstAlpha: OneMinusSrcAlphaFactor,
-    transparent: true,
-  };
 
   const { particles } = budget(innerWidth, devicePixelRatio);
   const field = createField(particles);
@@ -99,7 +89,11 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   const atlas = buildAtlas();
   const pointer = trackPointer();
   const fine = matchMedia(FINE_POINTER);
+  const wide = matchMedia(CAT_WIDTH);
 
+  // The cat is a chunk of its own, loaded only where the viewport is wide enough for it.
+  let pet: Pet | null = null;
+  let petLoading = false;
   let width = 1;
   let height = 1;
   let pixelRatio = 1;
@@ -131,6 +125,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       return screenAt(field, i, shift, out);
     },
     random: Math.random,
+    behindCat: (x, y) => pet?.covers(x, y) ?? false,
     flag: (i, slot) => {
       cometFlags[i] = slot + 1;
       cometAttribute.needsUpdate = true;
@@ -265,7 +260,10 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       trail.clear();
     }
     comets.update(dt, run, run && !document.hidden && placed && sinceRift > FIRST_STAR);
+    pet?.update(dt, run);
     renderer.render(scene, camera);
+    // The canvas says so once a frame with the cat in it is out.
+    if (pet && canvas.dataset.catReady === undefined) canvas.dataset.catReady = "";
     frameState.dirty = false;
     frameState.drawnAt = scrollY;
   }
@@ -294,6 +292,25 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   }
 
   let disposed = false;
+  /** Loads the cat on the first moment the viewport is 1024 px wide or wider (the model and rig are not fetched before). */
+  function loadPet() {
+    if (pet || petLoading || disposed || !ready || !wide.matches) return;
+    petLoading = true;
+    void import("./cat/pet")
+      .then((chunk) => chunk.loadCat({ scene, css: uniforms.uCss, dpr: uniforms.uDpr, pointer: pointer.state, redraw, compile: () => renderer.compileAsync(scene, camera) }))
+      .then((loaded) => {
+        if (!loaded) return;
+        if (disposed) loaded.dispose();
+        else {
+          pet = loaded;
+          redraw();
+        }
+      })
+      .catch((error) => console.error("The cat did not load.", error))
+      .finally(() => {
+        petLoading = false;
+      });
+  }
   function onVisibility() {
     if (document.hidden) {
       // A hidden tab draws nothing and flies nothing: no star waits to fall when it comes back.
@@ -303,6 +320,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   }
 
   const stopMotion = subscribeMotion(redraw);
+  wide.addEventListener("change", loadPet);
   addEventListener("resize", resize);
   addEventListener("scroll", wake, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
@@ -315,6 +333,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     canvas.dataset.ready = "";
     settleScene();
     wake();
+    loadPet();
   });
 
   return () => {
@@ -322,12 +341,16 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     ready = false;
     loop.pause();
     stopMotion();
+    wide.removeEventListener("change", loadPet);
+    pet?.dispose();
+    pet = null;
     removeEventListener("resize", resize);
     removeEventListener("scroll", wake);
     document.removeEventListener("visibilitychange", onVisibility);
     pointer.stop();
     comets.clear();
     delete canvas.dataset.ready;
+    delete canvas.dataset.catReady;
     quadGeometry.dispose();
     quadMaterial.dispose();
     geometry.dispose();

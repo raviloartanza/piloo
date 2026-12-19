@@ -62,7 +62,7 @@
   bottom: 0;
 }
 
-/* The right column, left for the cat (its own ticket). */
+/* The right column, the cat's place: the background's canvas draws the cat over this box (`virtual-pet.ts`). */
 .cat-anchor {
   justify-self: center;
   align-self: center;

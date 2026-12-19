@@ -3,12 +3,15 @@ import { buildButton, popIn } from "@/effects/entrance-choreography";
 import { riseLetters, riseLines, splitLetters } from "@/effects/masked-rise";
 import { createUnit, gsap, onView, registerSetup, type SplitText } from "@/effects/motion-engine";
 import { setupTypewriter } from "@/effects/typewriter";
+import { cancelHop, catWhole, HOP_AT, playHop, settlePet } from "@/effects/virtual-pet";
 
 // The hero as one unit (`DESIGN.md`, Effects, Entrance Choreography): one timeline of about 1.1 s in
 // which the name's letters rise (Masked Rise) and its Red shadow slides out, the tagline is dealt
 // by lines, the role bubble pops in and starts typing (Typewriter), each button builds, and the
 // divider at the hero's foot prints. It plays as the page opens and again each time the hero comes
-// back into view.
+// back into view. The cat's hop-in (Virtual Pet) is started from it at `HOP_AT`, once per visit, and
+// is the hero's to make whole again: the motion context's revert puts the cat's plain entrance
+// values back to the hop's start. A hop that is playing when the hero ends is left to finish.
 
 /** Seconds into the timeline, as in `DESIGN.md`. */
 const LETTERS_AT = 0.04;
@@ -63,6 +66,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
       gsap.killTweensOf(divider);
       divider.reveal = 1;
       divider.paint();
+      settlePet();
     };
     const unit = createUnit("hero", host, clear);
 
@@ -83,6 +87,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
 
     if (!anim) {
       typewriter.rest();
+      catWhole();
       unit.final();
       return () => {
         stop();
@@ -105,6 +110,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
           split = riseLines(timeline, tagline, TAGLINE_AT);
           popIn(timeline, pop, BUBBLE_AT);
           timeline.call(typewriter.begin, [], TYPING_AT);
+          timeline.call(() => playHop(ctx), [], HOP_AT);
           buttons.forEach((button, i) => buildButton(timeline, button, labels[i], BUTTONS_AT + i * BUTTONS_APART, BUTTONS_SCALE));
           printDivider(timeline, divider, HERO_PRINT_AT, HERO_PRINT_DURATION);
           running = timeline;
@@ -118,6 +124,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
     return () => {
       stopView();
       stop();
+      cancelHop(ctx);
       unit.dispose();
     };
   });

@@ -4,6 +4,11 @@ import { expect, ownLongestTask, scrollByViewport, storeFx, test } from "./suppo
 
 const canvas = (page: Page) => page.locator("canvas[data-background]");
 const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready", "", { timeout: 20_000 });
+/** Ready, and on a laptop the cat drawn too: it loads after the scene, and a still frame is only still once it is in it. */
+async function readyWithCat(page: Page) {
+  await ready(page);
+  if (page.viewportSize()!.width >= 1024) await expect(canvas(page)).toHaveAttribute("data-cat-ready", "", { timeout: 60_000 });
+}
 
 /** Shows nothing but the background, so a screenshot is the canvas alone. A parent's opacity hides every child, whatever the child's own visibility. */
 const onlyBackground = (page: Page) =>
@@ -18,6 +23,12 @@ const showTab = (page: Page, visible: boolean) =>
     Object.defineProperty(document, "hidden", { configurable: true, get: () => !shown });
     document.dispatchEvent(new Event("visibilitychange"));
   }, visible);
+
+/** The part of the window the cat never stands in: its left 40% on a laptop, where the hero's text is, the whole window elsewhere. */
+function clearOfCat(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  return { x: 0, y: 0, width: width >= 1024 ? Math.floor(width * 0.4) : width, height };
+}
 
 /** The share of pixels of two screenshots of one size that differ by more than a rounding. */
 async function changedShare(a: Buffer, b: Buffer) {
@@ -73,7 +84,7 @@ test.describe("the background with WebGL", () => {
     });
   });
 
-  test("is a chunk of its own, fetched after the first paint, and the first load stays within 400 KB of JavaScript", async ({
+  test("is in chunks of its own, fetched after the first paint, and the first load stays within 400 KB of JavaScript", async ({
     page,
   }) => {
     const scripts = new Map<string, Promise<{ bytes: number; text: string }>>();
@@ -91,18 +102,18 @@ test.describe("the background with WebGL", () => {
     await ready(page);
 
     const loaded = await Promise.all([...scripts].map(async ([url, entry]) => ({ url, ...(await entry) })));
+    // Three.js is in chunks of its own: the scene's, and what it shares with the cat's chunk, which is made at 1024 px and wider.
     const scene = loaded.filter(({ text }) => text.includes("WebGLRenderer"));
-    expect(scene, "one chunk holds the Three.js scene").toHaveLength(1);
+    expect(scene.length, "the Three.js scene is in chunks of its own").toBeGreaterThan(0);
 
-    const timing = await page.evaluate((url) => {
-      const fetched = performance.getEntriesByType("resource").find((entry) => entry.name === url)!;
-      const paint = performance.getEntriesByName("first-contentful-paint")[0];
-      return { fetchedAt: fetched.startTime, paintedAt: paint.startTime };
-    }, scene[0].url);
-    // The server's HTML never names it: the page asks for it itself.
+    // The server's HTML never names them: the page asks for them itself, after its first paint.
     const html = await (await page.request.get("/")).text();
-    expect(html).not.toContain(new URL(scene[0].url).pathname);
-    expect(timing.fetchedAt).toBeGreaterThan(timing.paintedAt);
+    const paintedAt = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0].startTime);
+    for (const { url } of scene) {
+      const fetchedAt = await page.evaluate((name) => performance.getEntriesByType("resource").find((entry) => entry.name === name)!.startTime, url);
+      expect(html).not.toContain(new URL(url).pathname);
+      expect(fetchedAt).toBeGreaterThan(paintedAt);
+    }
 
     // NFR-09: JavaScript on first load, compressed, scene included.
     const total = loaded.reduce((sum, { bytes }) => sum + bytes, 0);
@@ -136,18 +147,23 @@ test.describe("the background with WebGL", () => {
     ["reduced motion", (page: Page) => page.emulateMedia({ reducedMotion: "reduce" })],
   ] as const) {
     test(`draws a still frame with ${name}, the same after a scroll and a resize`, async ({ page }) => {
+      // On a laptop the cat is drawn too, a little after the scene.
+      test.slow();
       await setup(page);
       await page.goto("/");
-      await ready(page);
+      await readyWithCat(page);
       await onlyBackground(page);
 
       const still = await page.screenshot();
       await page.waitForTimeout(1200);
       expect(await changedShare(still, await page.screenshot()), "nothing moves").toBe(0);
 
+      // On a laptop the cat is the hero's and scrolls away with it, so the layers are compared where it never stands.
+      const clip = clearOfCat(page);
+      const before = await page.screenshot({ clip });
       await scrollByViewport(page, 1);
       await page.waitForTimeout(500);
-      expect(await changedShare(still, await page.screenshot()), "a scroll shifts no layer").toBe(0);
+      expect(await changedShare(before, await page.screenshot({ clip })), "a scroll shifts no layer").toBe(0);
 
       const { width, height } = page.viewportSize()!;
       await page.setViewportSize({ width: width - 40, height });
@@ -222,7 +238,7 @@ test.describe("the background with WebGL", () => {
       await ready(page);
       const still = await atRest();
       expect(still, "the still frame was drawn").toBeGreaterThan(0);
-      expect(sceneScripts.size, "the scene's chunk was found").toBe(1);
+      expect(sceneScripts.size, "the scene's chunks were found").toBeGreaterThan(0);
       const requests = await asked();
       expect(requests, "the loop asked for frames while it drew").toBeGreaterThan(0);
       await page.waitForTimeout(1200);
