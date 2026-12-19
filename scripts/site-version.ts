@@ -39,3 +39,9 @@ export function siteVersion(root: string = process.cwd()): string {
   const tag = existsSync(join(root, ".git")) ? fromRepository(root) : fromArchive(root);
   return tag || FIRST_VERSION;
 }
+
+/**
+ * The year of the build, shown in the footer's copyright line (`docs/ARCHITECTURE.md`, Data Flow):
+ * taken from the clock when the page is built, so no year is written in the code.
+ */
+export const siteYear = (now: Date = new Date()): string => String(now.getFullYear());

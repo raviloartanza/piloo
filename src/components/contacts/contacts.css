@@ -1,0 +1,341 @@
+/*
+ * Contacts (DESIGN.md: Layout and Spacing, Interface Components, Effects): the panel with the
+ * statement, its paragraph, the large Start a project button, and one row for each contact channel.
+ * Two columns on the laptop; one below 1100 px, where the rows follow the statement.
+ */
+
+#contacts.section {
+  min-height: 0;
+  padding-block: 96px 104px;
+}
+
+/*
+ * The panel's 1 px frame is the host's own border, and Line Drawing draws over it (`--frame-w`), so the
+ * strips sit on it exactly. The deck inside clips the field and carries the Panel fill.
+ */
+.contacts-panel {
+  --frame-w: 1px;
+  position: relative;
+  margin-top: 28px;
+  border: 1px solid var(--color-line);
+}
+
+.contacts-deck {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--color-panel);
+}
+
+/* 1-Bit Dithering: the canvas is laid out in whole cells by script, a little past the panel's edges where they do not divide. */
+.contacts-dither {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  image-rendering: pixelated;
+  opacity: 0.8;
+}
+
+.contacts-inner {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(28px, 4.4vw, 64px);
+  padding: clamp(24px, 4.4vw, 60px);
+  align-items: stretch;
+}
+
+.contacts-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(20px, 2.2vw, 28px);
+}
+
+/* The statement: two lines, each in a mask that clips only while the entrance plays. */
+.contacts-statement {
+  font: 700 clamp(34px, 4.8vw, 72px) / 1.06 var(--font-jetbrains);
+  letter-spacing: -0.035em;
+}
+
+.statement-line,
+.statement-line > span {
+  display: block;
+}
+
+.contacts-panel[data-entrance="run"] .statement-line {
+  overflow: clip;
+  overflow-clip-margin: 0.22em;
+}
+
+/* The one paragraph of the call to action, in the body's own face and size (DESIGN.md, Typography). */
+.contacts-lead {
+  max-width: 30em;
+  font: 400 15px / 1.6 var(--font-jetbrains);
+  color: var(--color-ink-dim);
+}
+
+/* ---- The rows ---- */
+
+.contact-rows {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  background: color-mix(in oklch, var(--color-black) 90%, transparent);
+  border: 2px solid var(--color-line);
+}
+
+.contact-rows li + li {
+  position: relative;
+  border-top: 1px solid var(--color-line);
+}
+
+/* A divider drawn over the border it stands on, so the entrance can draw it. */
+.row-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: var(--color-line);
+  pointer-events: none;
+}
+
+.contact-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  height: 100%;
+  padding: 18px 22px;
+}
+
+.contact-label {
+  font: 400 12px/1 var(--font-departure);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-mute);
+}
+
+.contact-address {
+  font: 500 17px / 1.2 var(--font-jetbrains);
+  overflow-wrap: anywhere;
+}
+
+/* The arrow is 1.05 em of the body's 15 px (Pixel Icons). */
+.contact-arrow {
+  display: flex;
+  font-size: 15px;
+}
+
+/*
+ * The row's state, which the reference shows on hover and on keyboard focus: the content steps right
+ * (the label and the address 12 px, the arrow's cell 4 px, as the reference's padding does) and the
+ * arrow shifts 3 px up and right (Pixel Icons). The wipe (a fine pointer) sets `data-wiped`; until
+ * it is built, and with no script, a focused row takes the state itself, on any device, and the row
+ * turns White at once. Hover alone is for a fine pointer.
+ */
+.contact-label,
+.contact-address,
+.contact-arrow {
+  transition: translate 0.3s cubic-bezier(0.2, 0.75, 0.1, 1);
+}
+
+.contact-arrow svg {
+  transition: translate 0.2s ease-out;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > :is(.contact-label, .contact-address) {
+  translate: 12px 0;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > .contact-arrow {
+  translate: 4px 0;
+}
+
+.contact-row:is([data-wiped], [href]:not([data-wipe-ready]):focus-visible) > .contact-arrow svg {
+  translate: 3px -3px;
+}
+
+.contact-row[href]:not([data-wipe-ready]):focus-visible {
+  background: var(--color-white);
+  color: var(--color-black);
+}
+
+.contact-row[href]:not([data-wipe-ready]):focus-visible .contact-label {
+  color: var(--color-black);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .contact-row[href]:not([data-wipe-ready]):hover > :is(.contact-label, .contact-address) {
+    translate: 12px 0;
+  }
+
+  .contact-row[href]:not([data-wipe-ready]):hover > .contact-arrow {
+    translate: 4px 0;
+  }
+
+  .contact-row[href]:not([data-wipe-ready]):hover > .contact-arrow svg {
+    translate: 3px -3px;
+  }
+
+  .contact-row[href]:not([data-wipe-ready]):hover {
+    background: var(--color-white);
+    color: var(--color-black);
+  }
+
+  .contact-row[href]:not([data-wipe-ready]):hover .contact-label {
+    color: var(--color-black);
+  }
+}
+
+html[data-motion="off"] .contact-row :is(.contact-label, .contact-address, .contact-arrow, svg) {
+  transition: none;
+}
+
+/* ---- Stripe Wipe: 12 windows, each holding the White fill and a dark copy of the row ---- */
+
+[data-wipe-layer] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+[data-wipe-strip] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+[data-wipe-wiper] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+[data-wiping] :is([data-wipe-wiper], [data-wipe-copy]) {
+  will-change: transform;
+}
+
+[data-wipe-fill] {
+  position: absolute;
+  inset: 0;
+  background: var(--color-white);
+}
+
+[data-wipe-copy] {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  color: var(--color-black);
+  user-select: none;
+}
+
+/* The copy is the row as it is, in Black. */
+[data-wipe-copy] :is(a, .contact-label, .contact-address) {
+  color: var(--color-black);
+}
+
+/* ---- The entrance's start state: only with motion on, and only until the panel's entrance has played ---- */
+
+html[data-motion="on"] .contacts-panel:not([data-entrance]) .contacts-deck,
+html[data-motion="on"] .contacts-panel:not([data-entrance]) :is(.contacts-dither, .contacts-statement, .contacts-lead, .contact-rows, .contact-row) {
+  opacity: 0;
+}
+
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .contact-rows li + li {
+  border-top-color: transparent;
+}
+
+/* Each line of the paragraph sits in a mask with room for its descenders. */
+html[data-motion="on"] .contacts-lead .split-mask {
+  padding-block: 0.14em;
+  margin-block: -0.14em;
+}
+
+/*
+ * The button's entrance, as the hero's: the frame opens from a thin line (`--g`), the fill wipes in
+ * from the left (`--f`), the label slides in, and the press shadow drops in (`--s`). The real border,
+ * fill, and shadow are set aside until it has played and come back, identical, when it ends.
+ */
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn {
+  --a: 0;
+  --g: 0;
+  --f: 0;
+  --s: 0;
+  border-color: transparent;
+  background: transparent;
+  transition: none;
+  box-shadow: calc(var(--s) * 4px) calc(var(--s) * 4px) 0 var(--shc);
+}
+
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fillc);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--f));
+}
+
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: -2px;
+  border: 2px solid var(--bc);
+  transform: scaleY(var(--g));
+  opacity: var(--a);
+  pointer-events: none;
+}
+
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn-in {
+  opacity: 0;
+}
+
+.contacts-panel[data-entrance="run"] .btn::before,
+.contacts-panel[data-entrance="run"] .btn::after {
+  will-change: transform, opacity;
+}
+
+/* ---- Below 1100 px the rows follow the statement ---- */
+
+@media (max-width: 1100px) {
+  .contacts-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- At 560 px and below, as in the reference: each row stacks its label over its address, with the arrow on the right ---- */
+
+@media (max-width: 560px) {
+  .contact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 16px 14px;
+  }
+
+  .contact-label,
+  .contact-address {
+    grid-column: 1;
+  }
+
+  .contact-arrow {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .contact-address {
+    font-size: 15px;
+    letter-spacing: -0.03em;
+  }
+}

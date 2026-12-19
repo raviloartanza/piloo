@@ -116,7 +116,8 @@ test.describe("Block Reveal", () => {
     await recordEntrances(page);
     await page.goto("/");
     await whenSettled(page);
-    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    // One jump from the hero to the Contacts heading (the end of the page is the footer, and on a phone the heading is above it).
+    await placeHeading(page, "contacts", "top", 0.3);
     // Contacts is in view at the end of the jump: its final state, with no entrance played.
     await expect.poll(() => unitStates(page, "contacts")).toEqual(["done"]);
     expect(await titleOpacity(page, "contacts")).toBe("1");

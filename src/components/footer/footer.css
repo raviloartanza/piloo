@@ -1,0 +1,150 @@
+/*
+ * The footer (DESIGN.md: Typography, Interface Components): the logo (40 px) and the wordmark (cap
+ * height 25 px) on the left, the Sections and Contacts columns on the right, and under them the
+ * copyright line. The Panel fill sits behind everything, so its entrance can fade it in.
+ */
+
+.site-footer {
+  position: relative;
+  isolation: isolate;
+  border-top: 1px solid var(--color-line);
+  padding: 44px 0 36px;
+}
+
+.footer-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklch, var(--color-panel) 78%, transparent);
+  pointer-events: none;
+}
+
+/* The top rule and the copyright line's rule are drawn over the borders they stand on. */
+.footer-rule,
+.note-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.footer-rule {
+  background: var(--color-line);
+}
+
+.note-rule {
+  background: var(--color-line-dim);
+}
+
+.foot-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 36px 56px;
+  align-items: center;
+}
+
+.foot-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  align-content: center;
+}
+
+.foot-mark img {
+  width: 40px;
+  height: 40px;
+}
+
+/* Antonio 700, capitals 62.5% of the logo's height (25 px); 0.859375 is its cap height as a share of its size. */
+.foot-name {
+  font: 700 calc(25px / 0.859375) / 1 var(--font-wordmark);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.foot-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.foot-column h4 {
+  margin-bottom: 14px;
+  font: 400 11px/1 var(--font-departure);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-red-text);
+}
+
+.foot-column li + li {
+  margin-top: 2px;
+}
+
+.foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font: 400 13px / 1.2 var(--font-departure);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-dim);
+  border-bottom: 1px solid transparent;
+}
+
+.foot-link:hover,
+.foot-link:focus-visible {
+  color: var(--color-white);
+  border-bottom-color: var(--color-red);
+}
+
+.foot-note {
+  position: relative;
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-line-dim);
+  font: 400 12px / 1.5 var(--font-departure);
+  letter-spacing: 0.08em;
+  color: var(--color-ink-mute);
+  text-transform: uppercase;
+}
+
+.foot-note b {
+  padding: 0 0.35em;
+  font-weight: 400;
+  color: var(--color-orange);
+}
+
+/* ---- The entrance's start state: only with motion on, and only until the footer's entrance has played ---- */
+
+html[data-motion="on"] .site-footer:not([data-entrance="done"]) {
+  border-top-color: transparent;
+}
+
+html[data-motion="on"] .site-footer:not([data-entrance="done"]) .foot-note {
+  border-top-color: transparent;
+}
+
+html[data-motion="on"] .site-footer:not([data-entrance]) :is(.footer-fill, [data-footer-brand], [data-footer-column], [data-note-text]) {
+  opacity: 0;
+}
+
+html[data-motion="on"] .site-footer:not([data-entrance]) :is(.footer-rule, .note-rule) {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+@media (max-width: 1100px) {
+  .foot-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .foot-cols {
+    gap: 22px 16px;
+  }
+}

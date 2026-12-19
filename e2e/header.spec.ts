@@ -295,9 +295,15 @@ test.describe("navigation", () => {
       await openIsland(page);
       await page.getByRole("link", { name }).click();
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
-      // The page scrolls smoothly, so wait for the section's top to reach the window's top.
+      // The page scrolls smoothly, so wait for the section's top to reach the window's top, or for the
+      // page to end first: the last section and the footer are shorter than a tall window.
       await expect
-        .poll(() => page.locator(`section#${id}`).evaluate((e) => Math.abs(e.getBoundingClientRect().top)))
+        .poll(() =>
+          page.locator(`section#${id}`).evaluate((e) => {
+            const left = document.documentElement.scrollHeight - innerHeight - scrollY;
+            return left <= 1 ? 0 : Math.abs(e.getBoundingClientRect().top);
+          }),
+        )
         .toBeLessThanOrEqual(1);
       await expect(page.locator(`#${id}-title`)).toBeInViewport({ ratio: 1 });
     });

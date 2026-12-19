@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { siteVersion } from "./site-version.ts";
+import { siteVersion, siteYear } from "./site-version.ts";
 
 const projectRoot = process.cwd();
 const scratch: string[] = [];
@@ -84,5 +84,16 @@ describe.each([
     commit(dir, "second");
     git(dir, "tag", "scratch");
     expect(siteVersion(where(dir))).toBe("v2.0.0");
+  });
+});
+
+describe("siteYear", () => {
+  it("is the year of the date it is given, as four digits", () => {
+    expect(siteYear(new Date(2031, 5, 1))).toBe("2031");
+    expect(siteYear(new Date(2027, 0, 1))).toBe("2027");
+  });
+
+  it("is the year of now when it is given no date", () => {
+    expect(siteYear()).toBe(String(new Date().getFullYear()));
   });
 });
