@@ -102,6 +102,7 @@ export function setupSlidingHighlight(stage: HTMLElement): SlidingHighlight {
   copyLinks.forEach((link) => {
     link.removeAttribute("href");
     link.removeAttribute("aria-current");
+    link.removeAttribute("data-cursor");
     link.tabIndex = -1;
   });
   const copyParts = copyLinks.flatMap(partsOf);

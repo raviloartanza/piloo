@@ -24,7 +24,7 @@ export function Header() {
         <i aria-hidden="true" className="island-border" />
         <div className="island-fill">
           <canvas data-field aria-hidden="true" className="island-field" />
-          <a href="#top" aria-label="Piloo, back to top" data-brand className="brand">
+          <a href="#top" aria-label="Piloo, back to top" data-brand data-cursor="Go" className="brand">
             <Image src="/piloo_white.svg" alt="" width={16} height={16} priority unoptimized />
             <span aria-hidden="true" data-wordmark className="wordmark">
               Piloo
@@ -45,7 +45,7 @@ export function Header() {
           <div data-stage className="island-stage">
             <nav aria-label="Sections" className="island-nav">
               {sections.map(({ id, number, title }) => (
-                <a key={id} href={`#${id}`}>
+                <a key={id} href={`#${id}`} data-cursor="Go">
                   <span data-nav-number className="nav-number">
                     {number}
                   </span>{" "}

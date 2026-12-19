@@ -44,6 +44,12 @@ describe("the Contacts section as the server renders it", () => {
     expect(rows.map(({ tag }) => attribute(tag, "data-channel"))).toEqual(["email", "whatsapp", "instagram"]);
   });
 
+  it("gives the Thinking Orb Cursor its words: Write on the button, Email, Chat, and Follow on the rows", () => {
+    const button = /<a\b([^>]*class="[^"]*\bbtn\b[^"]*"[^>]*)>/s.exec(markup)!;
+    expect(attribute(button[1], "data-cursor")).toBe("Write");
+    expect(rows.map(({ tag }) => attribute(tag, "data-cursor"))).toEqual(["Email", "Chat", "Follow"]);
+  });
+
   it("shows each channel as readable text with no script: the email's at sign spelled out", () => {
     expect(rows.map(({ address }) => address)).toEqual(["ravilo.divanil at gmail.com", "+62 811 117 791", "@raviloartanza"]);
   });

@@ -53,6 +53,15 @@ describe("the island as the server renders it", () => {
     expect(mini[2].match(/data-digit/g)).toHaveLength(2);
   });
 
+  it("gives the Thinking Orb Cursor its words: Go on the brand and the navigation, Press on the FX switch", () => {
+    const brand = links.find(({ tag }) => attribute(tag, "aria-label") === "Piloo, back to top")!;
+    expect(attribute(brand.tag, "data-cursor")).toBe("Go");
+    const nav = /<nav\b[^>]*aria-label="Sections"[^>]*>(.*?)<\/nav>/s.exec(markup)![1];
+    const words = [...nav.matchAll(/<a\b([^>]*)>/g)].map(([, tag]) => attribute(tag, "data-cursor"));
+    expect(words).toEqual(["Go", "Go"]);
+    expect(attribute(/<button\b([^>]*)>/.exec(markup)![1], "data-cursor")).toBe("Press");
+  });
+
   it("holds the clock of Jakarta, with dashes until the browser says the time", () => {
     const clock = /<time\b([^>]*)>(.*?)<\/time>/s.exec(markup)!;
     expect(attribute(clock[1], "aria-label")).toBe("Time in Jakarta");

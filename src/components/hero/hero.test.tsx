@@ -54,6 +54,11 @@ describe("the hero as the server renders it", () => {
     expect(attribute(start.tag, "class")).toContain("btn-line");
   });
 
+  it("gives the Thinking Orb Cursor its words: Go on Explore, Write on Start a project", () => {
+    expect(attribute(links.find(({ text }) => text === "Explore")!.tag, "data-cursor")).toBe("Go");
+    expect(attribute(links.find(({ text }) => text === "Start a project")!.tag, "data-cursor")).toBe("Write");
+  });
+
   it("leaves the right column for the cat, hidden from a screen reader", () => {
     expect(markup).toMatch(/<div\b[^>]*\bclass="cat-anchor"[^>]*\baria-hidden="true"|<div\b[^>]*\baria-hidden="true"[^>]*\bclass="cat-anchor"/);
   });

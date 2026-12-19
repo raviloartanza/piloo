@@ -1,3 +1,4 @@
+import { cardCursor } from "./cursor-labels";
 import { advanceGlide, startGlide, type Glide } from "./ring-glide";
 import { raiseLiveActivity } from "./live-activity";
 import { setupProjectPreview, type Preview } from "./project-preview";
@@ -30,6 +31,13 @@ const positions = new WeakMap<HTMLElement, number>();
 export const pad = (value: number) => String(value).padStart(2, "0");
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/** Writes a card's word for the Thinking Orb Cursor (`DESIGN.md`, Effects), when it is not the one it has. */
+function setCursor(card: HTMLElement, label: string | undefined) {
+  if (card.getAttribute("data-cursor") === (label ?? null)) return;
+  if (label) card.setAttribute("data-cursor", label);
+  else card.removeAttribute("data-cursor");
+}
+
 export type Ring = {
   /** The living numbers of the empty slots, in slot order (null for a filled slot). */
   readonly arts: (SlotArt | null)[];
@@ -59,6 +67,9 @@ export function setupRingCarousel3d(
   const reel = region.querySelector<HTMLElement>("[data-reel]")!;
   const track = region.querySelector<HTMLElement>("[data-track]")!;
   const slots = [...track.querySelectorAll<HTMLElement>("[data-slot]")];
+  // The card each slot holds: the Thinking Orb Cursor's word for it follows the slot's place.
+  const cards = slots.map((slot) => slot.querySelector<HTMLElement>(".card")!);
+  const filled = cards.map((card) => card.hasAttribute("data-card-link"));
   const n = slots.length;
   const current = host.querySelector<HTMLElement>("[data-count-current]")!;
   const ticks = [...host.querySelectorAll<HTMLElement>("[data-ticks] > i")];
@@ -166,6 +177,7 @@ export function setupRingCarousel3d(
       slot.style.zIndex = String(placed.z);
       slot.toggleAttribute("data-far", hidden);
       slot.toggleAttribute("data-back", back);
+      setCursor(cards[i], cardCursor(d, filled[i]));
       const art = arts[i];
       if (art) {
         art.front = d === 0;

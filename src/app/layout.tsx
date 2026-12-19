@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Background } from "@/components/background/background";
+import { OrbCursor } from "@/components/cursor/orb-cursor";
 import { prePaintScript } from "@/effects/pre-paint";
 import { siteVersion } from "@/version";
 import { fontVariables } from "@/styles/fonts";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh bg-black font-mono text-white">
         <Background />
         {children}
+        <OrbCursor />
       </body>
     </html>
   );

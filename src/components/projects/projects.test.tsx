@@ -95,4 +95,12 @@ describe("Projects as the server renders it", () => {
     const stage = /<div\b[^>]*data-ring-stage[^>]*>/.exec(markup)![0];
     expect(attribute(stage, "tabindex")).toBe("0");
   });
+
+  it("gives the Thinking Orb Cursor its words: Drag over the row, Go on the front card, Press on the others, none on an empty front card", () => {
+    const stage = /<div\b[^>]*data-ring-stage[^>]*>/.exec(markup)![0];
+    expect(attribute(stage, "data-cursor")).toBe("Drag");
+    const cards = slots.map(({ inner }) => /<(?:a|div)\b[^>]*\bclass="card [^"]*"[^>]*>/.exec(inner)![0]);
+    expect(attribute(cards[0], "data-cursor")).toBe("Go");
+    cards.slice(1).forEach((card) => expect(attribute(card, "data-cursor")).toBe("Press"));
+  });
 });
