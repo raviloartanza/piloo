@@ -377,12 +377,16 @@ test.describe("when something goes wrong", () => {
     expect(lit(frame.data)).toBeGreaterThan(1000);
 
     await page.evaluate(() => ((window as unknown as { broken: { on: boolean } }).broken.on = true));
-    await advance(page, 0.1);
-    // The film ends on its last frame at once: the cover is empty Black, and the page is still shut.
+    // The film's next frame fails and ends it, and the rift opens once the page's fonts are there, which takes real time. From
+    // its opening the rift moves with the clock, and its plan's seed is random: its crack passes 80 px from the centre within
+    // about 100 ms of the clock (1 seed in 50 at 85 ms, 1 in 20 at 100 ms), which is how a jump of 0.1 s read 528 pixels away.
+    // So the clock moves a millisecond at a time and stops at the rift's first frame.
+    await runUntil(page, async () => (await phase(page)) === "rift", 1, 1000);
+    await riftRuns(page);
+    // The film ended on its last frame at once: the cover is empty Black, and the page is still shut.
     const last = await pixelsOf(page, ".loader canvas");
     expect(lit(last.data), "pixels that are not Black").toBe(0);
-    await riftRuns(page);
-    // The rift opens on that frame: its first frames show Black everywhere but at the centre.
+    // The rift opens on that frame: its first frame shows Black everywhere but at the centre.
     await expect(rift(page)).toBeVisible();
     const first = await pixelsOf(page, "canvas.rift");
     let away = 0;
@@ -394,6 +398,8 @@ test.describe("when something goes wrong", () => {
       }
     }
     expect(away, "pixels away from the centre that are not opaque Black").toBe(0);
+    // The rift's own run is the next describe's: jump over its frames, then let the beat after it pass.
+    await page.clock.fastForward(5000);
     await untilOpen(page, 50);
     await pageIsOpen(page);
     // The film was not seen to its end: the next load plays it again.
