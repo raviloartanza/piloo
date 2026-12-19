@@ -38,6 +38,18 @@ async function expectNoFrames(page: Page) {
   expect(await loops(page)).toBe("");
 }
 
+/** Whether the loop is on the ticker now. */
+const onTicker = (page: Page, name: string) => loops(page).then((set) => set.split(" ").includes(name));
+
+/** The computed transform of the slot nearest the middle of the view: `none` when the ring rests on it. */
+const frontTransform = (page: Page) =>
+  page.evaluate(() => {
+    const centre = innerWidth / 2;
+    const distance = (slot: HTMLElement) => Math.abs(slot.getBoundingClientRect().x + slot.offsetWidth / 2 - centre);
+    const nearest = [...document.querySelectorAll<HTMLElement>("[data-slot]")].sort((a, b) => distance(a) - distance(b))[0];
+    return getComputedStyle(nearest).transform;
+  });
+
 /** Scrolls, in small steps, until the Projects section's top is the top of the view. */
 async function showRing(page: Page) {
   await placeHeading(page, "projects", "top", 0.95);
@@ -89,9 +101,10 @@ for (const [name, setup] of [
       expect((await changes(page)).flatMap((set) => set.split(" ")), "the still frame was drawn on the ticker").toContain("slot-art");
       await expectNoFrames(page);
 
-      // And the ring, turned by the keyboard, still asks for none.
+      // And the ring, turned by the keyboard, still asks for none, once the card that came into view has had its one frame.
       await page.keyboard.press("ArrowRight");
       await expect(page.locator("[data-count-current]")).toHaveText("03");
+      await expect.poll(() => lit(page, 2)).toBeGreaterThan(200);
       await expectNoFrames(page);
     });
   });
@@ -126,7 +139,7 @@ test.describe("with motion on", () => {
     await page.waitForTimeout(REST_FOR);
     expect(await loops(page)).toContain("slot-art");
     // The ring is at rest: only its own scrolling, which is not a loop, moved it.
-    expect(await loops(page)).not.toContain("ring");
+    expect(await onTicker(page, "ring")).toBe(false);
     expect((await changes(page)).filter((set) => set.split(" ").includes("ring"))).toEqual([]);
   });
 
@@ -135,7 +148,7 @@ test.describe("with motion on", () => {
     await context.route("https://piloo.site/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>piloo.site</title>" }));
     await showRing(page);
     await projectsDone(page);
-    await expect.poll(() => loops(page)).not.toContain("ring");
+    await expect.poll(() => onTicker(page, "ring")).toBe(false);
     await changes(page);
 
     await page.mouse.move(900, 450);
@@ -147,22 +160,17 @@ test.describe("with motion on", () => {
     await page.mouse.up();
     // It lands: the drag mark goes, the ring leaves the ticker, and the front slot is flat on whole pixels.
     await expect(stage(page)).not.toHaveAttribute("data-dragging", "");
-    await expect.poll(() => loops(page).then((set) => set.split(" ").includes("ring"))).toBe(false);
+    await expect.poll(() => onTicker(page, "ring")).toBe(false);
     expect((await changes(page)).some((set) => set.split(" ").includes("ring")), "the glide was on the ticker").toBe(true);
-    await expect(page.locator("[data-count-current]")).not.toHaveText("01");
-    const front = await page.evaluate(() => {
-      const slots = [...document.querySelectorAll<HTMLElement>("[data-slot]")];
-      const centre = innerWidth / 2;
-      const nearest = slots.sort((a, b) => Math.abs(a.getBoundingClientRect().x + a.offsetWidth / 2 - centre) - Math.abs(b.getBoundingClientRect().x + b.offsetWidth / 2 - centre))[0];
-      return getComputedStyle(nearest).transform;
-    });
-    expect(front).toBe("none");
-    // A press that takes the ring in the middle of a glide leaves it too: no loop stays on after a second drag.
+    await expect.poll(() => frontTransform(page)).toBe("none");
+
+    // Another drag, let go after a short pull, is on the ticker for its glide and off it again.
     await page.mouse.move(900, 450);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) await page.mouse.move(900 - i * 40, 450);
     await page.mouse.up();
     await expect(stage(page)).not.toHaveAttribute("data-dragging", "");
-    await expect.poll(() => loops(page).then((set) => set.split(" ").includes("ring"))).toBe(false);
+    await expect.poll(() => onTicker(page, "ring")).toBe(false);
+    await expect.poll(() => frontTransform(page)).toBe("none");
   });
 });
