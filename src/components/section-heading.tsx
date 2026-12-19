@@ -13,10 +13,12 @@ export function SectionHeading({ id, number, title }: { id: string; number: stri
 
   return (
     <div ref={host} data-block-reveal className="section-heading wrap">
-      <p data-badge className="section-badge">
-        <span className="sr-only">{number}</span>
-        <span data-count={number} aria-hidden="true">
-          {number}
+      <p data-badge>
+        <span className="section-badge">
+          <span className="sr-only">{number}</span>
+          <span data-count={number} aria-hidden="true">
+            {number}
+          </span>
         </span>
       </p>
       <div className="section-title-wrap">
