@@ -1,11 +1,15 @@
-import { gsap } from "./motion-engine";
+import type { Plan } from "@/background/frame-plan";
 import { snap } from "./device-pixels";
+import { gsap } from "./motion-engine";
+import { createTickerLoop } from "./ticker-host";
 
 // The empty slots' living ASCII number (`DESIGN.md`, Effects, Ring Carousel 3D). The slot's number
 // is drawn as a mask in Pixelify Sans and sampled into a grid of glyph cells: inside the digits a
 // flowing noise picks the glyph's density, outside it a faint dust drifts. Entrance Choreography
 // types it on: while `reveal` is below 1, a cell is drawn once `reveal` has passed its own order,
-// left to right with a little scatter.
+// left to right with a little scatter. The cards are drawn on the page's ticker only while one of
+// them has something to draw (`createTickerLoop`): with motion on, while a card is on screen; with
+// motion off, until each card has had its one still frame.
 
 const RAMP = " .:-=+*#%@";
 /** A glyph cell, in CSS pixels. */
@@ -18,8 +22,6 @@ export const OTHER_RATE = 12;
 const STILL_AT = 3.2;
 /** The canvas's pixel ratio is at most this, as the glyph sheets are. */
 const MAX_DPR = 2;
-/** A frame longer than this is taken as this long. */
-const LONGEST_FRAME = 0.05;
 /** The most cards drawn in one frame: a card due after that waits for the next, so no frame carries every draw. */
 const DRAWS_PER_FRAME = 2;
 
@@ -29,28 +31,82 @@ export type Clock = { acc: number };
 export const startClock = (index: number, count: number): Clock => ({ acc: index / count / OTHER_RATE });
 
 /**
- * Moves a card's clock on by `dt` seconds. Returns whether its digits are drawn now: when a period
- * has passed, and the card is on screen and not held back by the ring.
+ * Moves a card's clock on by `dt` seconds. Returns whether a period has passed: the card's digits
+ * are due, and are drawn if the card can be drawn (`drawable`).
  */
-export function tickClock(clock: Clock, dt: number, state: { front: boolean; visible: boolean; held: boolean }) {
+export function tickClock(clock: Clock, dt: number, front: boolean) {
   clock.acc += dt;
-  const period = 1 / (state.front ? FRONT_RATE : OTHER_RATE);
+  const period = 1 / (front ? FRONT_RATE : OTHER_RATE);
   if (clock.acc < period) return false;
   clock.acc %= period;
-  return state.visible && !state.held;
+  return true;
 }
 
 /**
  * Which of the cards that want a draw are drawn in this frame: at most `limit`, taken in order from
- * `from` and wrapping round. The others stay wanted and come first in a later frame.
+ * `from` and wrapping round, written into `taken` (emptied first, so a loop keeps one array and a
+ * frame makes none). The others stay wanted and come first in a later frame.
  */
-export function takeDraws(wanted: boolean[], limit: number, from: number) {
-  const taken: number[] = [];
+export function takeDraws(wanted: readonly boolean[], limit: number, from: number, taken: number[] = []) {
+  taken.length = 0;
   for (let k = 0; k < wanted.length && taken.length < limit; k++) {
     const i = (from + k) % wanted.length;
     if (wanted[i]) taken.push(i);
   }
   return taken;
+}
+
+/** What a card says about itself to the loop. */
+export type Card = {
+  /** Its slot is on screen. */
+  visible: boolean;
+  /** The ring holds it back. */
+  held: boolean;
+  /** Its number is to be drawn again now, whatever its clock says. */
+  dirty: boolean;
+  /** Its glyph grid, once the canvas has a size to make it from. */
+  cell: unknown;
+};
+
+/** Whether the card can be drawn now: on screen, not held back, and sized. */
+export const drawable = (card: Card) => card.visible && !card.held && card.cell !== null;
+
+/** Whether a card is drawn in this frame: its digits are due, or it was asked for, and it can be drawn. */
+export const wants = (due: boolean, card: Card) => (due || card.dirty) && drawable(card);
+
+/**
+ * What the loop does. With motion on, it runs while any card can be drawn, since the digits live.
+ * With motion off, it redraws while a card that can be drawn has not had its still frame, then
+ * rests. With nothing to draw it rests, and asks the browser for no frame.
+ */
+export function planCards(cards: readonly Card[], still: boolean): Plan {
+  for (let i = 0; i < cards.length; i++) {
+    if (drawable(cards[i]) && (!still || cards[i].dirty)) return still ? "redraw" : "run";
+  }
+  return "rest";
+}
+
+/** A card as the frame's choice sees it: its clock and whether it is at the front, besides what the loop reads. */
+export type Drawn = Card & { clock: Clock; front: boolean };
+
+/**
+ * The choice of one frame, made in place: moves every clock on (with motion on), marks in `wanted`
+ * the cards to draw, and writes into `taken` the ones this frame draws, at most `DRAWS_PER_FRAME`
+ * from `cursor` on. A card wanted but not taken stays `dirty`, so it is drawn first in a later
+ * frame. Returns the next `cursor`. `wanted` and `taken` are the loop's own arrays, so the frame
+ * makes no object.
+ */
+export function chooseDraws(cards: Drawn[], dt: number, run: boolean, cursor: number, wanted: boolean[], taken: number[]) {
+  for (let i = 0; i < cards.length; i++) {
+    // Motion off has no clock: a card is drawn once, and again when it is asked for.
+    const due = run && tickClock(cards[i].clock, dt, cards[i].front);
+    wanted[i] = wants(due, cards[i]);
+  }
+  takeDraws(wanted, DRAWS_PER_FRAME, cursor, taken);
+  for (let i = 0; i < cards.length; i++) {
+    if (wanted[i] && !taken.includes(i)) cards[i].dirty = true;
+  }
+  return taken.length ? (taken[taken.length - 1] + 1) % cards.length : cursor;
 }
 
 export type SlotArt = {
@@ -129,15 +185,20 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
     return found;
   };
 
-  type State = {
+  type Sprites = { ink: Sheet; dim: Sheet; red: Sheet; orange: Sheet };
+  type State = Card & {
     art: SlotArt;
     label: string;
     context: CanvasRenderingContext2D;
     clock: Clock;
+    front: boolean;
+    held: boolean;
     visible: boolean;
     dirty: boolean;
     dpr: number;
     cell: Cell | null;
+    /** The glyph sheets of the card's pixel ratio, taken when it is built so a draw looks nothing up. */
+    sprites: Sprites | null;
   };
 
   /** The digits' mask, drawn at real size and averaged per glyph cell. False while the canvas has no size. */
@@ -149,6 +210,12 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
     if (width < 10) return false;
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     s.dpr = dpr;
+    s.sprites = {
+      ink: sheet(colours.ink, dpr),
+      dim: sheet(colours.dim, dpr),
+      red: sheet(colours.red, dpr),
+      orange: sheet(colours.orange, dpr),
+    };
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     const cols = Math.floor(width / CELL_W);
@@ -185,14 +252,11 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
   };
 
   const draw = (s: State, time: number) => {
-    const { context: g, cell, dpr } = s;
-    if (!cell) return;
+    const { context: g, cell, dpr, sprites } = s;
+    if (!cell || !sprites) return;
     const { cols, rows, mask } = cell;
     g.clearRect(0, 0, s.art.canvas.width, s.art.canvas.height);
-    const ink = sheet(colours.ink, dpr);
-    const dim = sheet(colours.dim, dpr);
-    const red = sheet(colours.red, dpr);
-    const orange = sheet(colours.orange, dpr);
+    const { ink, dim, red, orange } = sprites;
     const reveal = s.art.reveal;
     for (let cy = 0; cy < rows; cy++) {
       for (let cx = 0; cx < cols; cx++) {
@@ -235,19 +299,36 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
       art: {
         canvas,
         reveal: 1,
-        front: false,
-        held: false,
+        // The ring sets these on each of its updates; a card that is let go wakes the loop.
+        get front() {
+          return s.front;
+        },
+        set front(value) {
+          s.front = value;
+        },
+        get held() {
+          return s.held;
+        },
+        set held(value) {
+          if (value === s.held) return;
+          s.held = value;
+          if (!value) wake();
+        },
         redraw: () => {
           s.dirty = true;
+          wake();
         },
       },
       label: canvas.dataset.n!,
       context: canvas.getContext("2d")!,
       clock: startClock(index, canvases.length),
+      front: false,
+      held: false,
       visible: false,
       dirty: true,
       dpr: 1,
       cell: null,
+      sprites: null,
     };
     return s;
   });
@@ -259,14 +340,17 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
       s.visible = entry.isIntersecting;
       if (s.visible && !s.cell) build(s);
     }
+    wake();
   });
   states.forEach((s) => observer.observe(s.art.canvas.closest("[data-slot]")!));
 
-  const rebuild = () =>
+  const rebuild = () => {
     states.forEach((s) => {
       s.cell = null;
       if (s.visible) build(s);
     });
+    wake();
+  };
   addEventListener("resize", rebuild);
   // The faces the digits and the glyphs are drawn in: the masks are made again once they are there.
   let gone = false;
@@ -296,35 +380,34 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
   });
 
   // Each card has its own clock, so their frames fall in different ticks and the cost is spread. A card
-  // whose number was asked for again (`redraw`, the entrance) is drawn on the next tick whatever its clock.
+  // whose number was asked for again (`redraw`, a resize) is drawn on the next tick whatever its clock.
+  // The loop keeps these and makes nothing in a frame.
+  const wanted: boolean[] = states.map(() => false);
+  const taken: number[] = [];
   let cursor = 0;
-  const tick = (time: number, deltaTime: number) => {
-    const dt = Math.min(LONGEST_FRAME, deltaTime / 1000);
-    const wanted = states.map((s) => {
-      const due = tickClock(s.clock, dt, { front: s.art.front, visible: s.visible, held: s.art.held });
-      return (still ? s.dirty : due || s.dirty) && s.visible && !s.art.held;
-    });
-    const taken = takeDraws(wanted, DRAWS_PER_FRAME, cursor);
-    // What is not drawn now stays wanted for the next frame.
-    states.forEach((s, i) => {
-      if (wanted[i] && !taken.includes(i)) s.dirty = true;
-    });
-    for (const i of taken) {
-      const s = states[i];
-      if (!s.cell && !build(s)) continue;
+  const frame = (dt: number, run: boolean) => {
+    cursor = chooseDraws(states, dt, run, cursor, wanted, taken);
+    for (let k = 0; k < taken.length; k++) {
+      const s = states[taken[k]];
       s.dirty = false;
-      draw(s, still ? STILL_AT : time);
+      draw(s, still ? STILL_AT : gsap.ticker.time);
     }
-    if (taken.length) cursor = (taken[taken.length - 1] + 1) % states.length;
   };
-  gsap.ticker.add(tick);
+  const loop = createTickerLoop("slot-art", () => planCards(states, still), frame);
+  /** Something changed that a frame may have to draw: starts the loop if it rests and there is something to draw. */
+  function wake() {
+    if (gone) return;
+    // A card that is on screen and let go but has no grid yet (its canvas had no size) is tried again.
+    for (const s of states) if (s.visible && !s.held && !s.cell) build(s);
+    if (planCards(states, still) !== "rest") loop.wake();
+  }
 
   return {
     arts: states.map((s) => s.art),
     cleanup() {
       gone = true;
       clearTimeout(warmTimer);
-      gsap.ticker.remove(tick);
+      loop.pause();
       observer.disconnect();
       removeEventListener("resize", rebuild);
     },

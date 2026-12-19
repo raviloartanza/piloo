@@ -34,7 +34,7 @@ type Channels = [number, number, number];
 
 /** Writes into `out` the colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
 function toneInto(out: Channels, { base, red, orange }: Colours, orangeShare: number, strength: number) {
-  for (const c of [0, 1, 2] as const) {
+  for (let c = 0; c < 3; c++) {
     const warm = red[c] + (orange[c] - red[c]) * orangeShare;
     out[c] = Math.round(base[c] + (warm - base[c]) * strength);
   }
