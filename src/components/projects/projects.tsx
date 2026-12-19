@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { readProjects, SLOTS, type Project } from "@/content/projects";
+import { cardCursor } from "@/effects/cursor-labels";
 import { TALL_QUERY } from "@/effects/project-preview";
 import { placeInRow, wrapDistance } from "@/effects/ring-placement";
 import { Section } from "../section";
@@ -65,6 +66,7 @@ function Slot({ index, project }: { index: number; project: Project | undefined 
       {project ? (
         <a
           data-card-link
+          data-cursor={cardCursor(distance, true)}
           className="card card-link"
           href={project.url}
           target="_blank"
@@ -81,7 +83,7 @@ function Slot({ index, project }: { index: number; project: Project | undefined 
           <Preview project={project} />
         </a>
       ) : (
-        <div className="card card-empty">
+        <div data-cursor={cardCursor(distance, false)} className="card card-empty">
           <div className="card-bar">
             <span className="card-no">{number}</span>
             <span className="card-title">Empty slot</span>
@@ -125,7 +127,7 @@ export function Projects() {
           </div>
         </div>
         <div data-ring="" role="region" aria-roledescription="carousel" aria-label="Projects" className="ring-region">
-          <div data-ring-stage tabIndex={0} role="group" aria-label="Projects. Swipe, drag, or use the arrow keys." className="ring-stage">
+          <div data-ring-stage data-cursor="Drag" tabIndex={0} role="group" aria-label="Projects. Swipe, drag, or use the arrow keys." className="ring-stage">
             <div data-reel className="ring-reel">
               <div className="ring-scene">
                 <ul data-track role="list" className="ring-track">

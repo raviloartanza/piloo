@@ -1,0 +1,67 @@
+/* The Thinking Orb Cursor (TOOLKIT.md). The orb's module imports this file, so a touch screen never fetches it. */
+
+/*
+ * The orb is a manual popover, so it lives in the top layer, above the loader's cover and every z-index. A
+ * popover brings the browser's own box (inset, margin, border, padding, background, overflow): each is
+ * cancelled here. Its size is written by the script, in whole device pixels. A browser without popovers
+ * draws it as a fixed element above the page.
+ */
+.thinking-orb {
+  position: fixed;
+  inset: auto;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* The orb exists only while the root says it replaces the cursor (a fine pointer, no reduced-motion preference). */
+html:not([data-orb]) .thinking-orb {
+  display: none;
+}
+
+.thinking-orb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* DESIGN.md, Interface Components, Cursor label: White fill, Black text, Departure Mono 11 px uppercase, beside the ring. */
+.orb-label {
+  position: absolute;
+  left: 70px;
+  top: 38px;
+  padding: 4px 7px 3px;
+  background: var(--color-white);
+  color: var(--color-black);
+  font: 400 11px/1 var(--font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  /* The reference's two-step fade, as it has it. */
+  transition: opacity 0.12s steps(2);
+}
+
+.thinking-orb[data-label] .orb-label {
+  opacity: 1;
+}
+
+/* Near the window's right edge the label sits on the orb's left. */
+.thinking-orb[data-flip] .orb-label {
+  left: auto;
+  right: 70px;
+}
+
+/* The orb is the pointer, so the system cursor goes, an enlarged accessibility cursor too. */
+html[data-orb],
+html[data-orb] * {
+  cursor: none !important;
+}

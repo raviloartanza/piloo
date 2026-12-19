@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { channelHref } from "@/content/contact-link";
 import type { ContactChannel } from "@/content/contacts";
+import { CHANNEL_CURSOR } from "@/effects/cursor-labels";
 
 /**
  * The link to one contact channel (GLOSSARY.md). The server renders an anchor with no address in it
@@ -33,6 +34,7 @@ export function ChannelLink({
       ref={link}
       className={className}
       data-channel={channel.kind}
+      data-cursor={CHANNEL_CURSOR[channel.kind]}
       {...(outside ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {children}

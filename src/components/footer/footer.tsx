@@ -33,7 +33,7 @@ export function Footer({ year = siteYear, version = siteVersion }: { year?: stri
               <ul>
                 {sections.map(({ id, title }) => (
                   <li key={id}>
-                    <a href={`#${id}`} className="foot-link">
+                    <a href={`#${id}`} data-cursor="Go" className="foot-link">
                       <span data-scramble>{title}</span>
                     </a>
                   </li>

@@ -44,6 +44,11 @@ describe("the footer as the server renders it", () => {
     }
   });
 
+  it("gives the Thinking Orb Cursor its words: Go on the section links, Email, Chat, and Follow on the contact links", () => {
+    expect(columns[0].links.map(({ tag }) => attribute(tag, "data-cursor"))).toEqual(["Go", "Go"]);
+    expect(columns[1].links.map(({ tag }) => attribute(tag, "data-cursor"))).toEqual(["Email", "Chat", "Follow"]);
+  });
+
   it("marks each link's label for the hover scramble", () => {
     expect([...markup.matchAll(/<span data-scramble="true">/g)]).toHaveLength(5);
   });

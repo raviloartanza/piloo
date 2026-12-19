@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { CursorLabel } from "@/effects/cursor-labels";
 import { onFinePointer } from "@/effects/fine-pointer";
 import { PixelIcon, type IconName } from "../pixel-icon";
 import "./button.css";
@@ -16,6 +17,7 @@ export function Button({
   tone,
   size,
   icon,
+  cursor,
   children,
 }: {
   href: string;
@@ -23,6 +25,8 @@ export function Button({
   /** `large` is the Contacts primary (`DESIGN.md`, Interface Components, Buttons). */
   size?: "large";
   icon?: IconName;
+  /** The word the Thinking Orb Cursor shows over it: Go for Explore, Write for both Start a project buttons. */
+  cursor: CursorLabel;
   children: string;
 }) {
   const link = useRef<HTMLAnchorElement>(null);
@@ -49,7 +53,7 @@ export function Button({
   );
 
   return (
-    <a ref={link} href={href} className={`btn btn-${tone}${size === "large" ? " btn-lg" : ""}`}>
+    <a ref={link} href={href} data-cursor={cursor} className={`btn btn-${tone}${size === "large" ? " btn-lg" : ""}`}>
       <span className="btn-in">
         <span>{children}</span>
         {icon && <PixelIcon name={icon} />}

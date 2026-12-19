@@ -37,10 +37,10 @@ export function Hero() {
           </p>
           <p className="sr-only">Roles: {roles.join(", ")}.</p>
           <div className="hero-cta">
-            <Button href="#projects" tone="red" icon="down">
+            <Button href="#projects" tone="red" icon="down" cursor="Go">
               Explore
             </Button>
-            <Button href="#contacts" tone="line">
+            <Button href="#contacts" tone="line" cursor="Write">
               Start a project
             </Button>
           </div>

@@ -12,7 +12,7 @@ import "./cat.css";
 export function Cat() {
   return (
     <>
-      <button type="button" hidden data-cat-hit aria-label={S.cat.aria} className="cat-hit" />
+      <button type="button" hidden data-cat-hit data-cursor="Press" aria-label={S.cat.aria} className="cat-hit" />
       <div aria-hidden="true" data-cat-bubble className="cat-bubble">
         <div className="bubble-pop">
           <span className="bubble-box">

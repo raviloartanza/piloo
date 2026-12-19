@@ -16,7 +16,7 @@ const TO_CONTACTS = "#contacts";
 export function StartProjectButton({ mail }: { mail: EmailParts }) {
   const href = useSyncExternalStore(never, () => mailtoHref(mail), () => TO_CONTACTS);
   return (
-    <Button href={href} tone="red" size="large" icon="ne">
+    <Button href={href} tone="red" size="large" icon="ne" cursor="Write">
       Start a project
     </Button>
   );

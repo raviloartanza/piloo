@@ -18,11 +18,18 @@ describe("ChannelLink as the server renders it", () => {
   });
 
   it("sets the channel's kind, and opens the two outside ones in a new tab with noopener noreferrer", () => {
-    expect(renderToStaticMarkup(<ChannelLink channel={email}>x</ChannelLink>)).toBe('<a data-channel="email">x</a>');
+    expect(renderToStaticMarkup(<ChannelLink channel={email}>x</ChannelLink>)).toBe('<a data-channel="email" data-cursor="Email">x</a>');
     for (const channel of [whatsapp, instagram]) {
       const html = renderToStaticMarkup(<ChannelLink channel={channel}>x</ChannelLink>);
       expect(html).toContain('target="_blank"');
       expect(html).toContain('rel="noopener noreferrer"');
     }
+  });
+
+  it("carries the word the Thinking Orb Cursor shows over it: Email, Chat, or Follow", () => {
+    const words = [email, whatsapp, instagram].map(
+      (channel) => /data-cursor="([^"]*)"/.exec(renderToStaticMarkup(<ChannelLink channel={channel}>x</ChannelLink>))?.[1],
+    );
+    expect(words).toEqual(["Email", "Chat", "Follow"]);
   });
 });
