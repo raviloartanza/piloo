@@ -1,6 +1,6 @@
 import { evenLength, onGrid, watchDevicePixelRatio } from "./device-pixels";
 import { createDrop } from "./island-drop";
-import { createField, type Pointer, type Tone } from "./island-field";
+import { createField, type FieldFrame, type Pointer, type Tone } from "./island-field";
 import {
   atRest,
   clamp,
@@ -29,7 +29,7 @@ import {
   type Look,
   type Spring,
 } from "./island-springs";
-import { onLiveActivity, type LiveActivity } from "./live-activity";
+import { onLiveActivity, raiseLiveActivity, type LiveActivity } from "./live-activity";
 import { channels, loadPalette } from "./loader-palette";
 import { gsap, motionOn, onFailure, registerSetup } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
@@ -293,6 +293,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     retarget();
     markMoving();
     field.drawNow(box.width, box.height);
+    syncField();
     // A pointer that rested where the island appears sent no event.
     if (fine() && host.matches(":hover")) beginHover();
     const turn = () => {
@@ -333,6 +334,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     paint();
     markMoving();
     highlight.sync();
+    syncField();
   }
 
   // ---- the targets
@@ -510,7 +512,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   }
   const stopLiveActivities = onLiveActivity(document.documentElement, activity);
 
-  // ---- the field: about 22 frames a second, only while the island and the tab are visible
+  // ---- the field: about 22 frames a second, on the ticker only while it has something to draw
   const onPointerMove = (event: PointerEvent) => {
     pointer.x = event.clientX;
     pointer.y = event.clientY;
@@ -521,22 +523,32 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   addEventListener("pointermove", onPointerMove, { passive: true });
   addEventListener("blur", onPointerOut);
   document.documentElement.addEventListener("pointerleave", onPointerOut);
+  // One frame object and one pointer object, rewritten every frame: the loop creates nothing per frame.
+  const lean: Pointer = { x: 0, y: 0 };
+  const fieldState: FieldFrame = { morphing: false, pointer: null, width: 0, height: 0 };
   /** The pointer from the island's centre when it is a mouse near enough to lean the field. */
   function nearPointer(): Pointer | null {
     if (touch || !fineQuery.matches || !pointer.inside || pointer.type !== "mouse") return null;
-    const x = pointer.x - document.documentElement.clientWidth / 2;
-    const y = pointer.y - (box.top + box.height / 2);
-    return Math.abs(x) < box.width / 2 + LEAN_REACH.x && Math.abs(y) < box.height / 2 + LEAN_REACH.y ? { x, y } : null;
+    lean.x = pointer.x - document.documentElement.clientWidth / 2;
+    lean.y = pointer.y - (box.top + box.height / 2);
+    return Math.abs(lean.x) < box.width / 2 + LEAN_REACH.x && Math.abs(lean.y) < box.height / 2 + LEAN_REACH.y ? lean : null;
   }
-  const fieldFrame = (_time: number, deltaTime: number) =>
-    field.tick(deltaTime / 1000, {
-      visible: entered && !document.hidden,
-      morphing: ticking,
-      pointer: nearPointer(),
-      width: box.width,
-      height: box.height,
-    });
-  gsap.ticker.add(fieldFrame);
+  const fieldFrame = (_time: number, deltaTime: number) => {
+    fieldState.morphing = ticking;
+    fieldState.pointer = nearPointer();
+    fieldState.width = box.width;
+    fieldState.height = box.height;
+    field.tick(deltaTime / 1000, fieldState);
+  };
+  let fieldRuns = false;
+  /** The field is on the ticker only while the island has arrived, motion is on, and the tab is visible. */
+  function syncField() {
+    const run = entered && motionOn() && !document.hidden;
+    if (run === fieldRuns) return;
+    fieldRuns = run;
+    if (run) gsap.ticker.add(fieldFrame);
+    else gsap.ticker.remove(fieldFrame);
+  }
 
   // ---- the scroll-progress line
   const progressNow = () => {
@@ -548,12 +560,18 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     paintProgress();
   };
   const onVisible = () => {
+    syncField();
     if (!document.hidden) onScroll();
   };
   addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", onVisible);
 
   // ---- start
+  // The failsafe in `island.css` shows the island whole after 3 s when the script has not measured it
+  // by then. An island the visitor already sees is never hidden again to play a droplet: it takes
+  // its final size at once (the page's own loader hides it behind its cover, which is no failsafe).
+  const shownByFailsafe = motionOn() && !document.documentElement.hasAttribute("data-loader") && getComputedStyle(host).visibility === "visible";
+  if (shownByFailsafe) host.dataset.in = "";
   setDigits(positions[0].number);
   setScrambleText(name, positions[0].title);
   scrolled = progressNow();
@@ -567,6 +585,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
 
   // The motion engine's context: a change of the FX switch or of the preference reverts the digit
   // rolls and runs this again, and with motion off the island is at its final size at once.
+  let motionWas: boolean | undefined;
   const stopSetup = registerSetup(({ anim, ctx }) => {
     context = ctx;
     setDigits(positions[section].number);
@@ -576,8 +595,13 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     field.setStill(!anim);
     // The droplet plays once per load, when the page opens (the signal of the rift's ticket will move it);
     // an entrance cut short by the FX switch is over, and one that played is never played again.
-    if (!anim) finish();
+    if (!anim || shownByFailsafe) finish();
     else if (!entered && !entering) enter();
+    syncField();
+    // Motion turned off or on after the page opened, by the FX switch or by the system's preference,
+    // is said as a live activity like any other.
+    if (motionWas !== undefined && motionWas !== anim) raiseLiveActivity({ text: anim ? "FX on" : "FX off" });
+    motionWas = anim;
     return () => {
       context = undefined;
     };
@@ -592,7 +616,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     stop();
     drop.kill();
     seedTween?.kill();
-    gsap.ticker.remove(fieldFrame);
+    if (fieldRuns) gsap.ticker.remove(fieldFrame);
+    fieldRuns = false;
     removeEventListener("pointermove", onPointerMove);
     removeEventListener("blur", onPointerOut);
     document.documentElement.removeEventListener("pointerleave", onPointerOut);

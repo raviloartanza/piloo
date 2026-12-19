@@ -101,7 +101,7 @@ function fakeCanvas() {
   return { canvas, frames };
 }
 
-const running: FieldFrame = { visible: true, morphing: false, pointer: null, width: 272, height: 44 };
+const running: FieldFrame = { morphing: false, pointer: null, width: 272, height: 44 };
 /** Runs the field for `seconds` of 60 Hz frames. */
 function run(field: ReturnType<typeof createField>, seconds: number, frame: FieldFrame = running) {
   for (let i = 0; i < Math.round(seconds * 60); i++) field.tick(1 / 60, frame);
@@ -135,14 +135,37 @@ describe("the field on a canvas", () => {
     expect(frames.length).toBeLessThanOrEqual(FIELD_FPS + 1);
   });
 
-  it("draws nothing while the island is not visible (before it arrives, or in a hidden tab)", () => {
+  it("draws no frame until it is ticked, and none after a hard stall draws more than one", () => {
     const { canvas, frames } = fakeCanvas();
     const field = createField(canvas, colours);
     field.resize(640, 56, 1);
-    run(field, 2, { ...running, visible: false });
     expect(frames).toHaveLength(0);
-    run(field, 0.5);
-    expect(frames.length).toBeGreaterThan(5);
+    // A tab that was away comes back with one long frame: one drawing, not a burst to catch up.
+    field.tick(30, running);
+    expect(frames).toHaveLength(1);
+    field.tick(0.001, running);
+    expect(frames.length).toBeLessThanOrEqual(2);
+  });
+
+  it("keeps at most two ripples at once, the older giving way, and lets each die away in a second", () => {
+    const { canvas, frames } = fakeCanvas();
+    const field = createField(canvas, colours);
+    field.resize(640, 56, 1);
+    field.ripple();
+    run(field, 0.3);
+    field.ripple();
+    run(field, 0.2);
+    field.ripple();
+    run(field, 0.2);
+    expect(frames.length).toBeGreaterThan(10);
+    run(field, 1.7);
+    const quiet = fakeCanvas();
+    const other = createField(quiet.canvas, colours);
+    other.resize(640, 56, 1);
+    run(other, 2.4);
+    // With every ripple over, the two fields draw the same noise (the same time has passed).
+    const last = (f: ImageData[]) => new Uint32Array(f[f.length - 1].data.buffer);
+    expect(last(frames)).toEqual(last(quiet.frames));
   });
 
   it("is one still frame with FX off: it draws once and no more", () => {

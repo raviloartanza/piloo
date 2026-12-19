@@ -1,3 +1,4 @@
+import { stroke } from "./device-pixels";
 import { BAYER8, clamp } from "./loader-layout";
 
 // 1-Bit Dithering (TOOLKIT.md) behind the Dynamic Island's contents, in canvas 2D: a slow drifting
@@ -21,20 +22,28 @@ const SCALE_X = 0.07;
 const SCALE_Y = 0.16;
 const DRIFT = [0.1, 0.04] as const;
 const MORPH_BOOST = 3.2;
+/** The longest step one frame takes into the field, in seconds, so a stalled frame does not throw its drift. */
+const MAX_STEP = 0.1;
 /** One ripple: seconds, how far it reaches in pixels, how wide its ring is, and how bright. */
 const RIPPLE = { duration: 1.0, reach: 300, width: 15, amplitude: 0.55 } as const;
 
 type Rgb = readonly [number, number, number];
 export type Colours = { base: Rgb; red: Rgb; orange: Rgb };
 
-/** The colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
-export function fieldTone({ base, red, orange }: Colours, orangeShare: number, strength: number): Rgb {
-  const channel = (c: 0 | 1 | 2) => {
+type Channels = [number, number, number];
+
+/** Writes into `out` the colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
+function toneInto(out: Channels, { base, red, orange }: Colours, orangeShare: number, strength: number) {
+  for (const c of [0, 1, 2] as const) {
     const warm = red[c] + (orange[c] - red[c]) * orangeShare;
-    return Math.round(base[c] + (warm - base[c]) * strength);
-  };
-  return [channel(0), channel(1), channel(2)];
+    out[c] = Math.round(base[c] + (warm - base[c]) * strength);
+  }
+  return out;
 }
+
+/** The colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
+export const fieldTone = (colours: Colours, orangeShare: number, strength: number): Rgb =>
+  toneInto([0, 0, 0], colours, orangeShare, strength);
 
 // A value noise on a periodic 128 by 128 lattice, hashed once: the work per cell is four table reads.
 const LATTICE = 128;
@@ -73,8 +82,12 @@ const toneOf = (tone: Tone) => ({ orange: tone === "projects" ? 0 : tone === "co
 
 export type Pointer = { x: number; y: number };
 
-/** What the island says each frame: whether it is visible, how big it is, whether it morphs, where the pointer is (from its centre). */
-export type FieldFrame = { visible: boolean; morphing: boolean; pointer: Pointer | null; width: number; height: number };
+/**
+ * What the island says each frame: how big it is, whether it morphs, where the pointer is (from its
+ * centre). The island owns one of these and rewrites it; the loop that calls `tick` runs only while
+ * the island and the tab are visible and motion is on.
+ */
+export type FieldFrame = { morphing: boolean; pointer: Pointer | null; width: number; height: number };
 
 export function createField(canvas: HTMLCanvasElement, colours: Colours) {
   const context = canvas.getContext("2d", { alpha: false })!;
@@ -89,20 +102,23 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
   let boost = 0;
   let still = false;
   let drawn = false;
-  let lit: Rgb = [0, 0, 0];
+  const lit: Channels = [0, 0, 0];
   const current: { orange: number; strength: number } = { orange: 0.5, strength: STRENGTH.hero };
   const goal = { ...current };
+  // The ripples in flight, as their ages, the oldest first (at most two); a frame writes their rings in place.
   const ripples: number[] = [];
+  const ringRadius = [0, 0];
+  const ringAmplitude = [0, 0];
   const lean = { x: 0, y: 0 };
   const pointerAt = { on: 0, x: 0, y: 0 };
 
-  const pack = ([r, g, b]: Rgb) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  const pack = (r: number, g: number, b: number) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 
   function draw(width: number, height: number) {
     if (!image || !pixels) return;
-    lit = fieldTone(palette, current.orange, current.strength);
-    const litPixel = pack(lit);
-    const basePixel = pack(palette.base);
+    toneInto(lit, palette, current.orange, current.strength);
+    const litPixel = pack(lit[0], lit[1], lit[2]);
+    const basePixel = pack(palette.base[0], palette.base[1], palette.base[2]);
     // Only the cells the island shows, and a margin for the next frames of a growing island, are
     // computed; the rest keep their last values, and a fresh canvas starts as the base colour.
     if (!drawn) pixels.fill(basePixel);
@@ -112,11 +128,16 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
     const driftY = time * DRIFT[1];
     const halfCols = width ? Math.min(cx, Math.ceil((width / 2 + 56) / cell)) : cx;
     const halfRows = width ? Math.min(cy, Math.ceil((height / 2 + 20) / cell)) : cy;
-    const [i0, i1, j0, j1] = [Math.floor(cx - halfCols), Math.ceil(cx + halfCols), Math.floor(cy - halfRows), Math.ceil(cy + halfRows)];
-    const rings = ripples.map((age) => {
-      const f = age / RIPPLE.duration;
-      return { radius: RIPPLE.reach * (1 - (1 - f) ** 2.2), amplitude: RIPPLE.amplitude * (1 - f) ** 1.4 };
-    });
+    const i0 = Math.floor(cx - halfCols);
+    const i1 = Math.ceil(cx + halfCols);
+    const j0 = Math.floor(cy - halfRows);
+    const j1 = Math.ceil(cy + halfRows);
+    const rings = ripples.length;
+    for (let r = 0; r < rings; r++) {
+      const f = ripples[r] / RIPPLE.duration;
+      ringRadius[r] = RIPPLE.reach * (1 - (1 - f) ** 2.2);
+      ringAmplitude[r] = RIPPLE.amplitude * (1 - f) ** 1.4;
+    }
     const px = cx + pointerAt.x / cell;
     const py = cy + pointerAt.y / cell;
     for (let j = j0; j < j1; j++) {
@@ -127,11 +148,11 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
         const x = (i + lean.x) * SCALE_X + driftX;
         const noise = 0.65 * valueNoise(x, y) + 0.35 * valueNoise(x * 2.3 + 11.7 - time * 0.05, y2);
         let value = smooth(0.38, 0.86, noise) * 0.6;
-        for (const ring of rings) {
+        for (let r = 0; r < rings; r++) {
           const ex = (i - cx) * cell;
           const ey = (j - cy) * cell * 2.2;
-          const distance = (Math.sqrt(ex * ex + ey * ey) - ring.radius) / RIPPLE.width;
-          if (distance < 3 && distance > -3) value += ring.amplitude * Math.exp(-distance * distance);
+          const distance = (Math.sqrt(ex * ex + ey * ey) - ringRadius[r]) / RIPPLE.width;
+          if (distance < 3 && distance > -3) value += ringAmplitude[r] * Math.exp(-distance * distance);
         }
         if (pointerAt.on > 0.01) {
           const ex = (i - px) * cell;
@@ -164,7 +185,7 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
     },
     /** Sizes the canvas to cover `cssWidth` by `cssHeight` of the island on whole device pixels: one canvas pixel per cell of 2 px. */
     resize(cssWidth: number, cssHeight: number, dpr: number) {
-      const cellDevice = Math.max(2, Math.round(2 * dpr));
+      const cellDevice = Math.max(2, stroke(2, dpr));
       cell = cellDevice / dpr;
       cols = Math.ceil(cssWidth / cell);
       rows = Math.ceil(cssHeight / cell);
@@ -210,10 +231,10 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
     drawNow(width: number, height: number) {
       if (!still) draw(width, height);
     },
-    /** One frame of the page's ticker, `dt` seconds: draws about `FIELD_FPS` times a second, and only while visible. */
-    tick(dt: number, { visible, morphing, pointer, width, height }: FieldFrame) {
-      if (still || !visible || !image) return;
-      waited += dt;
+    /** One frame of the page's ticker, `dt` seconds: draws about `FIELD_FPS` times a second. */
+    tick(dt: number, { morphing, pointer, width, height }: FieldFrame) {
+      if (still || !image) return;
+      waited += Math.min(dt, MAX_STEP);
       if (waited < 1 / FIELD_FPS) return;
       const step = waited;
       waited = Math.min(waited - 1 / FIELD_FPS, 1 / FIELD_FPS);
@@ -222,10 +243,9 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
       const follow = 1 - Math.exp(-step * 2.6);
       current.orange += (goal.orange - current.orange) * follow;
       current.strength += (goal.strength - current.strength) * follow;
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        ripples[i] += step;
-        if (ripples[i] > RIPPLE.duration) ripples.splice(i, 1);
-      }
+      for (let i = 0; i < ripples.length; i++) ripples[i] += step;
+      // The oldest is first, so the ones that are over are at the front.
+      while (ripples.length && ripples[0] > RIPPLE.duration) ripples.shift();
       if (pointer) {
         pointerAt.on += (1 - pointerAt.on) * (1 - Math.exp(-step * 6));
         pointerAt.x = pointer.x;

@@ -1,4 +1,5 @@
 import { gsap } from "gsap";
+import { stroke } from "./device-pixels";
 import { BAYER8, clamp, ez, lerp } from "./loader-layout";
 import { col } from "./loader-palette";
 
@@ -16,13 +17,26 @@ export const DROP_T = { fall: 0.3, hit: 0.58, flat: 0.07, swell: 0.7, end: 1.75 
 /** The droplet's width, and the side of the seed cell the island starts from. */
 const WIDTH = 13;
 const SEED = 18;
-/** The rings the impact sends out: when each starts after the hit, how long it takes, how far it reaches (pixels), and its ease. */
+/**
+ * The rings the impact sends out: when each starts after the hit, how long it takes, and how far it
+ * reaches (pixels). Both grow on `power2.out`, as the reference draws them (it declares `expo.out`
+ * for the second and draws `power2.out`).
+ */
 const RINGS = [
-  { delay: 0, duration: 0.95, reach: 100, ease: "power2.out" },
-  { delay: 0.13, duration: 0.8, reach: 64, ease: "expo.out" },
+  { delay: 0, duration: 0.95, reach: 100 },
+  { delay: 0.13, duration: 0.8, reach: 64 },
 ] as const;
+const RING_EASE = "power2.out";
 const CANVAS = { width: 300, height: 120 };
 const GRAVITY = 9;
+
+/** How far ring `index` has grown (pixels) `after` seconds after the hit, with the share of its life it has lived; null while it is not out. */
+export function ringAt(index: 0 | 1, after: number): { radius: number; life: number } | null {
+  const r = RINGS[index];
+  const life = (after - r.delay) / r.duration;
+  if (life <= 0 || life >= 1) return null;
+  return { radius: lerp(4, r.reach, ez(RING_EASE)(life)), life };
+}
 
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
 /** The eight splash droplets: a repeatable sideways and upward speed, start offset, and size in cells. */
@@ -112,7 +126,7 @@ export function createDrop(canvas: HTMLCanvasElement) {
 
   function size() {
     const dpr = window.devicePixelRatio || 1;
-    const cellDevice = Math.max(2, Math.round(2 * dpr));
+    const cellDevice = Math.max(2, stroke(2, dpr));
     cell = cellDevice / dpr;
     cols = Math.ceil(CANVAS.width / cell);
     if (cols % 2) cols++;
@@ -187,13 +201,12 @@ export function createDrop(canvas: HTMLCanvasElement) {
     const cx = (cols / 2) * cell;
     const after = t - DROP_T.hit;
     if (after > 0) {
-      for (const r of RINGS) {
-        const f = (after - r.delay) / r.duration;
-        if (f <= 0 || f >= 1) continue;
-        const radius = lerp(4, r.reach, ez(r.ease)(f));
-        const fade = Math.pow(1 - f, 1.2);
-        ring(cx, groundY, radius, 5 * cell, 0.42 * fade, 0.34, col("redDim"));
-        ring(cx, groundY, radius, 2 * cell, 0.8 * fade, 0.34, col("red"));
+      for (const index of [0, 1] as const) {
+        const out = ringAt(index, after);
+        if (!out) continue;
+        const fade = Math.pow(1 - out.life, 1.2);
+        ring(cx, groundY, out.radius, 5 * cell, 0.42 * fade, 0.34, col("redDim"));
+        ring(cx, groundY, out.radius, 2 * cell, 0.8 * fade, 0.34, col("red"));
       }
       // The splash droplets the impact throws up, in arcs under gravity.
       g.fillStyle = col("white");

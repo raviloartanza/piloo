@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildDropTimeline, DROP_T, dropShape } from "./island-drop";
+import { buildDropTimeline, DROP_T, dropShape, ringAt } from "./island-drop";
 
 const GROUND = 39;
 const CENTRE = 34;
@@ -87,5 +87,23 @@ describe("the droplet's shape", () => {
     expect(dropShape(DROP_T.swell, GROUND, CENTRE)).toBeNull();
     expect(dropShape(1.2, GROUND, CENTRE)).toBeNull();
     expect(dropShape(-0.1, GROUND, CENTRE)).toBeNull();
+  });
+});
+
+describe("the droplet's rings", () => {
+  it("are out 0.95 s and 0.80 s after the hit, the second starting 0.13 s late, and none before or after", () => {
+    expect(ringAt(0, -0.1)).toBeNull();
+    expect(ringAt(0, 0.95)).toBeNull();
+    expect(ringAt(1, 0.1)).toBeNull();
+    expect(ringAt(1, 0.13 + 0.8)).toBeNull();
+    expect(ringAt(0, 0.001)).not.toBeNull();
+    expect(ringAt(1, 0.14)).not.toBeNull();
+  });
+
+  it("both grow on power2.out, as the reference draws them, from 4 px to 100 px and to 64 px", () => {
+    // GSAP's power2.out is 1 - (1 - f)^3: a quarter of the way is 57.8125 % of the distance, half is 87.5 %.
+    expect(ringAt(0, 0.95 * 0.5)!.radius).toBeCloseTo(4 + (100 - 4) * 0.875, 6);
+    expect(ringAt(1, 0.13 + 0.8 * 0.5)!.radius).toBeCloseTo(4 + (64 - 4) * 0.875, 6);
+    expect(ringAt(1, 0.13 + 0.8 * 0.25)!.radius).toBeCloseTo(4 + (64 - 4) * 0.578125, 6);
   });
 });

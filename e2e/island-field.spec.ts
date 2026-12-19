@@ -64,12 +64,20 @@ test.describe("the field", () => {
     expect(drawn).toBeGreaterThanOrEqual(20);
     expect(drawn).toBeLessThanOrEqual(24);
 
-    // A hidden tab draws nothing.
-    await page.evaluate(() => Object.defineProperty(document, "hidden", { configurable: true, get: () => true }));
+    // A hidden tab draws nothing, and the field is drawn again once it shows.
+    const tab = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await tab(true);
     await advance(page, 100);
     const held = await frames(page);
     await advance(page, 2000);
     expect(await frames(page)).toBe(held);
+    await tab(false);
+    await advance(page, 1000);
+    expect((await frames(page)) - held).toBeGreaterThanOrEqual(20);
   });
 
   test("is one still frame with FX off", async ({ page }) => {

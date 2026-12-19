@@ -233,6 +233,19 @@ test.describe("on a tablet and a phone", () => {
   });
 });
 
+test("says FX off when the system's reduced-motion preference turns on in the middle of the page, and FX on when it turns off", async ({ page }) => {
+  await onHeldClock(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+  await advance(page, 20);
+  await expect(status(page)).toHaveText("FX off");
+  await advance(page, 2000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+  await advance(page, 20);
+  await expect(status(page)).toHaveText("FX on");
+});
+
 test.describe("with motion off", () => {
   test("is at the mini island's own size, easing the line in over about 0.12 s", async ({ page }, testInfo) => {
     test.skip(!isLaptop(testInfo.project.name), "the mini island is a laptop's");

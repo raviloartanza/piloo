@@ -123,6 +123,43 @@ test.describe("with motion off", () => {
   });
 });
 
+test.describe("when the scripts come late", () => {
+  test("an island the 3 s failsafe already showed stays shown when they arrive, whole, with no droplet", async ({ page }) => {
+    await countDrops(page);
+    // Records each change of the island's visibility, in order, from before the first paint (a test's own variable).
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { __visibility: string[] }).__visibility = seen;
+      const watch = () => {
+        const header = document.querySelector("header");
+        const visibility = header && getComputedStyle(header).visibility;
+        if (visibility && seen[seen.length - 1] !== visibility) seen.push(visibility);
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(island(page)).toHaveCSS("visibility", "hidden");
+    // The failsafe shows the island at 3 s, with no script. Then the scripts arrive.
+    await expect(island(page)).toHaveCSS("visibility", "visible", { timeout: 6000 });
+    release();
+    await expect(island(page)).toHaveAttribute("data-ready", "");
+    await expect(island(page)).toHaveAttribute("data-in", "");
+    await expect(island(page)).not.toHaveAttribute("data-moving", /.*/);
+    // Give a hide that a late script might bring a few frames to show.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await page.evaluate(() => (window as unknown as { __visibility: string[] }).__visibility)).toEqual(["hidden", "visible"]);
+    expect(await shown(page)).toBe(0);
+    await expect(drop(page)).toBeHidden();
+  });
+});
+
 test.describe("after the loader", () => {
   test.use({ loader: "run" });
 
