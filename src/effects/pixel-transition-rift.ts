@@ -1,5 +1,6 @@
+import { smooth } from "@/background/math";
 import { hash, type Layout } from "./loader-layout";
-import { HEAT, blockFor, createRiftPlan, heatBand, type CrackBlock, type RiftPlan } from "./rift-plan";
+import { FLICKER_EVERY, HEAT, blockFor, createRiftPlan, heatBand, ms, type CrackBlock, type RiftPlan } from "./rift-plan";
 
 // Pixel Transition, rift form (TOOLKIT.md): a canvas 2D over the page, the size of the screen in
 // device pixels, that holds the cover as a bitmap of its own (the loader's last frame, drawn by the
@@ -11,11 +12,12 @@ import { HEAT, blockFor, createRiftPlan, heatBand, type CrackBlock, type RiftPla
 /** White and Orange are the page's own; the heat's Red is a stronger one than the page's Red token, as in the reference. */
 const HEAT_RED = "oklch(0.62 0.21 27)";
 const TOKENS = { white: "--color-white", orange: "--color-orange" };
-/** How many blocks of heat a lip carries: the band's width in blocks, and how often the crack's own blocks and its embers re-roll (ms). */
+/** How many blocks of heat a lip carries: the band's width in blocks. */
 const LIP = 11;
-const FLICKER_EVERY = 110;
-/** The crack's first spark: the centre block and its four neighbours flash as it is born, for this long (ms). */
-const SPARK = 220;
+const FLICKER_MS = ms(FLICKER_EVERY);
+/** The crack's first spark: the centre block and its four neighbours flash as it is born, for this long (seconds). */
+const SPARK = 0.22;
+const SPARK_MS = ms(SPARK);
 const SPARKS = [
   [-1, 0],
   [1, 0],
@@ -26,10 +28,6 @@ const SPARKS = [
 export type Rgb = readonly [number, number, number];
 export type HeatColours = { white: Rgb; orange: Rgb; red: Rgb };
 
-const smooth = (v: number) => {
-  const x = Math.min(1, Math.max(0, v));
-  return x * x * (3 - 2 * x);
-};
 const css = (r: number, g: number, b: number) => `rgb(${r} ${g} ${b})`;
 
 /**
@@ -44,11 +42,16 @@ export function createPainter({ white, orange, red }: HeatColours) {
   let target: CanvasRenderingContext2D;
   let source: CanvasImageSource;
   let plan: RiftPlan;
+  /** The moment of the frame being drawn, in ms after the first block. */
+  let now = 0;
+
+  /** Whether a block of the crack line is born and still on the cover: not yet under the gap. */
+  const live = (c: CrackBlock) => c.t <= now && !(plan.open[c.i] && c.y >= plan.ylo[c.i] - plan.shU[c.i] && c.y <= plan.yhi[c.i] + plan.shD[c.i]);
 
   /** The crack line: White-hot as it appears, settling to Orange, with a flare back to White now and then. */
   function lineColour(age: number, block: CrackBlock, t: number) {
-    const slot = Math.floor(t / FLICKER_EVERY + hash(block.n * 5 + 1) * 4);
-    let m = smooth((age - 70) / 260);
+    const slot = Math.floor(t / FLICKER_MS + hash(block.n * 5 + 1) * 4);
+    let m = smooth(70, 330, age);
     if (age > 330 && hash(block.n * 11 + slot * 313) < 0.2) m *= 0.2;
     const k = m * (block.branch ? 1 : 0.85);
     const r = Math.round((white[0] + (orange[0] - white[0]) * k) * 255);
@@ -86,6 +89,7 @@ export function createPainter({ white, orange, red }: HeatColours) {
     target = context;
     source = cover;
     plan = riftPlan;
+    now = t;
     const { columns, halfColumns, open, ylo, yhi, shU, shD, tOp, cells } = plan;
     context.clearRect(0, 0, plan.width, plan.height);
     // The cover, column by column (a column is one block wide along the crack): whole until it opens, then above and below the gap.
@@ -106,10 +110,10 @@ export function createPainter({ white, orange, red }: HeatColours) {
       burn(i, u, yhi[i] + shD[i] + 1, 1, t - tOp[i], t);
     }
     // The crack line, on the cover that has not opened yet at that place: embers beside it first, then its blocks.
-    const live = (c: CrackBlock) => c.t <= t && !(open[c.i] && c.y >= ylo[c.i] - shU[c.i] && c.y <= yhi[c.i] + shD[c.i]);
-    for (const c of cells) {
+    for (let n = 0; n < cells.length; n++) {
+      const c = cells[n];
       if (c.branch || !live(c) || t - c.t < 50) continue;
-      const slot = Math.floor(t / FLICKER_EVERY + hash(c.n * 7 + 2) * 4);
+      const slot = Math.floor(t / FLICKER_MS + hash(c.n * 7 + 2) * 4);
       for (let dv = -1; dv <= 1; dv += 2) {
         const h = hash(c.n * 23 + (dv + 2) * 101 + slot * 53);
         if (h > 0.22) continue;
@@ -118,11 +122,17 @@ export function createPainter({ white, orange, red }: HeatColours) {
         fill(c.u, v, v + 1, band[h < 0.07 ? HEAT.orange : HEAT.red]!);
       }
     }
-    for (const c of cells) if (live(c)) fill(c.u, c.y, c.y + 1, lineColour(t - c.t, c, t));
+    for (let n = 0; n < cells.length; n++) {
+      const c = cells[n];
+      if (live(c)) fill(c.u, c.y, c.y + 1, lineColour(t - c.t, c, t));
+    }
     // The first spark: the centre block and its four neighbours flash as the crack is born.
-    if (t < SPARK) {
-      const a = 1 - t / SPARK;
-      for (const [du, dv] of SPARKS) if (hash(du * 5 + dv * 11 + Math.floor(t / 40)) < a * 1.1) fill(du, dv, dv + 1, band[HEAT.orange]!);
+    if (t < SPARK_MS) {
+      const a = 1 - t / SPARK_MS;
+      for (let n = 0; n < SPARKS.length; n++) {
+        const [du, dv] = SPARKS[n];
+        if (hash(du * 5 + dv * 11 + Math.floor(t / 40)) < a * 1.1) fill(du, dv, dv + 1, band[HEAT.orange]!);
+      }
     }
   }
 

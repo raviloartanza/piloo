@@ -1,4 +1,6 @@
+import { smooth } from "@/background/math";
 import { rng } from "@/background/random";
+import { snap } from "./device-pixels";
 import { hash } from "./loader-layout";
 
 // The plan of the rift (Pixel Transition, rift form, in `TOOLKIT.md`): a grid of square blocks whose
@@ -9,8 +11,9 @@ import { hash } from "./loader-layout";
 // crack only. The plan is a function of its size, its block, and its seed; its state is a function
 // of time (`advance`), so any moment can be set and read on its own.
 //
-// Times inside the plan are in milliseconds, as the reference writes them; the settings that
-// `DESIGN.md` (Effects) gives are named in seconds.
+// The settings that `DESIGN.md` (Effects) gives are named in seconds, and become milliseconds where
+// the plan uses them (`ms`): the plan's own arithmetic, like the frame loop's clock, is in
+// milliseconds, as the reference writes it.
 
 /** The square block, in CSS pixels. */
 export const BLOCK = 12;
@@ -21,17 +24,19 @@ export const OPENS_TO = 4.4;
 export const COLUMN_LAG = 0.65;
 
 const MS = 1000;
+/** Whole milliseconds in `seconds`: a named setting at its point of use. */
+export const ms = (seconds: number) => Math.round(seconds * MS);
 /** How far, as a share of a column's opening time, a chunk's moment may stray; and how the opening speeds up (depth grows as time to the power 1/GAMMA). */
 const STRAY = 0.12;
 const GAMMA = 1.55;
-/** The crack takes at most this long from the centre to an edge, and this long at least, in ms. */
-const CRACK_MAX = 1250;
-const CRACK_MIN = 700;
-/** Nothing opens in the last stretch of the rift: the last chunk is gone this long before it ends, in ms. */
-const LAST_CHUNK = 150;
+/** The crack takes at most this long from the centre to an edge, and this long at least, in seconds. */
+const CRACK_MAX = 1.25;
+const CRACK_MIN = 0.7;
+/** Nothing opens in the last stretch of the rift: the last chunk is gone this long before it ends, in seconds. */
+const LAST_CHUNK = 0.15;
 
 /** The block in whole device pixels. */
-export const blockFor = (dpr: number) => Math.round(BLOCK * dpr);
+export const blockFor = (dpr: number) => snap(BLOCK, dpr);
 
 type Branch = { at: number; L2: number; dy2: number; delay: number };
 type Segment = { L: number; dy: number; gap: number; sweep: number; split: boolean; micro: number; br: Branch | null };
@@ -39,10 +44,6 @@ type Column = { lo: number; hi: number; t: number };
 /** One block of the crack: its column `u` from the centre, its row `y`, the moment it appears (ms), and whether it is a branch. */
 export type CrackBlock = { i: number; u: number; y: number; t: number; branch: boolean; n: number };
 
-const smooth = (v: number) => {
-  const x = Math.min(1, Math.max(0, v));
-  return x * x * (3 - 2 * x);
-};
 const vnoise = (x: number, seed: number) => {
   const i = Math.floor(x);
   const f = x - i;
@@ -54,8 +55,9 @@ const vnoise = (x: number, seed: number) => {
 export const HEAT = { none: 0, white: 1, orange: 2, red: 3 } as const;
 /** The outer edge of each colour, in blocks from the gap (jittered per block). */
 const BAND = { white: 1.9, orange: 4.2, red: 7 };
-/** How often a block re-rolls its band edge (ms), by how many blocks at most, and the share of blocks just ahead of the fire that glow. */
-const FLICKER_EVERY = 110;
+/** How often, in seconds, a block of the lip, of the crack line, or of its embers re-rolls; by how many blocks at most a band edge strays; and the share of blocks just ahead of the fire that glow. */
+export const FLICKER_EVERY = 0.11;
+const FLICKER_MS = ms(FLICKER_EVERY);
 const FLICKER = 1.1;
 const EMBER = 0.075;
 
@@ -65,8 +67,8 @@ const EMBER = 0.075;
  * a few embers just beyond. A young column burns narrow, and the edges flicker block by block.
  */
 export function heatBand(k: number, idx: number, age: number, t: number) {
-  const spread = 0.25 + 0.75 * smooth(age / 400);
-  const slot = Math.floor(t / FLICKER_EVERY + hash(idx * 5 + 3) * 4);
+  const spread = 0.25 + 0.75 * smooth(0, 400, age);
+  const slot = Math.floor(t / FLICKER_MS + hash(idx * 5 + 3) * 4);
   const reach = (k + (hash(idx * 3 + 17) * 2 - 1) * 0.9 + (hash(idx * 13 + slot * 977) - 0.5) * FLICKER) / spread;
   if (reach < BAND.white) return HEAT.white;
   if (reach < BAND.orange) return HEAT.orange;
@@ -114,7 +116,7 @@ export function createRiftPlan({ width, height, block, seed }: { width: number; 
   }
 
   // ---- 1. the crack line
-  const crack = Math.min(CRACK_MAX, CRACK_MIN + NU * 9) * (0.97 + rand() * 0.06);
+  const crack = Math.min(ms(CRACK_MAX), ms(CRACK_MIN) + NU * 9) * (0.97 + rand() * 0.06);
   const ymax = Math.max(3, Math.min(6, Math.floor(NV * 0.14)));
   const branchOf = (dy: number): Branch => ({
     at: Math.floor(rand() * 3),
@@ -242,10 +244,10 @@ export function createRiftPlan({ width, height, block, seed }: { width: number; 
   const cells = everyCell.filter((c) => Math.abs(c.u) <= NU);
 
   // ---- 2. the opening
-  const total = OPENS_FROM * MS + rand() * ((OPENS_TO - OPENS_FROM) * MS);
-  const cap = total - LAST_CHUNK;
+  const total = ms(OPENS_FROM) + rand() * (ms(OPENS_TO) - ms(OPENS_FROM));
+  const cap = total - ms(LAST_CHUNK);
   const tOp = new Float32Array(NC);
-  for (let i = 0; i < NC; i++) tOp[i] = tCrack[i] + COLUMN_LAG * MS + (hash(i * 7 + sw) - 0.5) * 70;
+  for (let i = 0; i < NC; i++) tOp[i] = tCrack[i] + ms(COLUMN_LAG) + (hash(i * 7 + sw) - 0.5) * 70;
   // Chunks: groups of 1 to 4 neighbouring columns, each cut across the crack into bands 1 to 3 blocks high at its own offset (the same groups on both sides: they are mirrored).
   const group = new Int16Array(NU + 4);
   const bandHeight = [1];
@@ -313,6 +315,31 @@ export function createRiftPlan({ width, height, block, seed }: { width: number; 
   const shD = new Int16Array(NC).fill(-1);
   const raw = new Int16Array(NC);
   let last = 0;
+  /**
+   * Moves one front, up or down, to `t`: which columns are open, and how far the gap reaches in
+   * each (`at`, from the schedule `reach`); then `sh` holds the front as the screen shows it.
+   */
+  function front(reach: Float32Array[], at: Int16Array, sh: Int16Array, t: number) {
+    for (let i = 0; i < NC; i++) {
+      open[i] = t >= tOp[i] ? 1 : 0;
+      if (!open[i]) {
+        raw[i] = -1;
+        continue;
+      }
+      const T = reach[i];
+      while (at[i] < T.length - 1 && T[at[i] + 1] <= t) at[i]++;
+      raw[i] = at[i];
+    }
+    // A column never juts out of its neighbours by more than 4 blocks or lags more than 4 behind them, and a front never moves back.
+    for (let i = 0; i < NC; i++) {
+      if (raw[i] < 0) continue;
+      const a = i > 0 ? raw[i - 1] : raw[i];
+      const b = i < NC - 1 ? raw[i + 1] : raw[i];
+      let q = Math.min(raw[i], Math.max(a, b) + 4);
+      q = Math.max(q, Math.min(a, b) - 4);
+      if (q > sh[i]) sh[i] = q;
+    }
+  }
   /** Sets the state to `t` ms after the first block. Going back in time starts the gap again. */
   function advance(t: number) {
     if (t < last) {
@@ -322,30 +349,8 @@ export function createRiftPlan({ width, height, block, seed }: { width: number; 
       shD.fill(-1);
     }
     last = t;
-    for (const [reach, at, sh] of [
-      [reachUp, upTo, shU],
-      [reachDown, downTo, shD],
-    ] as const) {
-      for (let i = 0; i < NC; i++) {
-        open[i] = t >= tOp[i] ? 1 : 0;
-        if (!open[i]) {
-          raw[i] = -1;
-          continue;
-        }
-        const T = reach[i];
-        while (at[i] < T.length - 1 && T[at[i] + 1] <= t) at[i]++;
-        raw[i] = at[i];
-      }
-      // A column never juts out of its neighbours by more than 4 blocks or lags more than 4 behind them, and a front never moves back.
-      for (let i = 0; i < NC; i++) {
-        if (raw[i] < 0) continue;
-        const a = i > 0 ? raw[i - 1] : raw[i];
-        const b = i < NC - 1 ? raw[i + 1] : raw[i];
-        let q = Math.min(raw[i], Math.max(a, b) + 4);
-        q = Math.max(q, Math.min(a, b) - 4);
-        if (q > sh[i]) sh[i] = q;
-      }
-    }
+    front(reachUp, upTo, shU, t);
+    front(reachDown, downTo, shD, t);
   }
 
   return { width, height, columns: NC, halfColumns: NU, halfRows: NV, rect, crack, total, cells, ylo, yhi, tOp, open, shU, shD, advance };

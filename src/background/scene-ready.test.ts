@@ -1,34 +1,49 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The loader's rift waits for the background scene where there is one (`DESIGN.md`, Motion): the
-// scene says it has settled when it has drawn its first frame, or when it never will.
+// scene says it has settled when it has drawn its first frame, or when it never will. It waits a
+// few seconds at most, so a scene that starts and never draws does not hold the rift.
 
-const settledAfter = async (promise: Promise<void>) => {
+/** Moves the fake clock `ms` on, lets every queued reaction run, then tells whether `promise` has settled. */
+const settledAfter = async (promise: Promise<void>, ms = 0) => {
   let done = false;
   void promise.then(() => (done = true));
-  // Let every queued reaction run.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await vi.advanceTimersByTimeAsync(ms);
   return done;
 };
 
 describe("the scene's signal", () => {
-  beforeEach(() => vi.resetModules());
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
 
-  it("is pending until the scene settles, and settled for good after", async () => {
-    const { sceneSettled, settleScene } = await import("./scene-ready");
-    expect(await settledAfter(sceneSettled())).toBe(false);
-    settleScene();
-    expect(await settledAfter(sceneSettled())).toBe(true);
-    // Said twice, or asked late, it is still settled.
-    settleScene();
-    expect(await settledAfter(sceneSettled())).toBe(true);
+  it("gives up after the wait when the scene never settles, and leaves no timer behind", async () => {
+    const { sceneSettledWithin } = await import("./scene-ready");
+    const waiting = sceneSettledWithin(3);
+    expect(await settledAfter(waiting, 2900)).toBe(false);
+    expect(await settledAfter(waiting, 100)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("gives every asker the same answer", async () => {
-    const { sceneSettled, settleScene } = await import("./scene-ready");
-    const [first, second] = [sceneSettled(), sceneSettled()];
+  it("answers at once when the scene settles first, and takes its timer off", async () => {
+    const { sceneSettledWithin, settleScene } = await import("./scene-ready");
+    const waiting = sceneSettledWithin(3);
+    expect(vi.getTimerCount()).toBe(1);
+    settleScene();
+    expect(await settledAfter(waiting)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives every asker the same answer, and says it for good", async () => {
+    const { sceneSettledWithin, settleScene } = await import("./scene-ready");
+    const [first, second] = [sceneSettledWithin(3), sceneSettledWithin(3)];
     settleScene();
     expect(await settledAfter(first)).toBe(true);
     expect(await settledAfter(second)).toBe(true);
+    // Said twice, or asked late, it is still settled.
+    settleScene();
+    expect(await settledAfter(sceneSettledWithin(3))).toBe(true);
   });
 });

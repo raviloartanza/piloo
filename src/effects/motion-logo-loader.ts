@@ -1,4 +1,4 @@
-import { sceneSettled } from "@/background/scene-ready";
+import { sceneSettledWithin } from "@/background/scene-ready";
 import { buildFilm, createFilm, FILM_LENGTH } from "./loader-film";
 import { layoutFor, type Layout } from "./loader-layout";
 import { col, loadPalette } from "./loader-palette";
@@ -14,6 +14,8 @@ import { LOADER_KEY } from "./pre-paint";
 
 /** Seconds the film waits for Departure Mono, the face of the editor's chips, and never longer. */
 const FONT_WAIT = 1.5;
+/** Seconds the rift waits for the background scene after the film, and never longer: a scene that starts and does not draw gives way to the empty background. */
+const SCENE_WAIT = 3;
 /** Seconds after which the page opens whatever happens, in case the film cannot finish. */
 const FAILSAFE = 40;
 /** The progress bar reports the film's progress in steps of this many percent. */
@@ -30,8 +32,9 @@ const pageBehind = (loader: Element) => [...document.body.children].filter((elem
 
 /**
  * What the rift waits for, besides the film: the faces of the first screen (the name, the tagline
- * and the buttons, the wordmark, the island's labels), and the background scene, where there is one.
- * A task that fails does not hold the page: the 40 s failsafe is the only limit.
+ * and the buttons, the wordmark, the island's labels), and the background scene, where there is one,
+ * for `SCENE_WAIT` at most. A font task that fails does not hold the page: the 40 s failsafe is the
+ * only limit on the faces.
  */
 function pageReady(style: CSSStyleDeclaration) {
   const face = (variable: string) => style.getPropertyValue(variable).trim();
@@ -44,7 +47,7 @@ function pageReady(style: CSSStyleDeclaration) {
     `700 22px ${face("--font-antonio")}`,
   ];
   const fonts = Promise.all(faces.map((font) => document.fonts.load(font))).then(() => document.fonts.ready);
-  return Promise.allSettled([fonts, sceneSettled()]);
+  return Promise.allSettled([fonts, sceneSettledWithin(SCENE_WAIT)]);
 }
 
 /** Sets up the loader inside `host`: its canvas and its progress bar. Returns the cleanup. */

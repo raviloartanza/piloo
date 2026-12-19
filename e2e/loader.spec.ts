@@ -15,13 +15,17 @@ const canvas = (page: Page) => page.locator(".loader canvas");
  * Opens the page on a clock held at one second, and waits until the film has been built and sized.
  * Playwright's fake clock leaves the browser with no paint timing, and the background starts after
  * the first contentful paint: the page does not wait for a paint a browser does not report, so the
- * scene settles (these tests have no WebGL) and the rift is not held for it.
+ * scene settles (these tests have no WebGL) and the rift is not held for it. With `scene: "never"` the
+ * browser keeps its paint timing, and under the fake clock the first paint is never reported: the
+ * scene starts and never draws.
  */
-async function begin(page: Page) {
-  await page.addInitScript(() => {
-    const types = PerformanceObserver.supportedEntryTypes.filter((type) => type !== "paint");
-    Object.defineProperty(PerformanceObserver, "supportedEntryTypes", { value: types });
-  });
+async function begin(page: Page, { scene = "settles" }: { scene?: "settles" | "never" } = {}) {
+  if (scene === "settles") {
+    await page.addInitScript(() => {
+      const types = PerformanceObserver.supportedEntryTypes.filter((type) => type !== "paint");
+      Object.defineProperty(PerformanceObserver, "supportedEntryTypes", { value: types });
+    });
+  }
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto("/");
@@ -571,6 +575,22 @@ test.describe("the rift", () => {
     await advance(page, 0.1);
     await riftRuns(page);
     await expect(rift(page)).toBeVisible();
+  });
+
+  test("waits at most 3 s after the film for a background scene that never draws, then opens over the empty background", async ({ page }) => {
+    await begin(page, { scene: "never" });
+    // The film's faces are there, and the scene is not: the cover stays, empty Black.
+    await advance(page, 7.8 + 2.7);
+    await pageIsClosed(page);
+    await expect(loader(page)).toBeVisible();
+    await expect(rift(page)).toHaveCount(0);
+    const waited = await runUntil(page, async () => (await rift(page).count()) > 0, 20, 2000);
+    // 7.8 + 2.7 + waited is the film's end plus 3 s, give or take the film's own start.
+    expect(7.8 + 2.7 + waited).toBeGreaterThan(7.8 + 3 - 0.05);
+    expect(7.8 + 2.7 + waited).toBeLessThan(7.8 + 3 + 0.35);
+    await riftRuns(page);
+    await untilOpen(page, 50);
+    await pageIsOpen(page);
   });
 
   test("keeps the page shut and still, as the cover did: nothing to focus, no scroll", async ({ page }) => {
