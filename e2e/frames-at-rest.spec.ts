@@ -44,7 +44,8 @@ const onTicker = (page: Page, name: string) => loops(page).then((set) => set.spl
 /** The computed transform of the slot nearest the middle of the view: `none` when the ring rests on it. */
 const frontTransform = (page: Page) =>
   page.evaluate(() => {
-    const centre = innerWidth / 2;
+    // The window, as the page lays out in it: the scrollbar's gutter is not part of it.
+    const centre = document.documentElement.clientWidth / 2;
     const distance = (slot: HTMLElement) => Math.abs(slot.getBoundingClientRect().x + slot.offsetWidth / 2 - centre);
     const nearest = [...document.querySelectorAll<HTMLElement>("[data-slot]")].sort((a, b) => distance(a) - distance(b))[0];
     return getComputedStyle(nearest).transform;
