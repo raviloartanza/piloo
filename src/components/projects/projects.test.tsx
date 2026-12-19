@@ -34,6 +34,33 @@ describe("Projects as the server renders it", () => {
     expect(slots[0].inner).toMatch(/card-host">piloo\.site</);
   });
 
+  it("names the live activity of the filled slot, and of no other", () => {
+    expect(attribute(slots[0].tag, "data-front-activity")).toBe("Piloo v1.0.0");
+    slots.slice(1).forEach(({ tag }) => expect(tag).not.toContain("data-front-activity"));
+  });
+
+  it("fills the card's body with the poster and a recording that has no source yet", () => {
+    const body = /<span class="card-field card-preview">(.*?)<\/span><\/a>/s.exec(slots[0].inner)![1];
+    // The poster is a picture: the tall one under 560 px, the wide one otherwise, fetched eagerly, and described by nothing.
+    expect(body).toMatch(/<source\b[^>]*media="\(max-width: 560px\)"[^>]*srcSet="\/projects\/piloo\/preview-tall\.jpg"/);
+    const poster = /<img\b[^>]*>/.exec(body)![0];
+    expect(attribute(poster, "src")).toBe("/projects/piloo/preview-wide.jpg");
+    expect(attribute(poster, "alt")).toBe("");
+    expect(attribute(poster, "loading")).toBe("eager");
+    // The recording is muted, looping, inline, hidden from assistive technology, and has no controls, no place in the tab order, and no source.
+    const video = /<video\b[^>]*>/.exec(body)![0];
+    expect(video).toMatch(/\bmuted(="")?[\s>]/);
+    expect(video).toMatch(/\bloop(="")?[\s>]/);
+    expect(video).toMatch(/\bplaysinline(="")?[\s>]/i);
+    expect(attribute(video, "aria-hidden")).toBe("true");
+    expect(attribute(video, "tabindex")).toBe("-1");
+    expect(video).not.toMatch(/\bcontrols\b|\bsrc=|\bautoplay\b/i);
+    expect(attribute(video, "data-wide")).toBe("/projects/piloo/preview-wide.webm");
+    expect(attribute(video, "data-tall")).toBe("/projects/piloo/preview-tall.webm");
+    expect(attribute(video, "data-wide-poster")).toBe("/projects/piloo/preview-wide.jpg");
+    expect(attribute(video, "data-tall-poster")).toBe("/projects/piloo/preview-tall.jpg");
+  });
+
   it("shows the nine other slots as empty cards with a number to draw", () => {
     slots.slice(1).forEach(({ inner }, i) => {
       const number = String(i + 2).padStart(2, "0");
