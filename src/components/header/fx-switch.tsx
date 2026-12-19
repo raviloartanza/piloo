@@ -6,7 +6,7 @@ import { getMotionState, serverMotionState, setFx, subscribeMotion } from "@/eff
 /**
  * The FX switch (GLOSSARY.md): turns the site's animations on and off, and the choice persists.
  * Under the reduced-motion preference it shows off and cannot be turned on here, because the
- * preference overrides it.
+ * preference overrides it. (The island says each change of motion as a live activity.)
  */
 export function FxSwitch() {
   const { fx, reduced } = useSyncExternalStore(subscribeMotion, getMotionState, () => serverMotionState);

@@ -43,6 +43,9 @@ export function loadPalette(style: CSSStyleDeclaration) {
 
 const rgb = (name: ColorName) => palette![name];
 
+/** A colour's red, green, and blue, each 0 to 255, as `loadPalette` read them. */
+export const channels = (name: ColorName): Rgb => rgb(name);
+
 /** A colour as a canvas fill, at an opacity of 0 to 1. */
 export function col(name: ColorName, alpha = 1) {
   const [r, g, b] = rgb(name);

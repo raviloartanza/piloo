@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, islandAtRest, openIsland, rect, storeFx, test, whenSettled } from "./support";
+import { advance, expect, islandAtRest, onHeldClock, openIsland, rect, storeFx, test, whenSettled } from "./support";
 
 const nav = [
   ["01 Projects", "projects"],
@@ -14,19 +14,6 @@ const isLaptop = (name: string) => name === "laptop";
 
 /** The mini island's width is measured from its text: about 272 px, within a few pixels of it. */
 const MINI = { least: 268, most: 276 };
-
-/**
- * Opens the page on a clock held still, so the island's delays (100 ms to open, 300 ms to shut) are
- * exact: no test samples frames or waits on the wall clock (`CLAUDE.md`, Timing in tests).
- */
-async function onHeldClock(page: Page) {
-  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
-  await page.goto("/");
-  await whenSettled(page);
-}
-
-const advance = (page: Page, milliseconds: number) => page.clock.runFor(milliseconds);
 
 test.describe("the island at rest", () => {
   test("is the mini island on a laptop, and the full island on a tablet and a phone", async ({ page }, testInfo) => {
@@ -337,6 +324,7 @@ test.describe("navigation", () => {
 
   test("is reached in reading order: skip link, logo, the two links, the FX switch", async ({ page }) => {
     await page.goto("/");
+    await whenSettled(page);
     const stops: string[] = [];
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press("Tab");
@@ -540,7 +528,8 @@ test("keeps the navigation and the FX switch out of the keyboard's reach until t
     await route.continue();
   });
   await page.goto("/", { waitUntil: "commit" });
-  await expect(island(page)).toBeVisible();
+  // The island is hidden until its droplet has landed, so a script that never comes shows nothing of it before the 3 s are up.
+  await expect(island(page)).toHaveCSS("visibility", "hidden");
   await expect(island(page)).not.toHaveAttribute("data-ready", /.*/);
 
   const controls = island(page).locator("[data-stage] a, [data-tools] button");
@@ -560,7 +549,8 @@ test("keeps the navigation and the FX switch out of the keyboard's reach until t
   }
 
   // A script that never comes: the full header shows at 3 s, and its controls take the keyboard.
-  await expect(controls.first()).toHaveCSS("visibility", "visible", { timeout: 6000 });
+  await expect(island(page)).toBeVisible({ timeout: 6000 });
+  await expect(controls.first()).toHaveCSS("visibility", "visible");
   expect(await focusable()).toEqual([true, true, true]);
   release();
 });

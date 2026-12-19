@@ -1,30 +1,49 @@
 import { evenLength, onGrid, watchDevicePixelRatio } from "./device-pixels";
+import { createDrop } from "./island-drop";
+import { createField, type FieldFrame, type Pointer, type Tone } from "./island-field";
 import {
   atRest,
   clamp,
   createSpring,
+  ENTRANCE_SPRING,
+  FULL_HEIGHT,
+  FULL_WIDTH,
   HEIGHT_SPRING,
   HOVER_IN,
   HOVER_OUT,
   islandBox,
+  LIVE_DURATION,
+  LIVE_EXTRA,
+  LIVE_HEIGHT,
+  LIVE_WAIT,
   looks,
   MAX_FRAME,
+  MINI_HEIGHT,
   settle,
   stepEase,
   stepSpring,
+  TOP,
+  TOP_TOUCH,
+  TOUCH_HEIGHT,
   WIDTH_SPRING,
   type Look,
+  type Spring,
 } from "./island-springs";
-import { gsap, motionOn, registerSetup } from "./motion-engine";
+import { onLiveActivity, raiseLiveActivity, type LiveActivity } from "./live-activity";
+import { channels, loadPalette } from "./loader-palette";
+import { gsap, motionOn, onFailure, registerSetup } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
 import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble, showScrambleText } from "./text-scramble";
 
 // Dynamic Island (TOOLKIT.md): the header, one floating box at the top centre. On a laptop it rests
 // as the mini island and opens into the full header on hover or keyboard focus; on a tablet and a
-// phone it is always full. Its size is not a tween: two springs hold it (the width and the height,
-// the height a little bouncier), and every width, height, position, and opacity is a function of
-// them (`island-springs.ts`), so a reversal in the middle of a morph continues with its velocity.
-// The markup is the full header, so a page without script is complete.
+// phone it is always full. Its size is not a tween: springs hold it (the opening, a live activity,
+// and the entrance, each with a width and a height, the height a little bouncier), and every
+// width, height, position, and opacity is a function of them (`island-springs.ts`), so a reversal
+// in the middle of a morph continues with its velocity. It arrives once per load out of a droplet
+// (`island-drop.ts`), a soft dither field lives behind its contents (`island-field.ts`), and a live
+// activity reshapes it for a moment (`live-activity.ts`). The markup is the full header, so a page
+// without script is complete.
 
 /** Seconds, as in `DESIGN.md` (Effects): the digits of the section's number roll in this time. */
 export const DIGIT_ROLL = 0.3;
@@ -43,6 +62,18 @@ const TOUCH = "(max-width: 1023.98px), (pointer: coarse)";
 const FINE = "(hover: hover) and (pointer: fine)";
 /** The thin band near the middle of the viewport in which a section counts as in view. */
 const BAND = "-45% 0px -50% 0px";
+/** The droplet lands this far below the middle of the island's resting place, and the island's room round a live line's text: logo side, arrow, right padding. */
+const GROUND_BELOW = 5;
+const LIVE_ROOM = 60 + 18;
+const LIVE_ARROW = 20;
+/** Seconds: the fill turns from White to Black as the island takes over, after a short lead. */
+const SEED_FADE = 0.34;
+const SEED_LEAD = 0.03;
+const SEED_EASE = "power2.out";
+/** Seconds the island stays shut before it shows an activity that waited for it. */
+const RELEASE_DELAY = 0.16;
+/** How near the pointer leans the field: pixels beyond the island's edges. */
+const LEAN_REACH = { x: 90, y: 70 };
 
 /** One place on the page that the island names: a section, or the home position above them. */
 export type Position = { id: string; number: string; title: string };
@@ -51,8 +82,9 @@ export type Position = { id: string; number: string; title: string };
  * Sets up the island on `host`, the `<header>` that holds its markup, for the page's `positions`
  * (the home position first, then each section in page order). Returns the cleanup.
  */
-export function setupDynamicIsland(host: HTMLElement, positions: readonly Position[]) {
+export function setupDynamicIsland(host: HTMLElement, positions: readonly Position[], dropCanvas: HTMLCanvasElement) {
   const part = <T extends HTMLElement>(name: string) => host.querySelector<T>(`[data-${name}]`)!;
+  const brand = part("brand");
   const wordmark = part("wordmark");
   const mini = part("mini");
   const stage = part("stage");
@@ -61,21 +93,42 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const progress = part("progress");
   const status = part("status");
   const name = part("name");
+  const liveLine = part("live-line");
+  const liveText = part("live-text");
   const digits = [...host.querySelectorAll<HTMLElement>("[data-digit]")];
 
   const touchQuery = matchMedia(TOUCH);
   const fineQuery = matchMedia(FINE);
-  const springs = { width: createSpring(WIDTH_SPRING), height: createSpring(HEIGHT_SPRING) };
-  const all = Object.values(springs);
+  const springs = {
+    width: createSpring(WIDTH_SPRING),
+    height: createSpring(HEIGHT_SPRING),
+    live: createSpring(WIDTH_SPRING),
+    liveHeight: createSpring(HEIGHT_SPRING),
+    entrance: createSpring(ENTRANCE_SPRING),
+    entranceHeight: createSpring(ENTRANCE_SPRING),
+  };
+  const all: Spring[] = Object.values(springs);
+
+  loadPalette(getComputedStyle(document.documentElement));
+  const field = createField(part<HTMLCanvasElement>("field"), { base: channels("black"), red: channels("red"), orange: channels("orange") });
+  const drop = createDrop(dropCanvas);
 
   // What the page and the visitor say now.
   let touch = touchQuery.matches;
   let dpr = window.devicePixelRatio || 1;
   let miniWidth = 258;
   let touchWidth = 360;
+  let liveWidth = 300;
   let shift = 64;
   let hovered = false;
   let focused = false;
+  let liveOn = false;
+  // The entrance plays once per load: `entering` from its start to the island taking over, `entered` after.
+  let entering = false;
+  let entered = false;
+  let seedTween: gsap.core.Tween | undefined;
+  // An activity that arrived while a laptop's island was open waits to be shown once it has shut.
+  let pending: (Required<LiveActivity> & { at: number }) | null = null;
   let section = 0;
   let scrolled = 0;
   let shownScale = -1;
@@ -83,6 +136,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   let context: gsap.Context | undefined;
   let key = "";
   let box = { width: 0, height: 0, top: 0 };
+  const pointer = { x: 0, y: 0, inside: false, type: "mouse" };
 
   const nameChars = Math.max(...positions.map(({ title }) => title.length));
   const highlight = setupSlidingHighlight(stage);
@@ -115,11 +169,15 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       miniWidth = evenLength(Math.ceil(MINI_ROOM + (nameChars + digits.length) * cell + clockWidth), dpr);
       shift = toolsWidth + 8;
     }
+    // The live line's width is measured from its text, and the field covers the full island and, on touch, the live line under it.
+    showLine(liveText.textContent ?? "", liveLine.hasAttribute("data-icon"));
+    field.resize(touch ? touchWidth : FULL_WIDTH, touch ? TOUCH_HEIGHT + LIVE_EXTRA : FULL_HEIGHT, dpr);
     key = "";
-    host.dataset.state = full() ? "full" : "mini";
+    host.dataset.state = stateName();
     host.dataset.ready = "";
     paint();
     if (kindChanged) retarget();
+    if (entered && motionOn()) field.drawNow(box.width, box.height);
   }
 
   // ---- the paint: every value is a function of the springs
@@ -131,16 +189,26 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     const value = `${o} ${tx} ${ty}`;
     if (written.get(element) === value) return;
     written.set(element, value);
-    element.style.opacity = o === 1 ? "" : String(o);
+    element.style.opacity = String(o);
     element.style.transform = tx || ty ? `translate(${tx}px, ${ty}px)` : "";
   }
 
   function paint() {
     const motion = motionOn();
     // With motion off the size swaps at once and only the contents ease, for about 0.12 s.
-    const width = motion ? springs.width.x : springs.width.target;
-    const height = motion ? springs.height.x : springs.height.target;
-    box = islandBox(width, height, { touch, miniWidth, touchWidth, dpr });
+    const size = (spring: Spring) => (motion ? spring.x : spring.target);
+    box = islandBox(
+      {
+        width: size(springs.width),
+        height: size(springs.height),
+        live: size(springs.live),
+        liveHeight: size(springs.liveHeight),
+        entrance: size(springs.entrance),
+        entranceHeight: size(springs.entranceHeight),
+      },
+      // With motion off a live activity shows its text in the mini island's own size.
+      { touch, miniWidth, touchWidth, liveWidth: motion ? liveWidth : miniWidth, liveHeight: motion ? LIVE_HEIGHT : MINI_HEIGHT, dpr },
+    );
     const next = `${box.width}|${box.height}|${box.top}`;
     if (next !== key) {
       key = next;
@@ -154,12 +222,14 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
         host.style.setProperty("--bx", `${(onGrid(corner, dpr) - corner).toFixed(3)}px`);
       }
     }
-    const look = looks(springs.width.x, touch, shift);
+    const look = looks({ width: springs.width.x, live: springs.live.x, entrance: springs.entrance.x }, touch, shift);
+    put(brand, look.brand);
     put(wordmark, look.wordmark);
     put(mini, look.mini);
     put(clock, look.clock);
     put(stage, look.stage);
     put(tools, look.tools);
+    put(liveLine, look.live);
     // A part that is not shown takes no pointer.
     for (const [element, shown] of [
       [stage, look.stage.opacity > 0.5],
@@ -196,40 +266,93 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       highlight.sync();
     }
   }
-  // `data-moving` is on the host while the springs run: a reader of the DOM can tell a size that
-  // holds still from one that only looks it, in the middle of a frame that took long.
+  // `data-moving` is on the host while the springs run or the droplet has yet to hand over to the
+  // island: a reader of the DOM can tell a size that holds still from one that only looks it, in the
+  // middle of a frame that took long.
+  const markMoving = () => host.toggleAttribute("data-moving", ticking || entering);
   function start() {
     if (ticking) return;
     ticking = true;
-    host.dataset.moving = "";
+    markMoving();
     gsap.ticker.add(frame);
   }
   function stop() {
     if (!ticking) return;
     ticking = false;
-    host.removeAttribute("data-moving");
+    markMoving();
     gsap.ticker.remove(frame);
   }
-  /** The island at its final size at once. */
+
+  // ---- the entrance: a droplet, then the swell. Once per load, at the signal of the page opening.
+  const restTop = () => (touch ? TOP_TOUCH : TOP);
+  /** The island takes over, White, out of the seed cell the droplet squared up into, and its fill turns Black. */
+  function arrive() {
+    entering = false;
+    entered = true;
+    host.dataset.in = "";
+    retarget();
+    markMoving();
+    field.drawNow(box.width, box.height);
+    syncField();
+    // A pointer that rested where the island appears sent no event.
+    if (fine() && host.matches(":hover")) beginHover();
+    const turn = () => {
+      seedTween = gsap.to(host, {
+        "--seed": 0,
+        duration: SEED_FADE,
+        delay: SEED_LEAD,
+        ease: SEED_EASE,
+        onComplete: () => {
+          host.style.removeProperty("--seed");
+          seedTween = undefined;
+        },
+      });
+    };
+    if (context) context.add(turn);
+    else host.style.removeProperty("--seed");
+  }
+  function enter() {
+    entering = true;
+    host.style.setProperty("--seed", "1");
+    markMoving();
+    const centre = restTop() + (touch ? TOUCH_HEIGHT : MINI_HEIGHT) / 2;
+    drop.play({ groundY: centre + GROUND_BELOW, centerY: centre, onSwell: arrive });
+  }
+  /** The island at its final size at once: no droplet, and an entrance cut short is over. */
   function finish() {
+    drop.kill();
+    seedTween?.kill();
+    seedTween = undefined;
+    host.style.removeProperty("--seed");
+    entering = false;
+    entered = true;
+    host.dataset.in = "";
+    retarget();
     stop();
     all.forEach(settle);
     key = "";
     paint();
+    markMoving();
     highlight.sync();
+    syncField();
   }
 
   // ---- the targets
   const full = () => touch || hovered || focused;
+  // A live activity takes the place of the mini island on a laptop; on touch it adds a line under the full one.
+  const stateName = () => (full() ? "full" : liveOn ? "live" : "mini");
   function retarget() {
     const open = full() ? 1 : 0;
+    const live = liveOn && (touch || !open) ? 1 : 0;
     springs.width.target = springs.height.target = open;
-    host.dataset.state = open ? "full" : "mini";
+    springs.live.target = springs.liveHeight.target = live;
+    springs.entrance.target = springs.entranceHeight.target = entered ? 1 : 0;
+    host.dataset.state = stateName();
     start();
   }
 
   // ---- hover intent and focus
-  const timers = { open: 0, shut: 0, focusShut: 0 };
+  const timers = { open: 0, shut: 0, focusShut: 0, live: 0, release: 0 };
   const fine = () => fineQuery.matches && !touch;
   const beginHover = () => {
     clearTimeout(timers.shut);
@@ -252,6 +375,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       timers.shut = 0;
       hovered = false;
       retarget();
+      releasePending();
     }, HOVER_OUT * 1000);
   };
   const focusIn = (target: Element) => {
@@ -271,6 +395,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       timers.focusShut = 0;
       focused = false;
       retarget();
+      releasePending();
     }, HOVER_OUT * 1000);
   };
   host.addEventListener("pointerenter", onPointerEnter);
@@ -287,6 +412,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     status.textContent = "";
     requestAnimationFrame(() => void (status.textContent = text));
   };
+  const toneOf = ({ id }: Position): Tone => (id === "projects" || id === "contacts" ? id : "hero");
   const setDigits = (number: string) =>
     digits.forEach((cell, at) => {
       const digit = document.createElement("span");
@@ -301,6 +427,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     const direction = index > section ? 1 : -1;
     const animate = !!context && motionOn();
     section = index;
+    field.setTone(toneOf(next), !animate);
     digits.forEach((cell, at) => {
       if (before.number[at] === next.number[at]) return;
       const olds = [...cell.children];
@@ -342,6 +469,87 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     if (element) observer.observe(element);
   });
 
+  // ---- live activities: any part of the page raises one as a DOM event on the root
+  /** Puts a line in the live line and measures the island's width for it, from its text. */
+  function showLine(text: string, icon: boolean) {
+    liveText.textContent = text;
+    liveLine.toggleAttribute("data-icon", icon);
+    const width = Math.ceil(liveText.getBoundingClientRect().width);
+    liveWidth = evenLength(LIVE_ROOM + width + (icon ? LIVE_ARROW : 0), dpr);
+  }
+  function activity({ text, icon }: Required<LiveActivity>, queued = false) {
+    say(text);
+    // Before the island has arrived there is nothing to reshape: the status line has said it.
+    if (!entered) return;
+    if (!queued) field.ripple();
+    // On a laptop an activity waits while the island is open, and shows once it has shut. On touch it shows at once.
+    if (!touch && (hovered || focused)) {
+      pending = { text, icon, at: performance.now() };
+      return;
+    }
+    pending = null;
+    showLine(text, icon);
+    liveOn = true;
+    host.toggleAttribute("data-activity", true);
+    clearTimeout(timers.live);
+    timers.live = window.setTimeout(() => {
+      liveOn = false;
+      host.toggleAttribute("data-activity", false);
+      retarget();
+    }, LIVE_DURATION * 1000);
+    retarget();
+  }
+  /** Called once the island has shut: shows the activity that waited, unless it waited more than 8 s. */
+  function releasePending() {
+    const waiting = pending;
+    if (!waiting || hovered || focused) return;
+    pending = null;
+    if (performance.now() - waiting.at >= LIVE_WAIT * 1000) return;
+    clearTimeout(timers.release);
+    timers.release = window.setTimeout(() => {
+      if (!hovered && !focused) activity(waiting, true);
+    }, RELEASE_DELAY * 1000);
+  }
+  const stopLiveActivities = onLiveActivity(document.documentElement, activity);
+
+  // ---- the field: about 22 frames a second, on the ticker only while it has something to draw
+  const onPointerMove = (event: PointerEvent) => {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.type = event.pointerType;
+    pointer.inside = true;
+  };
+  const onPointerOut = () => void (pointer.inside = false);
+  addEventListener("pointermove", onPointerMove, { passive: true });
+  addEventListener("blur", onPointerOut);
+  document.documentElement.addEventListener("pointerleave", onPointerOut);
+  // One frame object and one pointer object, rewritten every frame: the loop creates nothing per frame.
+  const lean: Pointer = { x: 0, y: 0 };
+  const fieldState: FieldFrame = { morphing: false, pointer: null, width: 0, height: 0 };
+  /** The pointer from the island's centre when it is a mouse near enough to lean the field. */
+  function nearPointer(): Pointer | null {
+    if (touch || !fineQuery.matches || !pointer.inside || pointer.type !== "mouse") return null;
+    lean.x = pointer.x - document.documentElement.clientWidth / 2;
+    lean.y = pointer.y - (box.top + box.height / 2);
+    return Math.abs(lean.x) < box.width / 2 + LEAN_REACH.x && Math.abs(lean.y) < box.height / 2 + LEAN_REACH.y ? lean : null;
+  }
+  const fieldFrame = (_time: number, deltaTime: number) => {
+    fieldState.morphing = ticking;
+    fieldState.pointer = nearPointer();
+    fieldState.width = box.width;
+    fieldState.height = box.height;
+    field.tick(deltaTime / 1000, fieldState);
+  };
+  let fieldRuns = false;
+  /** The field is on the ticker only while the island has arrived, motion is on, and the tab is visible. */
+  function syncField() {
+    const run = entered && motionOn() && !document.hidden;
+    if (run === fieldRuns) return;
+    fieldRuns = run;
+    if (run) gsap.ticker.add(fieldFrame);
+    else gsap.ticker.remove(fieldFrame);
+  }
+
   // ---- the scroll-progress line
   const progressNow = () => {
     const room = document.documentElement.scrollHeight - innerHeight;
@@ -352,12 +560,18 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     paintProgress();
   };
   const onVisible = () => {
+    syncField();
     if (!document.hidden) onScroll();
   };
   addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", onVisible);
 
   // ---- start
+  // The failsafe in `island.css` shows the island whole after 3 s when the script has not measured it
+  // by then. An island the visitor already sees is never hidden again to play a droplet: it takes
+  // its final size at once (the page's own loader hides it behind its cover, which is no failsafe).
+  const shownByFailsafe = motionOn() && !document.documentElement.hasAttribute("data-loader") && getComputedStyle(host).visibility === "visible";
+  if (shownByFailsafe) host.dataset.in = "";
   setDigits(positions[0].number);
   setScrambleText(name, positions[0].title);
   scrolled = progressNow();
@@ -371,21 +585,42 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
 
   // The motion engine's context: a change of the FX switch or of the preference reverts the digit
   // rolls and runs this again, and with motion off the island is at its final size at once.
+  let motionWas: boolean | undefined;
   const stopSetup = registerSetup(({ anim, ctx }) => {
     context = ctx;
     setDigits(positions[section].number);
     setScrambleText(name, positions[section].title);
     // A scramble the context reverted leaves the text it started from.
     host.querySelectorAll<HTMLElement>("[data-scramble]").forEach(showScrambleText);
-    if (!anim) finish();
+    field.setStill(!anim);
+    // The droplet plays once per load, when the page opens (the signal of the rift's ticket will move it);
+    // an entrance cut short by the FX switch is over, and one that played is never played again.
+    if (!anim || shownByFailsafe) finish();
+    else if (!entered && !entering) enter();
+    syncField();
+    // Motion turned off or on after the page opened, by the FX switch or by the system's preference,
+    // is said as a live activity like any other.
+    if (motionWas !== undefined && motionWas !== anim) raiseLiveActivity({ text: anim ? "FX on" : "FX off" });
+    motionWas = anim;
     return () => {
       context = undefined;
     };
   });
+  // After an uncaught error the island shows at its final size, with the page's units.
+  const stopFailure = onFailure(finish);
 
   return () => {
     stopSetup();
+    stopFailure();
+    stopLiveActivities();
     stop();
+    drop.kill();
+    seedTween?.kill();
+    if (fieldRuns) gsap.ticker.remove(fieldFrame);
+    fieldRuns = false;
+    removeEventListener("pointermove", onPointerMove);
+    removeEventListener("blur", onPointerOut);
+    document.documentElement.removeEventListener("pointerleave", onPointerOut);
     highlight.cleanup();
     hover();
     release(name);
@@ -393,6 +628,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     clearTimeout(timers.open);
     clearTimeout(timers.shut);
     clearTimeout(timers.focusShut);
+    clearTimeout(timers.live);
+    clearTimeout(timers.release);
     host.removeEventListener("pointerenter", onPointerEnter);
     host.removeEventListener("pointerleave", onPointerLeave);
     host.removeEventListener("focusin", onFocusIn);
@@ -403,11 +640,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     document.fonts.removeEventListener("loadingdone", measure);
     touchQuery.removeEventListener("change", measure);
     stopWatchingDpr();
-    host.removeAttribute("data-ready");
-    host.removeAttribute("data-state");
-    host.removeAttribute("data-moving");
-    host.removeAttribute("style");
-    for (const element of [wordmark, mini, clock, stage, tools]) element.removeAttribute("style");
+    for (const attribute of ["data-ready", "data-state", "data-moving", "data-in", "data-activity", "style"]) host.removeAttribute(attribute);
+    for (const element of [brand, wordmark, mini, clock, stage, tools, liveLine]) element.removeAttribute("style");
     progress.removeAttribute("style");
   };
 }
