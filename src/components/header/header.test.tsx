@@ -75,6 +75,29 @@ describe("the island as the server renders it", () => {
     expect(attribute(status[1], "class")).toContain("sr-only");
   });
 
+  it("holds the field's canvas inside the fill, hidden from assistive technology, under the contents", () => {
+    const fill = /<div\b[^>]*class="island-fill"[^>]*>(.*)/s.exec(markup)![1];
+    expect(fill.trimStart()).toMatch(/^<canvas\b[^>]*data-field/);
+    const field = /<canvas\b([^>]*data-field[^>]*)>/.exec(markup)!;
+    expect(attribute(field[1], "aria-hidden")).toBe("true");
+    expect(attribute(field[1], "class")).toBe("island-field");
+  });
+
+  it("holds the droplet's canvas beside the island, hidden until the entrance plays and from assistive technology", () => {
+    const drop = /<canvas\b([^>]*island-drop[^>]*)>/.exec(markup)!;
+    expect(drop[1]).toMatch(/\bhidden\b/);
+    expect(attribute(drop[1], "aria-hidden")).toBe("true");
+    expect(markup.indexOf("island-drop")).toBeGreaterThan(markup.indexOf("</header>"));
+  });
+
+  it("holds the live line, empty and hidden from assistive technology (the status line says it), with the arrow beside the text", () => {
+    const line = /<p\b([^>]*data-live-line[^>]*)>(.*?)<\/p>/s.exec(markup)!;
+    expect(attribute(line[1], "aria-hidden")).toBe("true");
+    expect(stripTags(line[2])).toBe("");
+    expect(line[2]).toContain("data-live-text");
+    expect(line[2]).toContain('class="live-arrow"');
+  });
+
   it("holds the scroll-progress line, and the five controls the keyboard reaches in order", () => {
     expect(markup).toContain('class="island-progress"');
     const order = [...markup.matchAll(/<(a|button)\b([^>]*)>/g)].map(([, , tag]) => attribute(tag, "aria-label") ?? attribute(tag, "href"));

@@ -96,6 +96,15 @@ function bail() {
   });
 }
 
+/**
+ * Registers a part that is not a unit (the island) to show its final state after an uncaught error,
+ * with the units'. Returns what removes it.
+ */
+export function onFailure(final: () => void) {
+  finals.add(final);
+  return () => void finals.delete(final);
+}
+
 let guarded = false;
 function guard() {
   if (guarded) return;

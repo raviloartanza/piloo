@@ -73,10 +73,30 @@ export async function storeFx(page: Page, value: string) {
   );
 }
 
-/** The page has hydrated: its motion engine runs and the island has measured itself. */
+/** The page has hydrated: its motion engine runs, the island has measured itself, and its droplet has handed over to it. */
 export async function whenSettled(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-engine", "");
   await expect(page.locator("header")).toHaveAttribute("data-ready", "");
+  await expect(page.locator("header")).toHaveAttribute("data-in", "");
+}
+
+/** Moves a held clock on (`onHeldClock`). */
+export const advance = (page: Page, milliseconds: number) => page.clock.runFor(milliseconds);
+
+/**
+ * Opens the page on a clock held still, so the island's delays (100 ms to open, 300 ms to shut, 1.6 s
+ * for a live activity) are exact: no test samples frames or waits on the wall clock (`CLAUDE.md`,
+ * Timing in tests). The island arrives out of its droplet first, which the held clock lets pass by
+ * moving 2 s, so the island rests when this returns.
+ */
+export async function onHeldClock(page: Page) {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-engine", "");
+  await expect(page.locator("header")).toHaveAttribute("data-ready", "");
+  await advance(page, 2000);
+  await expect(page.locator("header")).toHaveAttribute("data-in", "");
 }
 
 /**
