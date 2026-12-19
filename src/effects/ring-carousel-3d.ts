@@ -1,14 +1,16 @@
-import { gsap } from "./motion-engine";
 import { advanceGlide, startGlide, type Glide } from "./ring-glide";
 import { mod, placeInRing, placeInRow, slotStep, wrapDistance } from "./ring-placement";
 import { setupSlotArt, type SlotArt } from "./slot-art";
+import { createTickerLoop } from "./ticker-host";
 
 // Ring Carousel 3D (TOOLKIT.md, `DESIGN.md` Effects): the projects' ring. The position stays in a
 // native scroller with scroll snap, so touch, trackpad, the arrow keys, `scrollTo`, and Tab work
 // natively; the slots are not in its flow. A sticky scene holds them in one grid cell and this
 // module writes each slot's `transform` from its signed distance to the front slot, on each scroll
 // frame and only when the position changed (`ring-placement.ts` holds the geometry). At rest the
-// front slot has no transform. With motion off the same scroller is a plain flat row.
+// front slot has no transform. With motion off the same scroller is a plain flat row. The ring asks
+// for frames only while it moves: a scroll of the scroller is one frame request each, a mouse
+// drag's release is a glide on the page's ticker only until it lands, and at rest there is none.
 
 /** The scroller holds this many turns of snap markers and re-centres by one turn after it has rested, so the ring loops. */
 const TURNS = 3;
@@ -317,7 +319,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       delete stage.dataset.dragging;
       update();
       recentreSoon();
-    }
+    } else glideLoop.wake();
   };
   const onDragClick = (event: MouseEvent) => {
     if (justDragged) {
@@ -325,17 +327,23 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       event.preventDefault();
     }
   };
-  const glideStep = (_time: number, deltaTime: number) => {
-    if (!glide) return;
-    const going = advanceGlide(glide, deltaTime / 1000);
-    stage.scrollLeft = glide.x;
-    update();
-    if (!going) {
-      glide = null;
-      delete stage.dataset.dragging;
-      recentreSoon();
-    }
-  };
+  // The glide is on the ticker only while there is one: `glide` is set by a release and cleared where
+  // it lands or a new press takes the ring, and the loop stops itself on the frame that finds none.
+  const glideLoop = createTickerLoop(
+    "ring",
+    () => (glide ? "run" : "rest"),
+    (dt) => {
+      if (!glide) return;
+      const going = advanceGlide(glide, dt);
+      stage.scrollLeft = glide.x;
+      update();
+      if (!going) {
+        glide = null;
+        delete stage.dataset.dragging;
+        recentreSoon();
+      }
+    },
+  );
 
   const relayout = () => {
     measure();
@@ -357,7 +365,6 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
   stage.addEventListener("pointerup", onRelease);
   stage.addEventListener("pointercancel", onRelease);
   stage.addEventListener("click", onDragClick, true);
-  gsap.ticker.add(glideStep);
   addEventListener("resize", relayout);
 
   measure();
@@ -378,7 +385,7 @@ export function setupRingCarousel3d(host: HTMLElement, { flat }: { flat: boolean
       positions.set(host, Math.round(position()) - base);
       cancelAnimationFrame(frame);
       clearTimeout(recentreTimer);
-      gsap.ticker.remove(glideStep);
+      glideLoop.pause();
       removeEventListener("resize", relayout);
       stage.removeEventListener("scroll", onScroll);
       stage.removeEventListener("touchstart", onTouchStart);
