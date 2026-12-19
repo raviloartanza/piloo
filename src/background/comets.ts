@@ -29,6 +29,8 @@ export type CometWorld = {
   /** Where particle `i` is on screen now. */
   place(i: number, out: Point): Point;
   random(): number;
+  /** Whether a point of the screen is behind the cat: no comet starts there, so a star never falls out from behind it. */
+  behindCat?(x: number, y: number): boolean;
   /** Particle `i` belongs to comet slot `slot` (its look changes) until `unflag`. */
   flag(i: number, slot: number): void;
   unflag(i: number): void;
@@ -94,6 +96,7 @@ export function createComets(world: CometWorld) {
       if (slots.some((slot) => slot.i === i)) continue;
       world.place(i, spot);
       if (!(spot.x > width * 0.5 && spot.x < width - 50 && spot.y > 90 && spot.y < height * 0.72)) continue;
+      if (world.behindCat?.(spot.x, spot.y)) continue;
       if (!farFromOthers(spot.x, spot.y)) continue;
       return i;
     }

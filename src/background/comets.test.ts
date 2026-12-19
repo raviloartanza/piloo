@@ -194,4 +194,22 @@ describe("shooting stars", () => {
     expect(flagged.size).toBe(0);
     expect([...comets.visible]).toEqual(new Array(COMET_SLOTS).fill(1));
   });
+
+  it("never start behind the cat", () => {
+    const { made, places, launches } = world(6);
+    // The cat's box: where the hero's right column is, on a laptop.
+    const cat = { l: W * 0.5, t: 90, w: W * 0.3, h: H * 0.4 };
+    made.behindCat = (x, y) => x > cat.l && x < cat.l + cat.w && y > cat.t && y < cat.t + cat.h;
+    const comets = createComets(made);
+    run(comets, 240, true);
+    expect(launches.length).toBeGreaterThan(10);
+    for (const { i } of launches) expect(made.behindCat(places[i].x, places[i].y)).toBe(false);
+  });
+
+  it("find no start when the cat covers every place a comet may start from", () => {
+    const { made, launches } = world(8);
+    made.behindCat = () => true;
+    run(createComets(made), 60, true);
+    expect(launches).toHaveLength(0);
+  });
 });

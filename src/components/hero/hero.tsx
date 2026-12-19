@@ -7,8 +7,8 @@ const roles = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engine
 
 /**
  * The hero (GLOSSARY.md): the first section after the island, the place the island names `00 Home`.
- * The right column is left for the cat, which a later ticket draws on the background's canvas. An ASCII
- * divider closes it at the bottom.
+ * The right column is the cat's place (`.cat-anchor`): the cat is drawn on the background's canvas
+ * over it, on the laptop only. An ASCII divider closes the hero at the bottom.
  */
 export function Hero() {
   return (

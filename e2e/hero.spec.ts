@@ -29,7 +29,7 @@ test.describe("what the hero shows", () => {
     await settled(page);
     const viewport = page.viewportSize()!;
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    for (const part of [page.locator(".hero-name"), page.locator(".bubble-box"), page.locator("[data-tagline]"), explore(page), start(page)]) {
+    for (const part of [page.locator(".hero-name"), page.locator("[data-bubble] .bubble-box"), page.locator("[data-tagline]"), explore(page), start(page)]) {
       const box = (await part.boundingBox())!;
       expect(box.y, `${await part.evaluate((e) => e.className || e.tagName)} top`).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);

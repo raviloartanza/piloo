@@ -18,7 +18,7 @@ const MARGIN = 30;
  * The reference draws its numbers for the voxels of the cat first, 5 for each of its 13,195, and
  * then 2 more for each in the second pass: skipping them keeps the field's layout the reference's.
  */
-const CAT_VOXELS = 13195;
+export const CAT_VOXELS = 13195;
 
 export type Field = {
   count: number;
