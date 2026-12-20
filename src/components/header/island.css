@@ -148,6 +148,8 @@ html[data-motion="on"] .island:not([data-ready]) {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* As wide as its content, whatever the island's width is now: the script measures it to centre the navigation. */
+  width: max-content;
   height: 16px;
   text-transform: none;
 }
@@ -217,7 +219,7 @@ html[data-motion] .island-mini {
   white-space: pre;
 }
 
-/* The navigation sits at the island's centre, in a stage that keeps its size and place while the island grows round it; the Sliding Highlight is laid in it. */
+/* The navigation sits about the island's centre, in a stage that keeps its size and place while the island grows round it; the Sliding Highlight is laid in it. */
 .island-stage {
   left: 50%;
   top: calc(var(--hc) / 2 - 16px);
@@ -226,14 +228,17 @@ html[data-motion] .island-mini {
   margin-left: calc((var(--wf) - 4px) / -2);
 }
 
-/* --ny: the Sliding Highlight puts the text's baseline on a whole device pixel. */
+/*
+ * --ny: the Sliding Highlight puts the text's baseline on a whole device pixel. --nx: the script moves
+ * the navigation off the island's centre to the centre of the free space between the logo and the clock.
+ */
 .island-nav {
   position: absolute;
   left: 50%;
   top: 50%;
   display: flex;
   gap: 16px;
-  translate: -50% calc(-50% + var(--ny, 0px));
+  translate: calc(-50% + var(--nx, 0px)) calc(-50% + var(--ny, 0px));
 }
 
 /* Each item has 8 px of room each side for the highlight block; the gap between two texts is still 32 px. */
@@ -354,7 +359,7 @@ html:not([data-motion]) .fx-switch {
   display: none;
 }
 
-/* The live line: what an activity says, in place of the mini label (laptop), or under the row (tablet and phone). Shown only when the script runs. */
+/* The live line: what an activity says, in place of the mini label. Shown only when the script runs. */
 .island-live {
   display: none;
   left: 54px;
@@ -391,6 +396,7 @@ html[data-motion] .island-live {
   top: calc(var(--hc) / 2 - 16px);
   display: flex;
   align-items: center;
+  width: max-content;
 }
 
 .island :is(a, button):focus-visible {
@@ -481,9 +487,11 @@ html[data-motion="on"] .fx-knob {
 }
 
 /*
- * A tablet or a phone (below 1024 px, or a coarse pointer): the island stays full. Its width is the
- * window's less 16 px (at most 640 px) and its row is 56 px; the contents are one row of a grid with
- * 44 px targets. The clock shows from 900 px and the wordmark from 480 px.
+ * The touch layout: any window below 1024 px, or with a coarse pointer. The island rests as the mini
+ * island there as everywhere, and the laptop's layout holds, every part placed against an edge of the
+ * island or its centre, so a part never moves while the island changes size round it: the full island
+ * is the window's width less 16 px (at most 640 px), its row 56 px, and its controls 44 px targets.
+ * The wordmark shows from 480 px and the clock, in the full island, from 900 px.
  */
 @media (max-width: 1023.98px), (pointer: coarse) {
   .island {
@@ -493,53 +501,21 @@ html[data-motion="on"] .fx-knob {
     font-size: 12px;
   }
 
-  .island::before {
-    display: none;
-  }
-
-  .island-fill {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-rows: 52px auto;
-    align-items: center;
-    column-gap: 2px;
-    padding-inline: 6px 4px;
-  }
-
-  .island-fill > * {
-    position: relative;
-    z-index: 1;
-    inset: auto;
-  }
-
-  .island-fill > .island-field {
-    position: absolute;
-    z-index: 0;
-  }
-
+  /* The brand's box is a 44 px target that holds its own padding; its logo stays 14 px from the island's edge. */
   .brand {
-    grid-column: 1;
-    grid-row: 1;
+    left: var(--bx, 0px);
+    top: calc(var(--hc) / 2 - 22px);
     height: 44px;
     min-width: 44px;
-    justify-content: center;
-    padding-inline: 6px;
-    gap: 8px;
+    padding-inline: 14px 6px;
   }
 
-  .island-mini,
-  html[data-motion] .island-mini {
-    display: none;
+  .brand img {
+    flex: none;
   }
 
   .island-stage {
-    grid-column: 2;
-    grid-row: 1;
-    position: relative;
-    left: auto;
-    top: auto;
-    width: auto;
-    margin: 0;
+    top: calc(var(--hc) / 2 - 22px);
     height: 44px;
   }
 
@@ -553,26 +529,9 @@ html[data-motion="on"] .fx-knob {
     gap: 8px;
   }
 
-  .clock {
-    grid-column: 3;
-    grid-row: 1;
-    padding-inline: 4px;
-  }
-
   .island-tools {
-    grid-column: 4;
-    grid-row: 1;
-  }
-
-  /* A live activity extends the island downward by one slim line, then retracts. */
-  .island-live {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    align-self: stretch;
-    justify-content: center;
-    height: auto;
-    border-top: 2px solid var(--color-line-dim);
-    font-size: 11px;
+    right: 4px;
+    top: calc(var(--hc) / 2 - 22px);
   }
 
   .fx-switch {
@@ -580,12 +539,6 @@ html[data-motion="on"] .fx-knob {
     min-width: 44px;
     padding: 0 8px;
     justify-content: center;
-  }
-}
-
-@media (max-width: 899.98px) {
-  .clock {
-    display: none;
   }
 }
 
@@ -600,45 +553,115 @@ html[data-motion="on"] .fx-knob {
   }
 }
 
+/* A 320 px window has 189 px between the logo's box and the switch for a navigation of 206 px: the items give up some padding. */
+@media (max-width: 359.98px) {
+  .island-nav {
+    gap: 2px;
+  }
+
+  .island-nav a {
+    padding: 0 6px;
+  }
+}
+
 @media (max-width: 479.98px) {
   .brand .wordmark {
     display: none;
   }
 
   .brand {
-    padding-inline: 2px;
+    padding-inline: 14px 2px;
   }
 }
 
 /*
- * On a laptop with the script running, the island rests as the mini island from the first paint, so
- * the page never shows it full and then collapses it: the same values the script writes, until it
+ * Where the island opens by a tap (below 768 px, or with no fine pointer that can hover), its mini
+ * island is one control: a button over the whole island, with the script running (the markup is the
+ * full header, and without the script nothing here is shown). It sits above the brand, so the logo
+ * is no target of its own in the mini state, and below nothing once the island is full, where it
+ * takes no pointer and the controls take the taps. Such a window has no hit area beyond the island's
+ * box, which would take the taps meant for the page.
+ */
+.island-open {
+  display: none;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 767.98px), (hover: none), (pointer: coarse), (pointer: none) {
+  .island::before {
+    display: none;
+  }
+
+  html[data-motion] .island-open {
+    display: block;
+  }
+
+  .island[data-state="full"] .island-open {
+    pointer-events: none;
+  }
+}
+
+/*
+ * With the script running, the island rests as the mini island from the first paint in every window,
+ * so the page never shows it full and then collapses it: the same values the script writes, until it
  * has measured the island (`data-ready`). A script that never runs shows the full header after 3 s.
  */
-@media (min-width: 1024px) and (not (pointer: coarse)) {
+html[data-motion] .island:not([data-ready]) {
+  --hc: 40px;
+  width: 272px;
+  height: 44px;
+  animation: island-full 0.01s 3s forwards;
+}
+
+@media (max-width: 1023.98px), (pointer: coarse) {
   html[data-motion] .island:not([data-ready]) {
-    --hc: 40px;
-    width: 272px;
-    height: 44px;
-    animation: island-full 0.01s 3s forwards;
+    animation-name: island-full-touch;
   }
+}
 
-  html[data-motion] .island:not([data-ready]) .wordmark {
-    opacity: 0;
-    transform: translateX(-6px);
-    animation: island-wordmark 0.01s 3s forwards;
-  }
+html[data-motion] .island:not([data-ready]) .wordmark {
+  opacity: 0;
+  transform: translateX(-6px);
+  animation: island-wordmark 0.01s 3s forwards;
+}
 
-  /* Hidden, they are out of the keyboard's reach too, until the script has measured the island or the 3 s have passed. */
-  html[data-motion] .island:not([data-ready]) :is(.island-stage, .island-tools) {
-    opacity: 0;
-    pointer-events: none;
+/* Hidden, they are out of the keyboard's reach too, until the script has measured the island or the 3 s have passed. */
+html[data-motion] .island:not([data-ready]) :is(.island-stage, .island-tools) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  animation: island-part 0.01s 3s forwards;
+}
+
+html[data-motion] .island:not([data-ready]) .island-mini {
+  animation: island-mini 0.01s 3s forwards;
+}
+
+/* A button that opens nothing is no use when the script never comes. */
+html[data-motion] .island:not([data-ready]) .island-open {
+  animation: island-open 0.01s 3s forwards;
+}
+
+@keyframes island-open {
+  to {
     visibility: hidden;
-    animation: island-part 0.01s 3s forwards;
+    pointer-events: none;
   }
+}
 
-  html[data-motion] .island:not([data-ready]) .island-mini {
-    animation: island-mini 0.01s 3s forwards;
+@keyframes island-full-touch {
+  to {
+    --hc: 52px;
+    width: min(calc(100% - 16px), 640px);
+    height: 56px;
+    visibility: visible;
   }
 }
 

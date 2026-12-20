@@ -29,6 +29,8 @@ test.describe("FX switch", () => {
     await fxSwitch.click();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    // A phone's island shuts on the press: it is opened again for the next.
+    await openIsland(page);
     await fxSwitch.click();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
@@ -37,9 +39,11 @@ test.describe("FX switch", () => {
   test("toggles by tap", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "laptop", "the laptop has no touch");
     await page.goto("/");
+    await openIsland(page);
     const fxSwitch = page.getByRole("switch", { name: "FX animations" });
     await fxSwitch.tap();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "false");
+    await openIsland(page);
     await fxSwitch.tap();
     await expect(fxSwitch).toHaveAttribute("aria-checked", "true");
   });

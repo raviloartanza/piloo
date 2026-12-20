@@ -6,7 +6,7 @@ import { entrances, expect, insertOtherOriginScript, openIsland, placeHeading, r
 
 const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
 
-test("a blocked script from another origin changes nothing: the headings wait hidden and play, the clock and the FX switch show", async ({ page }, testInfo) => {
+test("a blocked script from another origin changes nothing: the headings wait hidden and play, the clock and the FX switch show", async ({ page }) => {
   await recordEntrances(page);
   const failed = await insertOtherOriginScript(page, BEACON);
   await page.goto("/");
@@ -19,10 +19,8 @@ test("a blocked script from another origin changes nothing: the headings wait hi
   await expect(html).toHaveAttribute("data-motion", "on");
   await expect(html).toHaveAttribute("data-fx", "on");
   await expect(page.getByRole("switch", { name: "FX animations" })).toBeVisible();
-  // The island's clock shows on the laptop, where the mini island carries it, and not below 900 px wide.
-  const clock = page.locator("header time");
-  if (testInfo.project.name === "laptop") await expect(clock).toBeVisible();
-  else await expect(clock).toBeHidden();
+  // The island's clock shows in the mini island, in every window.
+  await expect(page.locator("header time")).toBeVisible();
 
   // Just below the 88% line: the heading waits at its start state, not in full.
   await placeHeading(page, "projects", "top", 0.95);
@@ -50,6 +48,7 @@ test("the FX switch still turns the motion off and on with a blocked script from
   await fxSwitch.click();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   expect(await titleOpacity(page, "contacts")).toBe("1");
+  await openIsland(page);
   await fxSwitch.click();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
   expect(await titleOpacity(page, "contacts")).toBe("0");

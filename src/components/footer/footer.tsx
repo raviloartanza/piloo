@@ -29,7 +29,7 @@ export function Footer({ year = siteYear, version = siteVersion }: { year?: stri
           </div>
           <nav aria-label="Footer" className="foot-cols">
             <div data-footer-column className="foot-column">
-              <h4>Sections</h4>
+              <h4 className="text-halo">Sections</h4>
               <ul>
                 {sections.map(({ id, title }) => (
                   <li key={id}>
@@ -41,7 +41,7 @@ export function Footer({ year = siteYear, version = siteVersion }: { year?: stri
               </ul>
             </div>
             <div data-footer-column className="foot-column">
-              <h4>Contacts</h4>
+              <h4 className="text-halo">Contacts</h4>
               <ul>
                 {contacts.map((channel) => (
                   <li key={channel.kind}>
@@ -55,7 +55,7 @@ export function Footer({ year = siteYear, version = siteVersion }: { year?: stri
             </div>
           </nav>
         </div>
-        <p className="foot-note">
+        <p className="foot-note text-halo">
           <i data-note-rule aria-hidden="true" className="note-rule" />
           <span data-note-text>
             © {year} Piloo <b>·</b> {version} <b>·</b> All rights reserved.

@@ -46,14 +46,36 @@
   background: var(--color-orange);
 }
 
-/* The tick bar is hidden on the phone, 560 px and narrower, as in the reference; the counter stays. */
+/*
+ * On the phone, 560 px and narrower, the tick bar stays on the counter's row: it fills what the
+ * counter leaves, up to 360 px, with finer ticks and gaps so that all ten fit and stay apart.
+ */
 @media (max-width: 560px) {
   .ring-foot {
     gap: 14px;
   }
 
+  .ring-counter {
+    flex: none;
+  }
+
   .ring-ticks {
-    display: none;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .ring-ticks i {
+    height: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ring-foot {
+    gap: 12px;
+  }
+
+  .ring-ticks {
+    gap: 3px;
   }
 }
 
@@ -319,7 +341,7 @@
 
 /*
  * The preview (GLOSSARY.md): the poster picture and the recording, each cropped to cover the body.
- * The recording sits over the poster and is clear until it has a frame to show; both are the same first frame.
+ * The recording sits over the poster and is clear until it has a frame to show; both are the same frame, the application at rest.
  */
 .card-preview {
   overflow: hidden;

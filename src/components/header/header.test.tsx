@@ -4,6 +4,7 @@ import { Header } from "./header";
 
 const markup = renderToStaticMarkup(<Header />);
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, "");
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
 const attribute = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 const links = [...markup.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, tag, inner]) => ({
   tag,
@@ -59,7 +60,7 @@ describe("the island as the server renders it", () => {
     const nav = /<nav\b[^>]*aria-label="Sections"[^>]*>(.*?)<\/nav>/s.exec(markup)![1];
     const words = [...nav.matchAll(/<a\b([^>]*)>/g)].map(([, tag]) => attribute(tag, "data-cursor"));
     expect(words).toEqual(["Go", "Go"]);
-    expect(attribute(/<button\b([^>]*)>/.exec(markup)![1], "data-cursor")).toBe("Press");
+    expect(attribute(/<button\b([^>]*role="switch"[^>]*)>/.exec(markup)![1], "data-cursor")).toBe("Press");
   });
 
   it("holds the clock of Jakarta, with dashes until the browser says the time", () => {
@@ -69,7 +70,7 @@ describe("the island as the server renders it", () => {
   });
 
   it("holds the FX switch, named FX animations, on until the browser says otherwise", () => {
-    const button = /<button\b([^>]*)>(.*?)<\/button>/s.exec(markup)!;
+    const button = /<button\b([^>]*role="switch"[^>]*)>(.*?)<\/button>/s.exec(markup)!;
     expect(attribute(button[1], "role")).toBe("switch");
     expect(attribute(button[1], "aria-label")).toBe("FX animations");
     expect(attribute(button[1], "aria-checked")).toBe("true");
@@ -107,9 +108,18 @@ describe("the island as the server renders it", () => {
     expect(line[2]).toContain('class="live-arrow"');
   });
 
-  it("holds the scroll-progress line, and the five controls the keyboard reaches in order", () => {
+  it("holds the phone's one control that opens the mini island, named, collapsed, and before every other control of the island", () => {
+    const open = /<button\b([^>]*data-open[^>]*)>/.exec(markup)!;
+    expect(attribute(open[1], "type")).toBe("button");
+    expect(attribute(open[1], "aria-label")).toBe("Open navigation");
+    expect(attribute(open[1], "aria-expanded")).toBe("false");
+    expect(attribute(open[1], "data-cursor")).toBe("Press");
+    expect(markup.indexOf("data-open")).toBeLessThan(markup.indexOf("data-brand"));
+  });
+
+  it("holds the scroll-progress line, and the six controls the keyboard reaches in order", () => {
     expect(markup).toContain('class="island-progress"');
     const order = [...markup.matchAll(/<(a|button)\b([^>]*)>/g)].map(([, , tag]) => attribute(tag, "aria-label") ?? attribute(tag, "href"));
-    expect(order).toEqual(["#main", "Piloo, back to top", "#projects", "#contacts", "FX animations"]);
+    expect(order).toEqual(["#main", "Open navigation", "Piloo, back to top", "#projects", "#contacts", "FX animations"]);
   });
 });

@@ -7,22 +7,29 @@ import {
   HEIGHT_SPRING,
   ENTRANCE_SPRING,
   islandBox,
-  LIVE_EXTRA,
-  LIVE_HEIGHT,
+  isFull,
   looks,
   MINI_HEIGHT,
+  navShift,
+  NOT_OPEN,
   SEED,
   settle,
+  showsLive,
+  stateOf,
   stepEase,
   stepSpring,
+  targetsOf,
+  waitsToShow,
   WIDTH_SPRING,
   windowed,
+  type Interaction,
   type Metrics,
 } from "./island-springs";
 
 const FRAME = 1 / 60;
-const laptop: Metrics = { touch: false, miniWidth: 272, touchWidth: 0, liveWidth: 330, liveHeight: LIVE_HEIGHT, dpr: 1 };
-const phone: Metrics = { touch: true, miniWidth: 0, touchWidth: 374, liveWidth: 0, liveHeight: LIVE_HEIGHT, dpr: 1 };
+const laptop: Metrics = { laptop: true, miniWidth: 272, fullWidth: 640, liveWidth: 330, dpr: 1 };
+const tablet: Metrics = { laptop: false, miniWidth: 272, fullWidth: 640, liveWidth: 330, dpr: 1 };
+const phone: Metrics = { laptop: false, miniWidth: 272, fullWidth: 374, liveWidth: 330, dpr: 1 };
 
 /** Steps a spring by hand, one 60 Hz frame at a time. */
 function run(spring: ReturnType<typeof createSpring>, frames: number) {
@@ -160,9 +167,16 @@ describe("the island's size at rest", () => {
     expect(islandBox({ width: 1, height: 1 }, laptop)).toEqual({ width: FULL_WIDTH, height: FULL_HEIGHT, top: 12 });
   });
 
-  it("is always full on a touch layout, 8 px from the top, whatever the springs say", () => {
-    expect(islandBox({ width: 0, height: 0 }, phone)).toEqual({ width: 374, height: 56, top: 8 });
-    expect(islandBox({ width: 1, height: 1 }, phone)).toEqual({ width: 374, height: 56, top: 8 });
+  it("is the mini island on a tablet too, 8 px from the top, and 640 × 56 px once opened", () => {
+    expect(islandBox({ width: 0, height: 0 }, tablet)).toEqual({ width: 272, height: MINI_HEIGHT, top: 8 });
+    expect(islandBox({ width: 1, height: 1 }, tablet)).toEqual({ width: 640, height: FULL_HEIGHT, top: 8 });
+  });
+
+  it("is the mini island on a phone, as on a laptop but 8 px from the top, and the window's width less 16 px once opened", () => {
+    expect(islandBox({ width: 0, height: 0 }, phone)).toEqual({ width: 272, height: MINI_HEIGHT, top: 8 });
+    expect(islandBox({ width: 1, height: 1 }, phone)).toEqual({ width: 374, height: FULL_HEIGHT, top: 8 });
+    // In between it is a blend of the two, on whole, even device pixels.
+    expect(islandBox({ width: 0.5, height: 0.5 }, phone).width).toBe(324);
   });
 
   it("is a whole, even number of device pixels at 125%, 150%, and 200%", () => {
@@ -186,17 +200,20 @@ describe("the island's size at rest", () => {
 });
 
 describe("the parts of the island", () => {
-  it("shows the mini label, the clock, and the logo at rest on a laptop, and hides the rest", () => {
-    const rest = looks({ width: 0 }, false, 90);
-    expect(rest.mini.opacity).toBe(1);
-    expect(rest.clock).toEqual({ opacity: 1, x: -0, y: 0 });
-    expect(rest.wordmark.opacity).toBe(0);
-    expect(rest.stage.opacity).toBe(0);
-    expect(rest.tools.opacity).toBe(0);
+  it("shows the mini label, the clock, and the logo at rest, and hides the rest", () => {
+    for (const keepsClock of [true, false]) {
+      const rest = looks({ width: 0 }, keepsClock, 90);
+      expect(rest.mini.opacity).toBe(1);
+      expect(rest.clock).toMatchObject({ opacity: 1, y: 0 });
+      expect(Math.abs(rest.clock.x)).toBe(0);
+      expect(rest.wordmark.opacity).toBe(0);
+      expect(rest.stage.opacity).toBe(0);
+      expect(rest.tools.opacity).toBe(0);
+    }
   });
 
-  it("shows the wordmark, the navigation, and the switch once open, and the clock moves left of the switch", () => {
-    const open = looks({ width: 1 }, false, 90);
+  it("shows the wordmark, the navigation, and the switch once open, and the clock moves left of the switch where the full island keeps it", () => {
+    const open = looks({ width: 1 }, true, 90);
     expect(open.mini.opacity).toBe(0);
     expect(open.wordmark.opacity).toBe(1);
     expect(open.stage.opacity).toBe(1);
@@ -206,7 +223,7 @@ describe("the parts of the island", () => {
   });
 
   it("brings the parts in windows of the opening, the wordmark first, the switch and the navigation last", () => {
-    const at = (open: number) => looks({ width: open }, false, 90);
+    const at = (open: number) => looks({ width: open }, true, 90);
     expect(at(0.3).wordmark.opacity).toBeGreaterThan(0);
     expect(at(0.3).stage.opacity).toBe(0);
     expect(at(0.5).tools.opacity).toBe(0);
@@ -217,18 +234,69 @@ describe("the parts of the island", () => {
     expect(at(0.7).tools.opacity).toBe(0);
   });
 
-  it("holds every part still and whole on a touch layout, the live line apart", () => {
-    for (const open of [0, 0.5, 1]) {
-      const { live, ...touch } = looks({ width: open }, true, 90);
-      for (const look of Object.values(touch)) expect(look).toEqual({ opacity: 1, x: 0, y: 0 });
-      expect(live.opacity).toBe(0);
-    }
+  it("takes the clock away as the island opens where the full island has no room for it, and leaves it in place while it goes", () => {
+    const open = looks({ width: 1 }, false, 90);
+    expect(open.mini.opacity).toBe(0);
+    expect(open.wordmark.opacity).toBe(1);
+    expect(open.stage.opacity).toBe(1);
+    expect(open.tools.opacity).toBe(1);
+    expect(open.clock).toEqual({ opacity: 0, x: 0, y: 0 });
+    const going = looks({ width: 0.15 }, false, 90).clock;
+    expect(going.x).toBe(0);
+    expect(going.opacity).toBeGreaterThan(0);
+    expect(going.opacity).toBeLessThan(1);
   });
 
   it("windows from 0 to 1 and stays inside it", () => {
     expect(windowed(-1, 0, 1)).toBe(0);
     expect(windowed(2, 0.2, 0.8)).toBe(1);
     expect(windowed(0.5, 0.2, 0.8)).toBeCloseTo(0.5, 10);
+  });
+});
+
+describe("what opens the island", () => {
+  const by = (what: keyof Interaction): Interaction => ({ ...NOT_OPEN, [what]: true });
+
+  it("rests as the mini island, whatever the window", () => {
+    expect(stateOf(false, NOT_OPEN)).toBe("mini");
+    expect(isFull(NOT_OPEN)).toBe(false);
+  });
+
+  it("opens by the pointer, by keyboard focus, or by a tap, whichever the visitor used", () => {
+    for (const what of ["hovered", "focused", "opened"] as const) {
+      expect(isFull(by(what)), what).toBe(true);
+      expect(stateOf(false, by(what)), what).toBe("full");
+    }
+  });
+
+  it("shows a live activity in place of the mini island, never over the open island", () => {
+    expect(stateOf(true, NOT_OPEN)).toBe("live");
+    for (const what of ["hovered", "focused", "opened"] as const) expect(stateOf(true, by(what)), what).toBe("full");
+    expect(showsLive(false, NOT_OPEN)).toBe(false);
+  });
+
+  it("makes an activity that arrives over the open island wait, and shows one that arrives over the mini island at once", () => {
+    for (const what of ["hovered", "focused", "opened"] as const) expect(waitsToShow(by(what)), what).toBe(true);
+    expect(waitsToShow(NOT_OPEN)).toBe(false);
+  });
+
+  it("aims the springs: the opening and the activity, the activity taking the place of the mini island", () => {
+    expect(targetsOf(false, NOT_OPEN)).toEqual({ open: 0, live: 0 });
+    expect(targetsOf(false, by("opened"))).toEqual({ open: 1, live: 0 });
+    // The switch shuts the island and an activity is raised in the same moment: it goes straight to the activity's shape.
+    expect(targetsOf(true, NOT_OPEN)).toEqual({ open: 0, live: 1 });
+    expect(targetsOf(true, by("opened"))).toEqual({ open: 1, live: 0 });
+  });
+});
+
+describe("the navigation's place", () => {
+  it("is the centre of the free space between the left group and the right group, as an offset from the island's centre", () => {
+    // 636 px inside: the logo group ends at 66, the clock group begins at 484, so the free space is centred at 275: 43 px left of 318.
+    expect(navShift(66, 484, 636)).toBe(-43);
+    // Equal groups leave it at the island's own centre.
+    expect(navShift(100, 536, 636)).toBe(0);
+    // A wider right group pushes it left, away from the heavier side.
+    expect(navShift(66, 400, 636)).toBeLessThan(navShift(66, 484, 636));
   });
 });
 
@@ -242,7 +310,8 @@ describe("the entrance", () => {
 
   it("grows the island out of the seed cell, centred on where it will rest", () => {
     expect(islandBox({ entrance: 0, entranceHeight: 0 }, laptop)).toEqual({ width: SEED, height: SEED, top: 12 + (MINI_HEIGHT - SEED) / 2 });
-    expect(islandBox({ entrance: 0, entranceHeight: 0 }, phone)).toEqual({ width: SEED, height: SEED, top: 8 + (56 - SEED) / 2 });
+    expect(islandBox({ entrance: 0, entranceHeight: 0 }, tablet)).toEqual({ width: SEED, height: SEED, top: 8 + (MINI_HEIGHT - SEED) / 2 });
+    expect(islandBox({ entrance: 0, entranceHeight: 0 }, phone)).toEqual({ width: SEED, height: SEED, top: 8 + (MINI_HEIGHT - SEED) / 2 });
     expect(islandBox({ entrance: 1, entranceHeight: 1 }, laptop)).toEqual({ width: 272, height: MINI_HEIGHT, top: 12 });
     // The centre does not move while it grows.
     for (const entrance of [0, 0.3, 0.8, 1]) {
@@ -274,60 +343,100 @@ describe("the entrance", () => {
   });
 
   it("shows the contents only once the island has grown most of the way out of its seed", () => {
-    expect(looks({ entrance: 0.5 }, false, 90).brand.opacity).toBe(0);
-    expect(looks({ entrance: 0.5 }, false, 90).mini.opacity).toBe(0);
-    expect(looks({ entrance: 0.85 }, false, 90).brand.opacity).toBeGreaterThan(0);
-    expect(looks({ entrance: 0.85 }, false, 90).brand.opacity).toBeLessThan(1);
-    expect(looks({ entrance: 1 }, false, 90).brand.opacity).toBe(1);
-    expect(looks({ entrance: 0.5 }, true, 90).clock.opacity).toBe(0);
-    expect(looks({ entrance: 1 }, true, 90).clock.opacity).toBe(1);
+    expect(looks({ entrance: 0.5 }, true, 90).brand.opacity).toBe(0);
+    expect(looks({ entrance: 0.5 }, true, 90).mini.opacity).toBe(0);
+    expect(looks({ entrance: 0.85 }, true, 90).brand.opacity).toBeGreaterThan(0);
+    expect(looks({ entrance: 0.85 }, true, 90).brand.opacity).toBeLessThan(1);
+    expect(looks({ entrance: 1 }, true, 90).brand.opacity).toBe(1);
+    expect(looks({ entrance: 0.5 }, false, 90).clock.opacity).toBe(0);
+    expect(looks({ entrance: 1 }, false, 90).clock.opacity).toBe(1);
   });
 });
 
 describe("a live activity", () => {
-  it("takes the place of the mini label and the clock on a laptop, in windows of its spring", () => {
-    const rest = looks({ live: 0 }, false, 90);
-    expect(rest.live.opacity).toBe(0);
-    expect(rest.mini.opacity).toBe(1);
-    const shown = looks({ live: 1 }, false, 90);
-    expect(shown.live).toEqual({ opacity: 1, x: 0, y: 0 });
-    expect(shown.mini.opacity).toBe(0);
-    expect(shown.clock.opacity).toBe(0);
-    // The old line goes first, the new one comes a little later.
-    expect(looks({ live: 0.25 }, false, 90).mini.opacity).toBeLessThan(1);
-    expect(looks({ live: 0.25 }, false, 90).live.opacity).toBe(0);
-    expect(looks({ live: 0.55 }, false, 90).live.opacity).toBeGreaterThan(0);
+  it("takes the place of the mini label and the clock, in windows of its spring", () => {
+    for (const keepsClock of [true, false]) {
+      const rest = looks({ live: 0 }, keepsClock, 90);
+      expect(rest.live.opacity).toBe(0);
+      expect(rest.mini.opacity).toBe(1);
+      const shown = looks({ live: 1 }, keepsClock, 90);
+      expect(shown.live).toEqual({ opacity: 1, x: 0, y: 0 });
+      expect(shown.mini.opacity).toBe(0);
+      expect(shown.clock.opacity).toBe(0);
+      // The old line goes first, the new one comes a little later.
+      expect(looks({ live: 0.25 }, keepsClock, 90).mini.opacity).toBeLessThan(1);
+      expect(looks({ live: 0.25 }, keepsClock, 90).live.opacity).toBe(0);
+      expect(looks({ live: 0.55 }, keepsClock, 90).live.opacity).toBeGreaterThan(0);
+    }
   });
 
   it("is not shown over the open island, which has the navigation in its place", () => {
+    expect(looks({ width: 1, live: 1 }, true, 90).live.opacity).toBe(0);
     expect(looks({ width: 1, live: 1 }, false, 90).live.opacity).toBe(0);
   });
 
-  it("reshapes the island on a laptop to its text's width and 48 px, still centred", () => {
-    const box = islandBox({ live: 1, liveHeight: 1 }, laptop);
-    expect(box).toEqual({ width: 330, height: LIVE_HEIGHT, top: 12 });
+  it("reshapes the island on a laptop to its text's width and no other height than at rest, still centred", () => {
+    const box = islandBox({ live: 1 }, laptop);
+    expect(box).toEqual({ width: 330, height: MINI_HEIGHT, top: 12 });
     // Half way, between the mini island and the activity: 301 px, taken to an even 302.
-    expect(islandBox({ live: 0.5, liveHeight: 0.5 }, laptop).width).toBe(302);
+    expect(islandBox({ live: 0.5 }, laptop).width).toBe(302);
   });
 
-  it("extends the full island downward by a 28 px line on touch, and retracts", () => {
-    expect(islandBox({ liveHeight: 1 }, phone)).toEqual({ width: 374, height: 56 + LIVE_EXTRA, top: 8 });
-    expect(islandBox({ liveHeight: 0 }, phone)).toEqual({ width: 374, height: 56, top: 8 });
-    expect(looks({ live: 1 }, true, 90).live).toEqual({ opacity: 1, x: 0, y: 0 });
+  it("reshapes a tablet's and a phone's mini island the same way, 8 px from the top", () => {
+    expect(islandBox({ live: 1 }, tablet)).toEqual({ width: 330, height: MINI_HEIGHT, top: 8 });
+    expect(islandBox({ live: 1 }, phone)).toEqual({ width: 330, height: MINI_HEIGHT, top: 8 });
   });
 
-  it("is the mini island's own size, with the line shown in it, when motion is off", () => {
-    const motionOff: Metrics = { ...laptop, liveWidth: laptop.miniWidth, liveHeight: MINI_HEIGHT };
-    expect(islandBox({ live: 1, liveHeight: 1 }, motionOff)).toEqual({ width: 272, height: MINI_HEIGHT, top: 12 });
+  it("changes only the length, never the height: the island is as tall at every frame of the activity's spring as at rest", () => {
+    const spring = createSpring(WIDTH_SPRING);
+    for (const shape of [laptop, tablet, phone]) {
+      // An activity whose text is shorter than the mini island, as a host is.
+      const metrics: Metrics = { ...shape, liveWidth: 190 };
+      const seen = new Set<number>();
+      const tops = new Set<number>();
+      const widths: number[] = [];
+      // To the activity and back, frame by frame.
+      for (const target of [1, 0]) {
+        spring.target = target;
+        for (let frame = 0; frame < 90; frame++) {
+          stepSpring(spring, FRAME);
+          const box = islandBox({ live: spring.x }, metrics);
+          seen.add(box.height);
+          tops.add(box.top);
+          widths.push(box.width);
+        }
+      }
+      expect([...seen], `${metrics.laptop ? "laptop" : "touch"} heights`).toEqual([MINI_HEIGHT]);
+      expect(tops.size, "the top").toBe(1);
+      expect(Math.min(...widths)).toBeLessThan(metrics.miniWidth - 40);
+    }
+  });
+
+  it("takes an open island to the activity's own width, not to the opened width plus the activity, and its height is the island's own", () => {
+    expect(islandBox({ width: 1, height: 0, live: 1 }, phone)).toEqual({ width: 330, height: MINI_HEIGHT, top: 8 });
+    // Part-way through a shut that an activity takes over, the width is between the two shapes and the height is the shutting island's.
+    const between = islandBox({ width: 0.5, height: 0.5, live: 0.5 }, phone);
+    expect(between.width).toBeGreaterThan(272);
+    expect(between.width).toBeLessThan(374);
+    expect(between.height).toBe(islandBox({ width: 0.5, height: 0.5 }, phone).height);
+  });
+
+  it("is the island's resting size, with the line shown in it, when motion is off", () => {
+    for (const metrics of [laptop, tablet, phone]) {
+      const off: Metrics = { ...metrics, liveWidth: metrics.miniWidth };
+      expect(islandBox({ live: 1 }, off)).toEqual({ width: 272, height: MINI_HEIGHT, top: metrics.laptop ? 12 : 8 });
+    }
   });
 
   it("is a whole, even number of device pixels at 125%, 150%, and 200%", () => {
     for (const dpr of [1, 1.25, 1.5, 2]) {
-      const box = islandBox({ live: 0.43, liveHeight: 0.61 }, { ...laptop, liveWidth: 331.7, dpr });
-      for (const edge of [box.width, box.height]) {
-        const device = edge * dpr;
-        expect(Math.abs(device - Math.round(device)), `${dpr}`).toBeLessThan(1e-9);
-        expect(Math.round(device) % 2, `${dpr}`).toBe(0);
+      for (const [at, metrics] of [laptop, tablet, phone].entries()) {
+        const box = islandBox({ live: 0.43 }, { ...metrics, liveWidth: 331.7, dpr });
+        for (const edge of [box.width, box.height]) {
+          const device = edge * dpr;
+          expect(Math.abs(device - Math.round(device)), `${at} ${dpr}`).toBeLessThan(1e-9);
+          expect(Math.round(device) % 2, `${at} ${dpr}`).toBe(0);
+        }
       }
     }
   });

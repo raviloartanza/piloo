@@ -4,9 +4,10 @@ import { Footer } from "./footer";
 
 const markup = renderToStaticMarkup(<Footer year="2031" version="v9.8.7" />);
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, "");
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
 const attribute = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 const columns = [...markup.matchAll(/<div\b[^>]*data-footer-column[^>]*>(.*?)<\/div>/gs)].map(([, inner]) => ({
-  title: stripTags(/<h4>(.*?)<\/h4>/s.exec(inner)![1]),
+  title: stripTags(/<h4\b[^>]*>(.*?)<\/h4>/s.exec(inner)![1]),
   links: [...inner.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, tag, text]) => ({ tag, text: stripTags(text) })),
 }));
 
@@ -51,6 +52,12 @@ describe("the footer as the server renders it", () => {
 
   it("marks each link's label for the hover scramble", () => {
     expect([...markup.matchAll(/<span data-scramble="true">/g)]).toHaveLength(5);
+  });
+
+  it("gives the column titles and the note the halo, as the Panel fill under them is translucent", () => {
+    // Small Red and Ink mute text carries `.text-halo` (DESIGN.md, Accessibility); the Orange separators are cleared in the stylesheet.
+    expect([...markup.matchAll(/<h4 class="text-halo">/g)]).toHaveLength(2);
+    expect(markup).toMatch(/<p class="foot-note text-halo">/);
   });
 
   it("ends with the note: the year, the product's name, the version, and the rights, taken from what it is given", () => {

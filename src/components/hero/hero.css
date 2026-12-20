@@ -186,7 +186,7 @@
   display: none;
   width: 7px;
   height: 15px;
-  margin-left: 3px;
+  margin-left: 0;
   background: var(--color-red);
   vertical-align: -2px;
   animation: bubble-cursor 1.1s ease-in-out infinite;
@@ -194,6 +194,11 @@
 
 html[data-motion="on"] .bubble-cursor {
   display: inline-block;
+}
+
+/* After a letter the cursor stands 3 px off it; erased to nothing it stands alone, in the middle of the box. */
+.bubble-line b:not(:empty) + .bubble-cursor {
+  margin-left: 3px;
 }
 
 @keyframes bubble-cursor {
@@ -226,9 +231,10 @@ html[data-motion="on"] .hero-tagline .split-mask {
 /*
  * A button's entrance: the frame opens from a thin line (`--g`), the fill wipes in from the left
  * (`--f`), the label slides in, and the press shadow drops in (`--s`). The real border, fill, and
- * shadow are set aside until it has played and come back, identical, when it ends.
+ * shadow are set aside until the button's own build has ended (the timeline marks it `data-built`,
+ * `handOverButton`) and come back then, identical, with no transition.
  */
-html[data-motion="on"] .hero:not([data-entrance="done"]) .btn {
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn:not([data-built]) {
   --a: 0;
   --g: 0;
   --f: 0;
@@ -239,7 +245,7 @@ html[data-motion="on"] .hero:not([data-entrance="done"]) .btn {
   box-shadow: calc(var(--s) * 4px) calc(var(--s) * 4px) 0 var(--shc);
 }
 
-html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::before {
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn:not([data-built])::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -249,7 +255,7 @@ html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::before {
   transform: scaleX(var(--f));
 }
 
-html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::after {
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn:not([data-built])::after {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -260,13 +266,8 @@ html[data-motion="on"] .hero:not([data-entrance="done"]) .btn::after {
   pointer-events: none;
 }
 
-html[data-motion="on"] .hero:not([data-entrance="done"]) .btn-in {
+html[data-motion="on"] .hero:not([data-entrance="done"]) .btn:not([data-built]) .btn-in {
   opacity: 0;
-}
-
-.hero[data-entrance="run"] .btn::before,
-.hero[data-entrance="run"] .btn::after {
-  will-change: transform, opacity;
 }
 
 /* ---- The tablet and the phone: one column, the larger name, no cat ---- */

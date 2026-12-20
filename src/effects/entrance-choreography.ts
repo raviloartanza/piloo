@@ -90,24 +90,54 @@ export const BUTTON_LABEL = 0.5;
 export const BUTTON_SHADOW = 0.4;
 const BUTTON_LABEL_FROM = -10;
 
+/** Where each part of a button's build starts after it, as a share of `scale`, and the last of them to end. */
+const FILL_AFTER = 0.1;
+const LABEL_AFTER = 0.2;
+const SHADOW_AFTER = 0.34;
+export const BUTTON_BUILD = Math.max(BUTTON_FRAME, FILL_AFTER + BUTTON_FILL, LABEL_AFTER + BUTTON_LABEL, SHADOW_AFTER + BUTTON_SHADOW);
+
+/** The mark of a button whose build is over: the stylesheet shows its own border, fill, and shadow from then on. */
+export const BUTTON_BUILT = "data-built";
+
+/**
+ * Hands a button over from its build to its own border, fill, and shadow, in one style change that
+ * starts no transition: the button's `transition` is none while the style is computed once with
+ * the mark on, so the fill and the shadow take their resting values at once instead of stepping
+ * to them. The button's resting look is the look its build ended on, so nothing on it changes.
+ */
+export function handOverButton(button: HTMLElement) {
+  if (button.hasAttribute(BUTTON_BUILT)) return;
+  button.style.transition = "none";
+  button.setAttribute(BUTTON_BUILT, "");
+  void getComputedStyle(button).backgroundColor;
+  button.style.removeProperty("transition");
+}
+
+/** Takes a button back to the start of its build, as the stylesheet draws it before the entrance plays. */
+export function takeBackButton(button: HTMLElement) {
+  button.removeAttribute(BUTTON_BUILT);
+}
+
 /**
  * A button that builds: its frame opens from a thin line (`--g`, a vertical scale), its fill wipes
  * in from the left (`--f`), its label slides in, and its hard shadow drops in (`--s`); `--a` shows
- * the frame. The stylesheet sets the real border, fill, and shadow aside while it plays and puts them
- * back, identical, when it ends. `scale` shortens every duration.
+ * the frame. The stylesheet sets the real border, fill, and shadow aside while it plays, and the
+ * timeline hands the button over to them (`handOverButton`) at the instant its own build ends, not
+ * when the whole unit does. `scale` shortens every duration.
  */
 export function buildButton(timeline: gsap.core.Timeline, button: HTMLElement, label: HTMLElement, at: number, scale = 1) {
   timeline
     .set(button, { "--a": 1 }, at)
     .fromTo(button, { "--g": 0 }, { "--g": 1, duration: BUTTON_FRAME * scale, ease: ENTRANCE_EASE }, at)
-    .fromTo(button, { "--f": 0 }, { "--f": 1, duration: BUTTON_FILL * scale, ease: ENTRANCE_EASE }, at + 0.1 * scale)
+    .fromTo(button, { "--f": 0 }, { "--f": 1, duration: BUTTON_FILL * scale, ease: ENTRANCE_EASE }, at + FILL_AFTER * scale)
     .fromTo(
       label,
       { x: BUTTON_LABEL_FROM, opacity: 0 },
       { x: 0, opacity: 1, duration: BUTTON_LABEL * scale, ease: ENTRANCE_EASE },
-      at + 0.2 * scale,
+      at + LABEL_AFTER * scale,
     )
-    .fromTo(button, { "--s": 0 }, { "--s": 1, duration: BUTTON_SHADOW * scale, ease: "power2.out" }, at + 0.34 * scale);
+    .fromTo(button, { "--s": 0 }, { "--s": 1, duration: BUTTON_SHADOW * scale, ease: "power2.out" }, at + SHADOW_AFTER * scale)
+    .call(handOverButton, [button], at + BUTTON_BUILD * scale);
 }
 
 /** A bubble that pops in: it grows from 70% about its tail, rising 10 px, with a small overshoot, over 0.55 s. */

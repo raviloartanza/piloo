@@ -123,6 +123,8 @@ test.describe("with FX on", () => {
     await expectFinalState(page);
     const before = runs(await entrances(page));
 
+    // A phone's island shuts on the press: it is opened again for the next.
+    await openIsland(page);
     await fxSwitch.click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
     await expectHiddenBelowTheFold(page);

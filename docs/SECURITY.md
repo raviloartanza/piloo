@@ -11,7 +11,7 @@
 
 ## Trust Boundaries
 
-- **Repository content to the build:** `content/` files are written through reviewed pull requests; the build still validates every field (Input Validation) before rendering.
+- **Repository content to the build:** `content/` files change only through commits on `build` that CI checks; the build still validates every field (Input Validation) before rendering.
 - **Visitor's device to the page:** the two stored values (`localStorage` FX choice, `sessionStorage` loader flag) can be edited by the visitor; the page accepts only the expected values and treats anything else as absent.
 - **Page to outside sites:** outbound links to WhatsApp, Instagram, and project addresses open in a new tab with `rel="noopener noreferrer"`.
 
@@ -31,7 +31,7 @@ Not applicable: the application uses no key, token, or password, and `.env.examp
 
 ## Input Validation
 
-- **Content files:** every field is checked at build time against its type in the data model (`docs/ARCHITECTURE.md`); text is rendered as text, never as HTML; `url` must be an absolute `https:` address; preview and poster paths must point inside `public/projects/<slug>/`; an invalid file fails the build.
+- **Content files:** every field is checked at build time against its type in the data model (`docs/ARCHITECTURE.md`); text is rendered as text, never as HTML; `url` must be an absolute `https:` address; preview and poster paths must point inside `public/projects/<slug>/`, and their `?v=` version is added by the build from the file's bytes, never read from a content file; an invalid file fails the build.
 - **Contact links:** the source and the static HTML never hold a complete `mailto:` address or WhatsApp link. Each channel is stored as parts (for email: user and domain), and a client script joins them into the link after the page loads. Without script the address shows as readable text with its separator spelled out (` at `, `EMAIL_SEPARATOR_SPELLED` in `src/content/contact-link.ts`), so a person can still use it; the browser joins the link and writes `@` after load. The Start a project buttons are rendered as links to `#contacts` and get their `mailto:` the same way.
 - **Stored values:** `localStorage` and `sessionStorage` values are compared with an allow-list (`on`, `off`, `seen`). The FX value (`piloo-fx`) is checked in `src/effects/pre-paint.ts`, inline, before first paint, with unit tests.
 - **Motion failsafe:** the inline script registers an `error` listener (capture phase) that only removes `data-motion` from the root; it reads nothing from the page and sends nothing. A third party can insert a script into the page's HTML in transit, as a CDN in front of the site does with its web analytics beacon. The Content Security Policy blocks it, and the blocked script still fires an `error` event on its element. The failsafe therefore answers only to the page's own code failing: a script element whose address is under the page's origin, or an uncaught error from a file under it. A script from another origin, whether blocked, failed, or throwing, changes nothing: it never puts the page in its no-script state.
@@ -40,13 +40,15 @@ Not applicable: the application uses no key, token, or password, and `.env.examp
 
 ## Dependencies
 
-- **three** (MIT) and **gsap** (GreenSock's no-charge standard licence): pinned in the lockfile like every dependency; a major upgrade is its own ticket, checked against `TOOLKIT.md`.
+- **three** (MIT) and **gsap** (GreenSock's no-charge standard licence): pinned in the lockfile like every dependency; a major upgrade is its own change, checked against `TOOLKIT.md`.
 
 ## Logging and Audit
 
 The application writes no logs. Requests are seen only by the host's own logs and Cloudflare's dashboard, which the PO alone can read. No personal data is logged because none is collected.
 
 ## Review Checklist
+
+<!-- What the Engineer checks on every change to this application, beyond the baseline. Each item has a yes or no answer. -->
 
 - [ ] No complete email address or WhatsApp link appears in the source, the built HTML, or the content files.
 - [ ] Every outbound link that opens a new tab has `rel="noopener noreferrer"`.

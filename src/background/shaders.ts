@@ -1,4 +1,4 @@
-import { COMET_CELL, FAR_CELL, MID_CELL, MID_RED_SHARE, RAMP, TRAIL_CELL } from "./settings";
+import { COMET_CELL, FAR_CELL, MID_CELL, MID_RED_SHARE, PARTICLE_SIZE, RAMP, TRAIL_CELL } from "./settings";
 
 // The background's two programs. The first is one full-screen quad that draws the far dither, the
 // pointer trail's ASCII, the middle ASCII field, and the shooting stars' heads and tails; the second
@@ -104,8 +104,7 @@ void main(){
   amb.y -= uScroll * .30;
   amb.y = mod(amb.y + 30., uCss.y + 60.) - 30.;
   amb += aDyn.zw;                                  // the pointer's push (and its spring back)
-  vec2 pos = floor(amb * uDpr + .5) / uDpr;
-  float size = mix(2.2, 4.6, aSeed.y);
+  float size = mix(${f(PARTICLE_SIZE[0])}, ${f(PARTICLE_SIZE[1])}, aSeed.y);
 
   float cs = fract(aSeed.x * 37.7 + aSeed.y * 91.3); vec3 ambCol = cs < .38 ? uAmb[0] : cs < .7 ? uAmb[3] : cs < .87 ? uAmb[1] : uAmb[2];
   vCol = ambCol;
@@ -120,8 +119,11 @@ void main(){
 
   float zc = .6;
   if (size < .6) zc = 2.;
+  // a square of whole device pixels: an odd one sits on the pixel centres, an even one on a corner
+  float px = size < .01 ? 0. : max(1., floor(size * uDpr + .5));
+  vec2 pos = (floor(amb * uDpr + .5) + .5 * mod(px, 2.)) / uDpr;
   gl_Position = vec4(pos.x / uCss.x * 2. - 1., 1. - pos.y / uCss.y * 2., zc, 1.);
-  gl_PointSize = size * uDpr;
+  gl_PointSize = px;
 }`;
 
 export const POINTS_FRAGMENT = `precision highp float; varying vec3 vCol; varying float vA;

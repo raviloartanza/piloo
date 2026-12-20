@@ -1,5 +1,5 @@
 import { HERO_PRINT_AT, HERO_PRINT_DURATION, printDivider, seedOf, setupDivider } from "@/effects/ascii-divider";
-import { buildButton, popIn } from "@/effects/entrance-choreography";
+import { buildButton, handOverButton, popIn, takeBackButton } from "@/effects/entrance-choreography";
 import { riseLetters, riseLines, splitLetters } from "@/effects/masked-rise";
 import { createUnit, gsap, onView, registerSetup, type SplitText } from "@/effects/motion-engine";
 import { setupTypewriter } from "@/effects/typewriter";
@@ -7,7 +7,7 @@ import { cancelHop, catWhole, HOP_AT, playHop, settlePet } from "@/effects/virtu
 
 // The hero as one unit (`DESIGN.md`, Effects, Entrance Choreography): one timeline of about 1.1 s in
 // which the name's letters rise (Masked Rise) and its Red shadow slides out, the tagline is dealt
-// by lines, the role bubble pops in and starts typing (Typewriter), each button builds, and the
+// by lines, the bubble pops in and starts typing its greetings (Typewriter), each button builds, and the
 // divider at the hero's foot prints. It plays as the page opens and again each time the hero comes
 // back into view. The cat's hop-in (Virtual Pet) is started from it at `HOP_AT`, once per visit, and
 // is the hero's to make whole again: the motion context's revert puts the cat's plain entrance
@@ -38,7 +38,7 @@ function whenFacesReady() {
 }
 
 /** Sets the hero up on its server-rendered markup. Returns the cleanup. */
-export function setupHero(host: HTMLElement, roles: readonly string[]) {
+export function setupHero(host: HTMLElement, greetings: readonly string[]) {
   const name = host.querySelector<HTMLElement>("[data-name]")!;
   const tagline = host.querySelector<HTMLElement>("[data-tagline]")!;
   const pop = host.querySelector<HTMLElement>("[data-bubble] .bubble-pop")!;
@@ -47,15 +47,18 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
   const canvas = host.querySelector<HTMLCanvasElement>(".ascii-divider canvas")!;
 
   return registerSetup(({ anim, ctx }) => {
-    const typewriter = setupTypewriter(host, roles);
+    const typewriter = setupTypewriter(host, greetings);
     const divider = setupDivider(canvas, { animate: anim, seed: seedOf(0) });
     let running: gsap.core.Timeline | undefined;
     let split: SplitText | undefined;
     let ended = false;
     let loading = false;
 
-    /** Puts every part of the entrance back to the stylesheet's values and stops what is still running. */
-    const clear = () => {
+    /**
+     * Puts every part of the entrance back to the stylesheet's values and stops what is still running.
+     * A button goes to its own border, fill, and shadow when the unit is done, and back to the start of its build otherwise.
+     */
+    const clear = (done: boolean) => {
       running?.kill();
       running = undefined;
       split?.revert();
@@ -63,6 +66,7 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
       const parts = [name, tagline, pop, ...buttons, ...labels, ...name.querySelectorAll("[data-letter]")];
       gsap.killTweensOf(parts);
       gsap.set(parts, { clearProps: PROPS });
+      buttons.forEach(done ? handOverButton : takeBackButton);
       gsap.killTweensOf(divider);
       divider.reveal = 1;
       divider.paint();
@@ -114,7 +118,9 @@ export function setupHero(host: HTMLElement, roles: readonly string[]) {
           buttons.forEach((button, i) => buildButton(timeline, button, labels[i], BUTTONS_AT + i * BUTTONS_APART, BUTTONS_SCALE));
           printDivider(timeline, divider, HERO_PRINT_AT, HERO_PRINT_DURATION);
           running = timeline;
-          gsap.set([...buttons, ...labels, pop, tagline], { willChange: "transform, opacity" });
+          // The buttons and their labels get no `will-change`: a layer of their own would draw the label's letters
+          // differently from the page's, and the label would change the instant the build hands over.
+          gsap.set([pop, tagline], { willChange: "transform, opacity" });
           unit.begin();
         });
       });

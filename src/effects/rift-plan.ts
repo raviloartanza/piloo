@@ -7,13 +7,13 @@ import { hash } from "./loader-layout";
 // centre block is the centre of the screen; a crack one block thick that runs from it to both edges
 // in stuttering bursts, the right half the left one mirrored with small changes; and, behind the
 // crack, columns that open in chunks, so the gap's edge is ragged and every block still vanishes at
-// once. It is the reference's own plan (`design/prototype/src/rift.js`), seeded, with the horizontal
-// crack only. The plan is a function of its size, its block, and its seed; its state is a function
-// of time (`advance`), so any moment can be set and read on its own.
+// once. It is seeded, with the horizontal crack only. The plan is a function of its size, its block,
+// and its seed; its state is a function of time (`advance`), so any moment can be set and read on
+// its own.
 //
 // The settings that `DESIGN.md` (Effects) gives are named in seconds, and become milliseconds where
 // the plan uses them (`ms`): the plan's own arithmetic, like the frame loop's clock, is in
-// milliseconds, as the reference writes it.
+// milliseconds.
 
 /** The square block, in CSS pixels. */
 export const BLOCK = 12;

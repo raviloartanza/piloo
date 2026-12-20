@@ -4,19 +4,59 @@
 // continues with its velocity.
 import { evenLength, onGrid } from "./device-pixels";
 
+/**
+ * What the island's sizes depend on in this window (`DESIGN.md`, Layout and Spacing). Every window
+ * rests the island as the mini island and opens it from there, by a hover or a tap (the script's
+ * business, `dynamic-island.ts`): what the springs and the sizes below care about is only how the
+ * window is laid out.
+ */
+export type Layout = {
+  /** 1024 px and wider with no coarse pointer: 12 px from the top and 640 px wide once open. Any other window has the touch layout: 8 px from the top, the window's width less 16 px (640 px at most). */
+  laptop: boolean;
+  /** The open island keeps the clock, which moves left of the switch (from 900 px wide); below it the clock goes as the island opens. */
+  keepsClock: boolean;
+};
+
 /** Sizes in CSS pixels, from `DESIGN.md` (Layout and Spacing, Effects). */
 export const MINI_HEIGHT = 44;
 export const FULL_WIDTH = 640;
 export const FULL_HEIGHT = 56;
-/** The tablet and the phone: one row, always full. */
-export const TOUCH_HEIGHT = 56;
 export const TOP = 12;
 export const TOP_TOUCH = 8;
-/** A live activity on a laptop is this tall; on touch it adds a line of this height under the full island. */
-export const LIVE_HEIGHT = 48;
-export const LIVE_EXTRA = 28;
 /** The side of the seed cell the droplet squares up into and the island grows out of. */
 export const SEED = 18;
+
+/**
+ * What opens the island, as the visitor leaves it: a hovering pointer rests on it (`hovered`), the
+ * keyboard's focus is inside it (`focused`), or its mini island has been tapped (`opened`).
+ */
+export type Interaction = { hovered: boolean; focused: boolean; opened: boolean };
+
+export const NOT_OPEN: Interaction = { hovered: false, focused: false, opened: false };
+
+/** Whether the island is the full island: something has opened it. */
+export const isFull = ({ hovered, focused, opened }: Interaction) => hovered || focused || opened;
+
+/**
+ * Whether a live activity shows in the island now: it takes the place of the mini island, and over
+ * the open island it does not show (the navigation is there), and waits (`waitsToShow`).
+ */
+export const showsLive = (liveOn: boolean, interaction: Interaction) => liveOn && !isFull(interaction);
+
+export type IslandState = "full" | "live" | "mini";
+
+/** The host's `data-state`. */
+export const stateOf = (liveOn: boolean, interaction: Interaction): IslandState =>
+  showsLive(liveOn, interaction) ? "live" : isFull(interaction) ? "full" : "mini";
+
+/** Whether an activity that arrives now waits for the island to shut (8 s at most). */
+export const waitsToShow = isFull;
+
+/** The springs' targets for an island in this state: `open` (0 mini, 1 full), `live` (0 none, 1 an activity). */
+export const targetsOf = (liveOn: boolean, interaction: Interaction) => ({
+  open: isFull(interaction) ? 1 : 0,
+  live: showsLive(liveOn, interaction) ? 1 : 0,
+});
 
 /** Seconds: the pointer's intent before the island opens, and the wait before it shuts. */
 export const HOVER_IN = 0.1;
@@ -75,28 +115,34 @@ export function settle(spring: Spring) {
 
 export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/**
+ * How far the navigation's centre sits from the full island's centre, in pixels (positive to the
+ * right): the navigation is centred in the free space between the left group (the logo and the
+ * wordmark) and the right group (the clock and the FX switch, or the switch alone), not at the
+ * island's own centre. `left` is where the left group ends and `right` where the right group begins,
+ * both measured from the inside's left edge; `inside` is the inside's width.
+ */
+export const navShift = (left: number, right: number, inside: number) => (left + right) / 2 - inside / 2;
+
 /** A smoothstep from 0 at `from` to 1 at `to`: the window in which a part of the island comes or goes. */
 export function windowed(value: number, from: number, to: number) {
   const t = clamp((value - from) / (to - from), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-export type Metrics = {
-  /** A tablet, a phone, or a coarse pointer: the island is always full. */
-  touch: boolean;
+export type Metrics = Pick<Layout, "laptop"> & {
   /** The mini island's width, measured from its text. */
   miniWidth: number;
-  /** The island's width on a touch layout. */
-  touchWidth: number;
-  /** The width and height of a laptop's island while it shows a live activity (the mini island's own, with motion off). */
+  /** The full island's width: 640 px on a laptop's layout, the window's less 16 px (at most 640 px) on the touch layout. */
+  fullWidth: number;
+  /** The width of the island while it shows a live activity (its resting width, with motion off). A live activity changes only the island's length: its height is the one it has. */
   liveWidth: number;
-  liveHeight: number;
   dpr: number;
 };
 
 /**
  * The springs' positions, which every size and every part of the island is a function of: `width`
- * and `height` (0 mini, 1 full), `live` and `liveHeight` (0 none, 1 a live activity), `entrance` and
+ * and `height` (0 mini, 1 full), `live` (0 none, 1 a live activity), `entrance` and
  * `entranceHeight` (0 the seed cell, 1 arrived). With motion off the caller passes each spring's
  * target, so the size swaps at once. A position left out is at rest: mini, no activity, arrived.
  */
@@ -104,36 +150,33 @@ export type Positions = {
   width: number;
   height: number;
   live: number;
-  liveHeight: number;
   entrance: number;
   entranceHeight: number;
 };
 
-const AT_REST: Positions = { width: 0, height: 0, live: 0, liveHeight: 0, entrance: 1, entranceHeight: 1 };
+const AT_REST: Positions = { width: 0, height: 0, live: 0, entrance: 1, entranceHeight: 1 };
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
 export type Box = { width: number; height: number; top: number };
 
 /**
- * The island's box. On a laptop its size is the mini island's, plus the opening and the live
- * activity, each on its own spring; on touch it is the full island plus the live line. The
- * entrance carries it from the seed cell to that size, centred on where it will rest.
+ * The island's box. Its resting shape is the mini island's, opened toward the full island by the
+ * `width` and `height` springs, and a live activity takes its width from there to the activity's
+ * own by the `live` spring: only the length changes, never the height. The entrance carries it from
+ * the seed cell to that size, centred on where it will rest.
  */
-export function islandBox(positions: Partial<Positions>, { touch, miniWidth, touchWidth, liveWidth, liveHeight, dpr }: Metrics): Box {
+export function islandBox(positions: Partial<Positions>, { laptop, miniWidth, fullWidth, liveWidth, dpr }: Metrics): Box {
   const p = { ...AT_REST, ...positions };
-  const naturalWidth = touch
-    ? touchWidth
-    : miniWidth + p.width * (FULL_WIDTH - miniWidth) + p.live * (liveWidth - miniWidth);
-  const naturalHeight = touch
-    ? TOUCH_HEIGHT + p.liveHeight * LIVE_EXTRA
-    : MINI_HEIGHT + p.height * (FULL_HEIGHT - MINI_HEIGHT) + p.liveHeight * (liveHeight - MINI_HEIGHT);
+  const baseWidth = miniWidth + p.width * (fullWidth - miniWidth);
+  const naturalHeight = MINI_HEIGHT + p.height * (FULL_HEIGHT - MINI_HEIGHT);
+  const naturalWidth = baseWidth + p.live * (liveWidth - baseWidth);
   // The seed is the smallest the island gets, on whole device pixels like every size it has.
   const seed = evenLength(SEED, dpr);
   const boxHeight = Math.max(seed, evenLength(lerp(seed, naturalHeight, p.entranceHeight), dpr));
   return {
     width: Math.max(seed, evenLength(lerp(seed, naturalWidth, p.entrance), dpr)),
     height: boxHeight,
-    top: onGrid((touch ? TOP_TOUCH : TOP) + (naturalHeight - boxHeight) / 2, dpr),
+    top: onGrid((laptop ? TOP : TOP_TOUCH) + (naturalHeight - boxHeight) / 2, dpr),
   };
 }
 
@@ -149,33 +192,38 @@ export type Looks = {
   live: Look;
 };
 
-const still: Look = { opacity: 1, x: 0, y: 0 };
-
 /**
  * Where each part of the island is. The parts come and go in windows of the springs (`width`, the
  * opening; `live`, the activity; `entrance`), so they stagger by themselves, and in reverse on the
  * way back. `shift` is how far the clock moves left to make room for the switch. Text is never scaled.
+ *
+ * The island rests as the mini island (its label and the clock) and opens into the full one (the
+ * wordmark, the navigation, the switch). Where the full island keeps the clock (`keepsClock`) it moves
+ * left of the switch; where it has no room for it, it goes as the island opens.
  */
-export function looks(positions: Partial<Pick<Positions, "width" | "live" | "entrance">>, touch: boolean, shift: number): Looks {
+export function looks(positions: Partial<Pick<Positions, "width" | "live" | "entrance">>, keepsClock: boolean, shift: number): Looks {
   const { width: open, live: lived, entrance } = { ...AT_REST, ...positions };
   // Every part is shown by the entrance, once the island has grown most of the way out of its seed.
   const arrived = windowed(entrance, 0.72, 0.97);
   const activity = windowed(lived, 0.3, 0.8);
-  if (touch) {
-    const brand = { opacity: arrived, x: 0, y: 0 };
-    return { brand, wordmark: still, mini: still, clock: brand, stage: brand, tools: brand, live: { opacity: arrived * activity, x: 0, y: 3 * (1 - activity) } };
-  }
+  // What an activity replaces goes first.
+  const replaced = 1 - windowed(lived, 0, 0.35);
+  const clockReplaced = 1 - windowed(lived, 0, 0.4);
   const wordmark = windowed(open, 0.12, 0.45);
   const away = windowed(open, 0, 0.3);
   const stage = windowed(open, 0.8, 1);
   const tools = windowed(open, 0.76, 1);
+  // Over the open island an activity is never shown (the navigation is there).
+  const clock = keepsClock
+    ? { opacity: arrived * clockReplaced, x: -windowed(open, 0.1, 0.55) * shift, y: 0 }
+    : { opacity: arrived * (1 - away) * clockReplaced, x: 0, y: 0 };
   return {
     brand: { opacity: arrived, x: 0, y: 0 },
-    wordmark: { opacity: wordmark, x: -6 * (1 - wordmark), y: 0 },
-    mini: { opacity: arrived * (1 - away) * (1 - windowed(lived, 0, 0.35)), x: 0, y: -4 * away },
-    clock: { opacity: arrived * (1 - windowed(lived, 0, 0.4)), x: -windowed(open, 0.1, 0.55) * shift, y: 0 },
-    stage: { opacity: arrived * stage, x: 0, y: 6 * (1 - stage) },
-    tools: { opacity: arrived * tools, x: 8 * (1 - tools), y: 0 },
+    wordmark: { opacity: wordmark * replaced, x: -6 * (1 - wordmark), y: 0 },
+    mini: { opacity: arrived * (1 - away) * replaced, x: 0, y: -4 * away },
+    clock,
+    stage: { opacity: arrived * stage * replaced, x: 0, y: 6 * (1 - stage) },
+    tools: { opacity: arrived * tools * replaced, x: 8 * (1 - tools), y: 0 },
     live: { opacity: arrived * activity * (1 - away), x: 0, y: 4 * (1 - activity) },
   };
 }

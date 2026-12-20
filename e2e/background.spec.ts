@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { expect, ownLongestTask, scrollByViewport, storeFx, test } from "./support";
+import { expect, openIsland, ownLongestTask, scrollByViewport, storeFx, test } from "./support";
 
 const canvas = (page: Page) => page.locator("canvas[data-background]");
 const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready", "", { timeout: 20_000 });
@@ -254,10 +254,13 @@ test.describe("the background with WebGL", () => {
       await expect.poll(drawn, { message: "a resize draws the frame again" }).toBeGreaterThan(scrolled);
       const resized = await atRest();
 
+      // At 600 px wide the island is a phone's, which rests as the mini island: it is opened for each press, and shuts on it.
       const fxSwitch = page.getByRole("switch", { name: "FX animations" });
+      await openIsland(page);
       await fxSwitch.click();
       await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
       await expect.poll(drawn, { message: "motion on runs the loop" }).toBeGreaterThan(resized + 2);
+      await openIsland(page);
       await fxSwitch.click();
       await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
       const off = await atRest();

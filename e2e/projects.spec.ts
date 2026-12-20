@@ -105,30 +105,42 @@ test.describe("structure", () => {
     await expect(empty.nth(0).locator(".card-bar")).toContainText("--");
   });
 
-  test("shows the counter and the tick bar at slot 1", async ({ page }, testInfo) => {
+  test("shows the counter and the tick bar at slot 1", async ({ page }) => {
     await expect(counter(page)).toHaveText("01 / 10");
     const ticks = page.locator("[data-ticks] > i");
     await expect(ticks).toHaveCount(10);
     await expect(ticks.nth(0)).toHaveAttribute("data-tick", "now");
-    if (testInfo.project.name === "phone") await expect(page.locator("[data-ticks]")).toBeHidden();
-    else await expect(page.locator("[data-ticks]")).toBeVisible();
-    // The counter stays on the phone.
+    // The tick bar shows on the laptop, the tablet, and the phone.
+    await expect(page.locator("[data-ticks]")).toBeVisible();
     await expect(counter(page)).toBeVisible();
   });
 
-  test("hides the tick bar at 560 px and narrower, as the reference does, and shows it from 561 px", async ({ page }) => {
-    const ticks = page.locator("[data-ticks]");
-    for (const [width, shown] of [
-      [640, true],
-      [561, true],
-      [560, false],
-      [390, false],
-    ] as const) {
+  test("keeps the tick bar on the counter's row at every width, all ten ticks apart, never wrapping or overflowing", async ({ page }) => {
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    for (const width of [1100, 640, 561, 560, 390, 360, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      if (shown) await expect(ticks, `${width} px`).toBeVisible();
-      else await expect(ticks, `${width} px`).toBeHidden();
-      // The counter stays at every width.
-      await expect(counter(page)).toBeVisible();
+      await expect(page.locator("[data-ticks]"), `${width} px`).toBeVisible();
+      const ticks = await box("[data-ticks]");
+      const count = await box("[data-counter]");
+      const foot = await box(".ring-foot");
+      // One row: the bar sits right of the counter, centred on it, inside the row.
+      expect(ticks.x, `${width} px: right of the counter`).toBeGreaterThanOrEqual(count.x + count.width);
+      expect(Math.abs(ticks.y + ticks.height / 2 - (count.y + count.height / 2)), `${width} px: on the counter's row`).toBeLessThanOrEqual(1);
+      expect(ticks.x + ticks.width, `${width} px: inside the row`).toBeLessThanOrEqual(foot.x + foot.width + 0.5);
+      expect(ticks.width, `${width} px: at most 360 px`).toBeLessThanOrEqual(360.5);
+      // It fills what the counter leaves, up to 360 px.
+      const room = foot.x + foot.width - (count.x + count.width);
+      expect(ticks.width, `${width} px: fills the row`).toBeGreaterThanOrEqual(Math.min(360, room - 40));
+      // Ten ticks, each wide enough to read and set apart from the next.
+      const edges = await page.locator("[data-ticks] > i").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right, r.height]));
+      expect(edges).toHaveLength(10);
+      edges.forEach(([left, right, height], index) => {
+        expect(right - left, `${width} px: tick ${index} width`).toBeGreaterThanOrEqual(14);
+        expect(height, `${width} px: tick ${index} height`).toBeGreaterThanOrEqual(6);
+        if (index > 0) expect(left - edges[index - 1][1], `${width} px: gap before tick ${index}`).toBeGreaterThanOrEqual(2.9);
+      });
+      // The page does not scroll sideways.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width} px: no overflow`).toBe(true);
     }
   });
 
@@ -532,13 +544,13 @@ test.describe("without the page's own motion", () => {
 test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("shows the card, the counter, and the tick bar as the server renders them", async ({ page }, testInfo) => {
+  test("shows the card, the counter, and the tick bar as the server renders them", async ({ page }) => {
     await page.goto("/");
     await expect(link(page)).toBeVisible();
     await expect(link(page)).toHaveAttribute("href", "https://piloo.site");
     await expect(counter(page)).toHaveText("01 / 10");
     await expect(page.locator("[data-slot]")).toHaveCount(10);
-    if (testInfo.project.name !== "phone") await expect(page.locator("[data-ticks]")).toBeVisible();
+    await expect(page.locator("[data-ticks]")).toBeVisible();
     expect(await page.locator("[data-slot]").first().locator(".card").evaluate((e) => getComputedStyle(e).transform)).toBe("none");
   });
 });

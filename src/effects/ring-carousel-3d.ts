@@ -189,7 +189,7 @@ export function setupRingCarousel3d(
     if (index !== front) {
       const first = front < 0;
       front = index;
-      // A slot that holds a project names it when it comes to the front; the first placement says nothing.
+      // A slot that holds a project says the host of its address when it comes to the front; the first placement says nothing.
       const named = slots[index].dataset.frontActivity;
       if (!first && named) raiseLiveActivity({ text: named });
       current.textContent = pad(index + 1);

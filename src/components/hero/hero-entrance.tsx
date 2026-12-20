@@ -9,9 +9,9 @@ import "./hero.css";
  * back into view (`hero-unit.ts`). Its content is server-rendered and sits in the page at its final
  * size and place, so nothing shifts.
  */
-export function HeroEntrance({ roles, children }: { roles: readonly string[]; children: ReactNode }) {
+export function HeroEntrance({ greetings, children }: { greetings: readonly string[]; children: ReactNode }) {
   const host = useRef<HTMLElement>(null);
-  useEffect(() => setupHero(host.current!, roles), [roles]);
+  useEffect(() => setupHero(host.current!, greetings), [greetings]);
 
   return (
     <section ref={host} id="top" aria-labelledby="hero-name" className="hero">

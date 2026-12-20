@@ -1,12 +1,12 @@
 import type { Page } from "@playwright/test";
 import { LOADER_KEY } from "../src/effects/pre-paint.ts";
-import { entrances, expect, recordEntrances, scrollGently, storeFx, test, withoutWebgl } from "./support";
+import { buttonLog, entrances, expect, recordButtons, recordEntrances, scrollGently, storeFx, test, withoutWebgl } from "./support";
 
 // The hero (DESIGN.md, Typography, Interface Components, Effects, Motion). The entrance's timing is
 // read from its timeline in a unit test, never sampled here (CLAUDE.md, Timing in tests); these tests
 // check what the page shows and the states the entrance goes through.
 
-const ROLES = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engineer"];
+const GREETINGS = ["Hello!", "Halo!", "Hola!", "Bonjour!", "Ciao!"];
 
 const hero = (page: Page) => page.locator("section#top");
 const explore = (page: Page) => hero(page).getByRole("link", { name: "Explore" });
@@ -16,11 +16,13 @@ const states = async (page: Page) => (await entrances(page)).hero ?? [];
 const touch = (testInfo: { project: { use: { hasTouch?: boolean } } }) => Boolean(testInfo.project.use.hasTouch);
 
 test.describe("what the hero shows", () => {
-  test("names the page Piloo and lists all three roles to a screen reader", async ({ page }) => {
+  test("names the page Piloo and lists the five greetings to a screen reader, with the language of each", async ({ page }) => {
     await page.goto("/");
     await settled(page);
     await expect(page.getByRole("heading", { level: 1, name: "Piloo" })).toBeVisible();
-    await expect(hero(page).locator(".sr-only")).toHaveText(`Roles: ${ROLES.join(", ")}.`);
+    await expect(hero(page).locator(".sr-only")).toHaveText("Hello in five languages: Hello, Halo, Hola, Bonjour, Ciao.");
+    await expect(hero(page).locator(".sr-only [lang]")).toHaveText(["Halo", "Hola", "Bonjour", "Ciao"]);
+    expect(await hero(page).locator(".sr-only [lang]").evaluateAll((all) => all.map((e) => e.getAttribute("lang")))).toEqual(["id", "es", "fr", "it"]);
     await expect(hero(page).getByText("From idea to production, turning concepts into meaningful digital experiences.")).toBeVisible();
   });
 
@@ -158,6 +160,55 @@ test.describe("the entrance", () => {
     await expect(page.locator(".hero-name")).toHaveAttribute("aria-label", "Piloo");
   });
 
+  test("hands each button over to its own border, fill, and shadow when its own build ends, starting no transition", async ({ page }) => {
+    await recordEntrances(page);
+    await recordButtons(page, "hero");
+    await page.goto("/");
+    await expect.poll(() => states(page)).toEqual(["run", "done"]);
+    // A transition that the hand-over started would be reported by now: it runs 0.1 s.
+    await page.waitForTimeout(400);
+    expect(await buttonLog(page)).toEqual(["built:Explore", "built:Start a project", "done:hero"]);
+  });
+
+  test("shows both buttons whole at once when a focus inside the hero cuts the entrance short, starting no transition", async ({ page }) => {
+    await recordEntrances(page);
+    await recordButtons(page, "hero");
+    await page.goto("/");
+    await page.waitForFunction(() => document.querySelector("section#top")?.getAttribute("data-entrance") === "run");
+    await start(page).focus();
+    await settled(page);
+    await page.waitForTimeout(400);
+    // Whether the focus came before either button's build ended or after one, none started a transition.
+    expect((await buttonLog(page)).filter((entry) => entry.startsWith("transition:"))).toEqual([]);
+    expect(await states(page)).toEqual(["run", "done"]);
+  });
+
+  test("builds each button with the colours it rests in: frame, fill, and shadow", async ({ page }) => {
+    await page.goto("/");
+    await settled(page);
+    for (const button of [explore(page), start(page)]) {
+      const look = await button.evaluate((element) => {
+        const paint = (property: "color" | "boxShadow", value: string) => {
+          const probe = document.createElement("i");
+          probe.style[property] = value;
+          element.append(probe);
+          const computed = getComputedStyle(probe)[property];
+          probe.remove();
+          return computed;
+        };
+        const own = getComputedStyle(element);
+        return {
+          frame: [paint("color", "var(--bc)"), own.borderTopColor],
+          fill: [paint("color", "var(--fillc)"), own.backgroundColor],
+          shadow: [paint("boxShadow", "4px 4px 0 var(--shc)"), own.boxShadow],
+        };
+      });
+      expect(look.frame[0]).toBe(look.frame[1]);
+      expect(look.fill[0]).toBe(look.fill[1]);
+      expect(look.shadow[0]).toBe(look.shadow[1]);
+    }
+  });
+
   test("replays when the hero comes back into view, after it was wholly out of view", async ({ page }) => {
     await recordEntrances(page);
     await page.goto("/");
@@ -215,22 +266,22 @@ test.describe("with motion off", () => {
       expect(await states(page)).toEqual(["done"]);
       await expect(page.locator(".hero-name")).toHaveCSS("opacity", "1");
       await expect(page.locator("[data-tagline]")).toHaveCSS("opacity", "1");
-      await expect(page.locator("[data-bubble] [data-role]")).toHaveText("UI/UX Designer");
+      await expect(page.locator("[data-bubble] [data-phrase]")).toHaveText("Hello!");
       await expect(page.locator(".bubble-cursor")).toBeHidden();
       await expect(explore(page)).toBeVisible();
       await expect(start(page)).toBeVisible();
       await page.waitForTimeout(500);
-      await expect(page.locator("[data-bubble] [data-role]")).toHaveText("UI/UX Designer");
+      await expect(page.locator("[data-bubble] [data-phrase]")).toHaveText("Hello!");
     });
   }
 });
 
 test.describe("the role bubble", () => {
-  test("types each of the three roles in turn, on a clock the test moves", async ({ page }) => {
+  test("types each of the five greetings in turn, erasing to the cursor alone between two, on a clock the test moves", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
     await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
     await page.goto("/");
-    const role = page.locator("[data-bubble] [data-role]");
+    const phrase = page.locator("[data-bubble] [data-phrase]");
     // Moves the clock until the entrance is done, a tenth of a second at a time.
     for (let spent = 0; spent < 6000 && (await hero(page).getAttribute("data-entrance")) !== "done"; spent += 100) {
       await page.clock.runFor(100);
@@ -239,12 +290,16 @@ test.describe("the role bubble", () => {
     await expect(hero(page)).toHaveAttribute("data-entrance", "done");
 
     const typed: string[] = [];
-    for (let spent = 0; spent < 60_000 && typed.length < 4; spent += 100) {
-      await page.clock.runFor(100);
-      const text = (await role.textContent()) ?? "";
-      if (ROLES.includes(text) && typed.at(-1) !== text) typed.push(text);
+    let emptied = 0;
+    for (let spent = 0; spent < 60_000 && typed.length < 6; spent += 50) {
+      await page.clock.runFor(50);
+      const text = (await phrase.textContent()) ?? "";
+      if (GREETINGS.includes(text) && typed.at(-1) !== text) typed.push(text);
+      if (text === "" && typed.length > 0 && typed.length < 6) emptied++;
     }
-    // Each role is typed out in full, in order, and the list then starts over.
-    expect(typed.slice(0, 4)).toEqual([...ROLES, ROLES[0]]);
+    // Each greeting is typed out in full, in order, and the list then starts over.
+    expect(typed.slice(0, 6)).toEqual([...GREETINGS, GREETINGS[0]]);
+    // Between two the bubble holds the cursor alone: no prefix stays, and the greeting goes down to nothing.
+    expect(emptied).toBeGreaterThan(0);
   });
 });

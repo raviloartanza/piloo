@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { advance, expect, islandAtRest, onHeldClock, openIsland, rect, storeFx, test, whenSettled } from "./support";
+import { advance, expect, islandAtRest, onHeldClock, onTap, openIsland, rect, storeFx, test, whenSettled } from "./support";
 
 const nav = [
   ["01 Projects", "projects"],
@@ -16,35 +16,28 @@ const isLaptop = (name: string) => name === "laptop";
 const MINI = { least: 268, most: 276 };
 
 test.describe("the island at rest", () => {
-  test("is the mini island on a laptop, and the full island on a tablet and a phone", async ({ page }, testInfo) => {
+  test("is the mini island in every window: a laptop's 12 px from the top, a tablet's and a phone's 8 px", async ({ page }, testInfo) => {
     await page.goto("/");
     await whenSettled(page);
     const box = await islandAtRest(page);
-    const viewport = page.viewportSize()!;
 
     expect(await island(page).evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
     // Centred in the window, whatever its width: the window less the scrollbar's gutter on a laptop.
     const visible = await page.evaluate(() => document.documentElement.clientWidth);
     expect(Math.abs(box.x + box.width / 2 - visible / 2)).toBeLessThanOrEqual(1);
 
-    if (isLaptop(testInfo.project.name)) {
-      expect(box.width).toBeGreaterThanOrEqual(MINI.least);
-      expect(box.width).toBeLessThanOrEqual(MINI.most);
-      expect([box.height, box.y]).toEqual([44, 12]);
-      await expect(island(page)).toHaveAttribute("data-state", "mini");
-      // The mini island names the home position and tells the time in Jakarta.
-      await expect(island(page).locator("[data-name] .scramble-out")).toHaveText("Home");
-      await expect(island(page).locator("[data-digit]")).toHaveText(["0", "0"]);
-      await expect(island(page).locator("time")).toHaveText(/^\d\d:\d\d WIB$/);
-      // Its full-size parts are out of sight and out of reach until it opens.
-      await expect(island(page).locator("[data-stage]")).toHaveCSS("opacity", "0");
-      await expect(island(page).locator("[data-tools]")).toHaveCSS("pointer-events", "none");
-    } else {
-      // `min(100% - 16px, 640px)` wide, whole even pixels, 56 px tall, 8 px from the top.
-      expect(box.width).toBe(touchWidth(viewport.width));
-      expect([box.height, box.y]).toEqual([56, 8]);
-      await expect(island(page)).toHaveAttribute("data-state", "full");
-    }
+    expect(box.width).toBeGreaterThanOrEqual(MINI.least);
+    expect(box.width).toBeLessThanOrEqual(MINI.most);
+    expect([box.height, box.y]).toEqual([44, isLaptop(testInfo.project.name) ? 12 : 8]);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    // The mini island names the home position and tells the time in Jakarta.
+    await expect(island(page).locator("[data-name] .scramble-out")).toHaveText("Home");
+    await expect(island(page).locator("[data-digit]")).toHaveText(["0", "0"]);
+    await expect(island(page).locator("time")).toHaveText(/^\d\d:\d\d WIB$/);
+    await expect(island(page).locator("time")).toBeVisible();
+    // Its full-size parts are out of sight and out of reach until it opens.
+    await expect(island(page).locator("[data-stage]")).toHaveCSS("opacity", "0");
+    await expect(island(page).locator("[data-tools]")).toHaveCSS("pointer-events", "none");
   });
 
   test("holds the logo at 16 px with its brand link in every state, and no Skills", async ({ page }) => {
@@ -74,6 +67,26 @@ test.describe("the island at rest", () => {
     // The clock has no time to show and the switch nothing to switch.
     await expect(page.locator("header time")).toBeHidden();
     await expect(page.getByRole("switch")).toBeHidden();
+    await context.close();
+  });
+
+  test("is the full island on a phone too with no script, and its one control for opening is not shown", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto("/");
+    const box = await rect(page, "header");
+    expect([box.width, box.height]).toEqual([touchWidth(390), 56]);
+    for (const [name] of nav) await expect(page.getByRole("link", { name })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Piloo, back to top" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open navigation" })).toBeHidden();
+    await expect(page.locator("header [data-mini]")).toBeHidden();
+    // The navigation fits between the logo and where the switch will be.
+    const row = await page.evaluate(() => {
+      const [brand, links] = [document.querySelector("header .brand")!.getBoundingClientRect(), [...document.querySelectorAll("header nav a")].map((a) => a.getBoundingClientRect())];
+      return { brandRight: brand.right, first: links[0].left, last: links[links.length - 1].right, island: document.querySelector("header")!.getBoundingClientRect().right };
+    });
+    expect(row.first).toBeGreaterThanOrEqual(row.brandRight - 1);
+    expect(row.last).toBeLessThanOrEqual(row.island);
     await context.close();
   });
 });
@@ -179,39 +192,297 @@ test.describe("under reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("the island is at its final size at once", async ({ page }, testInfo) => {
-    test.skip(!isLaptop(testInfo.project.name), "the touch layouts never change size");
     await onHeldClock(page);
-    await page.mouse.move(720, 30);
+    if (onTap(page)) {
+      const box = (await page.locator("header [data-open]").boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    } else await page.mouse.move(720, 30);
     await advance(page, 130);
-    expect(await rect(page, "header")).toMatchObject({ width: 640, height: 56 });
+    const visible = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(await rect(page, "header")).toMatchObject({ width: isLaptop(testInfo.project.name) ? 640 : touchWidth(visible), height: 56 });
   });
 });
 
+test.describe("opening and shutting by a tap, on a tablet and on a phone", () => {
+  test.beforeEach(({ page }, testInfo) => {
+    test.skip(isLaptop(testInfo.project.name), "a laptop's mouse opens the island by a hover");
+    expect(onTap(page)).toBe(true);
+  });
+
+  /** The full island's width in this window. */
+  const openWidth = (page: Page) => page.evaluate(() => document.documentElement.clientWidth).then(touchWidth);
+
+  const opener = (page: Page) => page.getByRole("button", { name: "Open navigation" });
+  const centre = async (page: Page, selector: string) => {
+    const box = (await page.locator(selector).first().boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  /** A tap that does not wait on actionability, which a held clock cannot give it. */
+  const tapAt = async (page: Page, selector: string) => {
+    const { x, y } = await centre(page, selector);
+    await page.touchscreen.tap(x, y);
+  };
+
+  test("is one button named Open navigation, which a tap anywhere on the mini island presses", async ({ page }) => {
+    await onHeldClock(page);
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
+    // It covers the whole mini island, 44 px tall at least.
+    const box = await rect(page, "header");
+    const button = await rect(page, "header [data-open]");
+    expect(button.height).toBeGreaterThanOrEqual(40);
+    expect(button.width).toBeGreaterThanOrEqual(box.width - 6);
+    expect(await rect(page, "header")).toMatchObject({ height: 44, y: 8 });
+
+    // On the logo, which is no target of its own while the island is mini: it opens the island and goes nowhere.
+    await tapAt(page, "header img");
+    await expect(island(page)).toHaveAttribute("data-state", "full");
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "true");
+    expect(new URL(page.url()).hash).toBe("");
+    await advance(page, 2000);
+    expect(await rect(page, "header")).toMatchObject({ width: await openWidth(page), height: 56, y: 8 });
+    await expect(page.getByRole("link", { name: "Piloo, back to top" })).toBeVisible();
+  });
+
+  for (const selector of ["header time", "header [data-name]", "header [data-open]"]) {
+    test(`opens from a tap on ${selector.replace("header ", "")}`, async ({ page }) => {
+      await onHeldClock(page);
+      await tapAt(page, selector);
+      await expect(island(page)).toHaveAttribute("data-state", "full");
+    });
+  }
+
+  test("takes the brand link in the full island, and shuts after it", async ({ page }) => {
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 1500);
+    await tapAt(page, "header .brand");
+    await expect(page).toHaveURL(/#top$/);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+  });
+
+  test("shuts after a section is chosen", async ({ page }) => {
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 1500);
+    await tapAt(page, "header nav a[href='#projects']");
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    await advance(page, 2000);
+    expect(await rect(page, "header")).toMatchObject({ height: 44, y: 8 });
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("shuts after a tap outside it, and a tap inside its empty space keeps it open", async ({ page }) => {
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 1500);
+    // The full island's empty space, between the logo (and the wordmark, where there is room for it) and the navigation, is not outside it.
+    const box = await rect(page, "header");
+    const [brand, links] = [await rect(page, "header .brand"), await rect(page, "header nav a")];
+    await page.touchscreen.tap((brand.x + brand.width + links.x) / 2, box.y + box.height / 2);
+    await advance(page, 400);
+    await expect(island(page)).toHaveAttribute("data-state", "full");
+    await page.touchscreen.tap(200, 500);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    await advance(page, 2000);
+    expect((await rect(page, "header")).height).toBe(44);
+    // A tap outside a shut island does nothing.
+    await page.touchscreen.tap(200, 500);
+    await advance(page, 300);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+  });
+
+  test("shuts on Escape, and keeps the focus on the one control without opening again", async ({ page }) => {
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 1500);
+    await page.getByRole("link", { name: "Piloo, back to top" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    await expect(opener(page)).toBeFocused();
+    await advance(page, 2000);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    expect((await rect(page, "header")).height).toBe(44);
+  });
+
+  test("shuts at once on a tap on the FX switch, and the switch's own line plays in the island straight away", async ({ page }) => {
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 1500);
+    await tapAt(page, "header [data-tools] button");
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    await expect(island(page)).not.toHaveAttribute("data-state", "full");
+    await advance(page, 300);
+    await expect(island(page)).toHaveAttribute("data-state", "live");
+    await expect(page.locator("header [data-live-line]")).toHaveText("FX off");
+    // With motion off the island is at the mini island's own size at once, and the line is in it.
+    expect(await rect(page, "header")).toMatchObject({ height: 44, y: 8 });
+  });
+
+  test("opens when keyboard focus comes inside, and shuts 300 ms after it has left", async ({ page }) => {
+    await onHeldClock(page);
+    await page.keyboard.press("Tab");
+    await advance(page, 500);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    await page.keyboard.press("Tab");
+    await expect(opener(page)).toBeFocused();
+    await expect(island(page)).toHaveAttribute("data-state", "full");
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "true");
+    // It stays open as focus moves inside it: the logo, the two sections, the switch.
+    for (let stop = 0; stop < 4; stop++) await page.keyboard.press("Tab");
+    await expect(page.getByRole("switch", { name: "FX animations" })).toBeFocused();
+    await advance(page, 1000);
+    await expect(island(page)).toHaveAttribute("data-state", "full");
+    for (let stop = 0; stop < 5; stop++) await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await advance(page, 299);
+    await expect(island(page)).toHaveAttribute("data-state", "full");
+    await advance(page, 2);
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+  });
+
+  test("is at its final size at once with FX off, and only its contents ease", async ({ page }) => {
+    await storeFx(page, "off");
+    await onHeldClock(page);
+    await tapAt(page, "header [data-open]");
+    await advance(page, 60);
+    expect(await rect(page, "header")).toMatchObject({ width: await openWidth(page), height: 56 });
+    await page.touchscreen.tap(200, 500);
+    await advance(page, 60);
+    expect((await rect(page, "header")).height).toBe(44);
+  });
+
+  test("is the mini island at every width, 820 px and 390 px alike, and keeps its one control", async ({ page }) => {
+    await page.goto("/");
+    await whenSettled(page);
+    for (const width of [820, 390, 820]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(island(page), `${width} px`).toHaveAttribute("data-state", "mini");
+      await expect(opener(page), `${width} px`).toBeVisible();
+      const box = await islandAtRest(page);
+      expect(box.width, `${width} px`).toBeGreaterThanOrEqual(MINI.least);
+      expect(box.width, `${width} px`).toBeLessThanOrEqual(MINI.most);
+    }
+  });
+});
+
+const opacity = (page: Page, selector: string) => page.locator(selector).first().evaluate((e) => Number(getComputedStyle(e).opacity));
+
+/** Shuts the open island by hand: a tap window's Escape, a mouse's leaving, and waits for the mini island. */
+async function shut(page: Page) {
+  if (onTap(page)) await page.keyboard.press("Escape");
+  else await page.mouse.move(5, 500);
+  await expect(island(page)).toHaveAttribute("data-state", "mini");
+}
+
 test.describe("the touch layouts", () => {
-  test("show the clock from 900 px wide and the wordmark from 480 px, and keep the island full below 1024 px", async ({ page }) => {
+  test("rest the island as the mini island from 768 to 1023 px, and show the clock in the open island from 900 px and the wordmark from 480 px", async ({ page }) => {
     await page.goto("/");
     await whenSettled(page);
     for (const [width, clock, wordmark] of [
       [1023, true, true],
       [900, true, true],
       [899, false, true],
-      [560, false, true],
-      [480, false, true],
-      [479, false, false],
-      [390, false, false],
+      [768, false, true],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(island(page), `${width} px`).toHaveAttribute("data-state", "full");
+      await expect(island(page), `${width} px`).toHaveAttribute("data-state", "mini");
       // The island is sized on the window's own resize, which a read right after the resize can beat.
+      await expect
+        .poll(async () => {
+          const { width: now, height, y } = await rect(page, "header");
+          return now >= MINI.least && now <= MINI.most && height === 44 && y === 8;
+        }, `${width} px`)
+        .toBe(true);
+      await islandAtRest(page);
+      // The mini island has the clock at every width.
+      expect(await opacity(page, "header time"), `${width} px, at rest`).toBe(1);
+
+      const open = await openIsland(page);
+      expect(open.height, `${width} px`).toBe(56);
       // `min(100% - 16px, 640px)` of the window less the scrollbar's gutter, which this window, a laptop's, has.
       const visible = await page.evaluate(() => document.documentElement.clientWidth);
-      await expect.poll(async () => (await rect(page, "header")).width, `${width} px`).toBe(touchWidth(visible));
-      const box = await islandAtRest(page);
-      expect(box.height, `${width} px`).toBe(56);
-      if (clock) await expect(island(page).locator("time"), `${width} px`).toBeVisible();
-      else await expect(island(page).locator("time"), `${width} px`).toBeHidden();
+      expect(open.width, `${width} px`).toBe(touchWidth(visible));
+      expect(await opacity(page, "header time"), `${width} px, open`).toBe(clock ? 1 : 0);
       if (wordmark) await expect(island(page).locator("[data-wordmark]"), `${width} px`).toBeVisible();
       else await expect(island(page).locator("[data-wordmark]"), `${width} px`).toBeHidden();
+      await shut(page);
+    }
+  });
+
+  test("rest the island as the mini island, with its clock, down to 320 px, and show the wordmark from 480 px once it is open", async ({ page }) => {
+    await page.goto("/");
+    await whenSettled(page);
+    for (const [width, wordmark] of [
+      [767, true],
+      [560, true],
+      [480, true],
+      [479, false],
+      [390, false],
+      [360, false],
+      [320, false],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(island(page), `${width} px`).toHaveAttribute("data-state", "mini");
+      const visible = await page.evaluate(() => document.documentElement.clientWidth);
+      await expect
+        .poll(async () => {
+          const { width: now, height } = await rect(page, "header");
+          return now >= MINI.least && now <= MINI.most && height === 44 && now <= visible - 16;
+        }, `${width} px`)
+        .toBe(true);
+      await islandAtRest(page);
+      // The clock shows its whole time, WIB included, inside the island.
+      const inside = await page.evaluate(() => {
+        const clock = document.querySelector("header time")!.getBoundingClientRect();
+        const label = document.querySelector("header [data-mini]")!.getBoundingClientRect();
+        const box = document.querySelector("header")!.getBoundingClientRect();
+        return { room: clock.left - label.right, edge: box.right - clock.right };
+      });
+      await expect(island(page).locator("time"), `${width} px`).toHaveText(/^\d\d:\d\d WIB$/);
+      expect(inside.room, `${width} px`).toBeGreaterThanOrEqual(8);
+      expect(inside.edge, `${width} px`).toBeGreaterThanOrEqual(12);
+
+      await openIsland(page);
+      if (wordmark) await expect(island(page).locator("[data-wordmark]"), `${width} px`).toBeVisible();
+      else await expect(island(page).locator("[data-wordmark]"), `${width} px`).toBeHidden();
+      // Nothing of the open island leaves it: the navigation sits between the logo and the switch.
+      const row = await page.evaluate(() => {
+        const rects = (selector: string) => [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect());
+        const [box] = rects("header");
+        const links = rects("header nav a");
+        const [tools] = rects("header .island-tools");
+        const [brand] = rects("header .brand");
+        return { box, first: links[0], last: links[links.length - 1], tools, brand };
+      });
+      expect(row.first.left, `${width} px: the navigation starts inside the island`).toBeGreaterThanOrEqual(row.box.left);
+      expect(row.last.right, `${width} px: the navigation ends before the switch's text`).toBeLessThanOrEqual(row.tools.left + 16);
+      expect(row.tools.right, `${width} px`).toBeLessThanOrEqual(row.box.right);
+      expect(row.brand.right, `${width} px`).toBeLessThanOrEqual(row.first.left + 16);
+      // No two texts of the open island touch: at least 8 px of air from the last letter of one (a link's number and label count as one) to the first of the next.
+      const gaps = await page.evaluate(() => {
+        const texts = [...document.querySelectorAll("header :is(nav a, .fx-label, [data-wordmark])")]
+          .filter((element) => element.getBoundingClientRect().width > 0 && getComputedStyle(element).visibility !== "hidden")
+          .map((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const rects = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+            return {
+              text: element.textContent!.trim(),
+              left: Math.min(...rects.map((box) => box.left)),
+              right: Math.max(...rects.map((box) => box.right)),
+            };
+          })
+          .sort((a, b) => a.left - b.left);
+        return texts.slice(1).map((next, i) => ({ between: `${texts[i].text} and ${next.text}`, air: next.left - texts[i].right }));
+      });
+      expect(gaps.length, `${width} px: the texts counted`).toBeGreaterThanOrEqual(2);
+      // A desktop window with a classic scrollbar is 15 px narrower than a phone of that width: its texts sit 2 px apart at 320 px, still apart.
+      const least = visible === width ? 8 : 2;
+      for (const { between, air } of gaps) expect(air, `${width} px: ${between}`).toBeGreaterThanOrEqual(least);
+      // Shut again for the next width.
+      await page.getByRole("button", { name: "Open navigation" }).evaluate((button) => (button as HTMLButtonElement).click());
+      await expect(island(page), `${width} px`).toHaveAttribute("data-state", "mini");
     }
   });
 
@@ -219,6 +490,7 @@ test.describe("the touch layouts", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await whenSettled(page);
+    await openIsland(page);
     for (const id of ["top", "projects", "contacts"]) {
       await page.evaluate((target) => document.getElementById(target)!.scrollIntoView({ behavior: "instant" }), id);
       for (const [name] of nav) {
@@ -227,17 +499,22 @@ test.describe("the touch layouts", () => {
     }
   });
 
-  test("grow back into the mini island when the window is wide again, on a laptop", async ({ page }, testInfo) => {
-    test.skip(!isLaptop(testInfo.project.name), "a laptop is the only one with a mini island");
+  test("keeps the mini island at rest as a laptop's window narrows and grows again, and opens it by the mouse at 800 px", async ({ page }, testInfo) => {
+    test.skip(!isLaptop(testInfo.project.name), "the laptop project's mouse is the only one that opens the island by a hover in a narrow window");
     await page.goto("/");
     await whenSettled(page);
     await page.setViewportSize({ width: 800, height: 900 });
-    await expect(island(page)).toHaveAttribute("data-state", "full");
+    await expect(island(page)).toHaveAttribute("data-state", "mini");
+    await expect(page.locator("header [data-open]")).toBeHidden();
+    const narrow = await openIsland(page);
+    expect(narrow).toMatchObject({ width: touchWidth(await page.evaluate(() => document.documentElement.clientWidth)), height: 56, y: 8 });
+    await shut(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(island(page)).toHaveAttribute("data-state", "mini");
     const box = await islandAtRest(page);
     expect(box.width).toBeGreaterThanOrEqual(MINI.least);
     expect(box.width).toBeLessThanOrEqual(MINI.most);
+    expect([box.height, box.y]).toEqual([44, 12]);
   });
 });
 
@@ -248,22 +525,45 @@ test("gives every control of the island a target of 44 px on touch, and 32 px on
   const laptop = isLaptop(testInfo.project.name);
   const targets = await page.locator("header a, header button").evaluateAll((all) =>
     all
-      .filter((e) => !e.closest("[aria-hidden='true']"))
+      .filter((e) => !e.closest("[aria-hidden='true']") && e.getClientRects().length > 0)
       .map((e) => {
         const { width, height } = e.getBoundingClientRect();
         return { name: e.getAttribute("aria-label") ?? e.getAttribute("href")!, width, height };
       }),
   );
-  expect(targets.map(({ name }) => name)).toEqual(["Piloo, back to top", "#projects", "#contacts", "FX animations"]);
+  // The one control for opening the mini island, where a tap opens it, is a control too, and stays behind the others once open.
+  const names = ["Piloo, back to top", "#projects", "#contacts", "FX animations"];
+  expect(targets.map(({ name }) => name)).toEqual(onTap(page) ? ["Open navigation", ...names] : names);
   for (const { name, width, height } of targets) {
     const least = laptop ? (name === "Piloo, back to top" ? 16 : 32) : 44;
     expect(Math.min(width, height), name).toBeGreaterThanOrEqual(least);
   }
 });
 
-test("never scrolls sideways, from 360 px wide up, and keeps the island inside the window", async ({ page }) => {
+test("centres the open navigation in the free space between the logo group and the clock group, not in the island", async ({ page }, testInfo) => {
   await page.goto("/");
-  for (const width of [360, 390, 768, 820, 1023, 1024, 1180, 1440]) {
+  await openIsland(page);
+  const gaps = await page.evaluate(() => {
+    const shown = (selector: string) => {
+      const element = document.querySelector(selector)!;
+      const style = getComputedStyle(element);
+      // A phone's clock is in its mini island and goes as it opens: it is no part of the full island.
+      return style.display === "none" || Number(style.opacity) < 0.5 ? null : element.getBoundingClientRect();
+    };
+    const [header, brand, nav, tools, clock] = ["header", "header .brand", "header nav", "header .island-tools", "header time"].map((selector) => (selector === "header time" ? shown(selector) : shown(selector)));
+    // The right group begins at the clock where the clock shows, else at the FX switch.
+    const right = Math.min(tools!.left, clock ? clock.left : Infinity);
+    return { before: nav!.left - brand!.right, after: right - nav!.right, off: (nav!.left + nav!.right) / 2 - (header!.left + header!.right) / 2 };
+  });
+  // Equal room each side, to a device pixel.
+  expect(Math.abs(gaps.before - gaps.after)).toBeLessThanOrEqual(1.5);
+  // On a laptop the clock and the wordmark are of different widths, so that is not the island's own centre.
+  if (isLaptop(testInfo.project.name)) expect(Math.abs(gaps.off)).toBeGreaterThan(20);
+});
+
+test("never scrolls sideways, from 320 px wide up, and keeps the island inside the window", async ({ page }) => {
+  await page.goto("/");
+  for (const width of [320, 360, 390, 767, 768, 820, 1023, 1024, 1180, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width} px`).toBeLessThanOrEqual(0);
@@ -322,11 +622,11 @@ test.describe("navigation", () => {
     expect(await page.evaluate(() => !!document.activeElement?.closest("header"))).toBe(false);
   });
 
-  test("is reached in reading order: skip link, logo, the two links, the FX switch", async ({ page }) => {
+  test("is reached in reading order: skip link, (where a tap opens the mini island, the control that opens it,) logo, the two links, the FX switch", async ({ page }) => {
     await page.goto("/");
     await whenSettled(page);
     const stops: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (onTap(page) ? 6 : 5); i++) {
       await page.keyboard.press("Tab");
       stops.push(
         await page.evaluate(() => {
@@ -335,7 +635,8 @@ test.describe("navigation", () => {
         }),
       );
     }
-    expect(stops).toEqual(["#main", "Piloo, back to top", "#projects", "#contacts", "FX animations"]);
+    const reading = ["#main", "Piloo, back to top", "#projects", "#contacts", "FX animations"];
+    expect(stops).toEqual(onTap(page) ? [reading[0], "Open navigation", ...reading.slice(1)] : reading);
   });
 });
 
@@ -382,8 +683,7 @@ test.describe("the section in view", () => {
   const go = (page: Page, id: string) =>
     page.evaluate((target) => document.getElementById(target)!.scrollIntoView({ behavior: "instant" }), id);
 
-  test("rolls the digits, scrambles the name in, and says it in a polite status line", async ({ page }, testInfo) => {
-    test.skip(!isLaptop(testInfo.project.name), "the mini label is a laptop's");
+  test("rolls the digits, scrambles the name in, and says it in a polite status line", async ({ page }) => {
     await onHeldClock(page);
     await expect(island(page).locator("[data-status]")).toHaveAttribute("aria-live", "polite");
     await expect(island(page).locator("[data-status]")).toHaveAttribute("role", "status");
@@ -421,8 +721,7 @@ test.describe("the section in view", () => {
     await expect(name(page)).toHaveText("Home");
   });
 
-  test("says it at once with FX off", async ({ page }, testInfo) => {
-    test.skip(!isLaptop(testInfo.project.name), "the mini label is a laptop's");
+  test("says it at once with FX off", async ({ page }) => {
     await storeFx(page, "off");
     await page.goto("/");
     await whenSettled(page);
@@ -519,8 +818,7 @@ async function expectWholeShell(page: Page) {
   await expect(page.locator("header [data-mini]")).toBeHidden();
 }
 
-test("keeps the navigation and the FX switch out of the keyboard's reach until the island is measured, and shows them after 3 s if it never is", async ({ page }, testInfo) => {
-  test.skip(!isLaptop(testInfo.project.name), "only a laptop starts as the mini island, before its script runs");
+test("keeps the navigation and the FX switch out of the keyboard's reach until the island is measured, and shows them after 3 s if it never is", async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/_next/static/**/*.js", async (route) => {

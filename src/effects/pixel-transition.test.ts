@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL, cellRect, diagonalOf, edges, gridFor, DURATION, TOTAL, staggerFor } from "./pixel-transition";
+import { CELL, cellRect, diagonalOf, edges, gridFor, DURATION, TOTAL, staggerFor, type Rect } from "./pixel-transition";
 
 describe("the Pixel Transition's button grid", () => {
   it("divides a button into square-ish cells of about 7 px", () => {
@@ -43,5 +43,16 @@ describe("the Pixel Transition's button grid", () => {
     expect(small.width).toBeLessThan(7);
     expect(small.width).toBeGreaterThan(0.5 * 7);
     expect(small.x).toBeGreaterThan(7);
+  });
+
+  it("writes a cell into the rectangle it is handed and hands that one back, so a frame makes no object", () => {
+    const x = edges(4, 28, 1);
+    const y = edges(2, 14, 1);
+    const kept: Rect = { x: 0, y: 0, width: 0, height: 0 };
+    for (const progress of [0, 0.5, 1]) {
+      const alone = cellRect(x, y, 2, 1, progress);
+      expect(cellRect(x, y, 2, 1, progress, kept)).toBe(kept);
+      expect(kept).toEqual(alone);
+    }
   });
 });

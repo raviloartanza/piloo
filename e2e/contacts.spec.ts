@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { entrances, expect, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
+import { buttonLog, entrances, expect, recordButtons, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // Contacts (DESIGN.md: Layout and Spacing, Interface Components, Effects): the statement, its
 // paragraph, the large Start a project button, and a row for each contact channel on the dithered
@@ -336,6 +336,20 @@ test.describe("the entrance", () => {
     expect(await panel(page).evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe("rgba(0, 0, 0, 0)");
     // The dividers between the rows are drawn.
     expect(await page.locator("[data-row]").nth(1).evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("hands the button over to its own border, fill, and shadow when its build ends, starting no transition", async ({ page }) => {
+    await recordEntrances(page);
+    await recordButtons(page, "contacts-panel");
+    await page.goto("/");
+    await whenSettled(page);
+    await placePanel(page, "top", 0.95);
+    await page.waitForTimeout(300);
+    await scrollGently(page, 0.12);
+    await expect.poll(async () => (await states(page)).at(-1), { timeout: 10000 }).toBe("done");
+    // A transition that the hand-over started would be reported by now: it runs 0.1 s.
+    await page.waitForTimeout(400);
+    expect(await buttonLog(page)).toEqual(["built:Start a project", "done:contacts-panel"]);
   });
 
   test("draws the 1 px frame in strips while it plays", async ({ page }) => {

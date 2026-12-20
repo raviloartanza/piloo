@@ -65,6 +65,39 @@ export async function recordEntrances(page: Page) {
 export const entrances = (page: Page) =>
   page.evaluate(() => (window as unknown as { __entrances: Entrances }).__entrances);
 
+/**
+ * Records, in order, what happens to the buttons of one unit while it plays: `built:<label>` the
+ * instant a button's own build ends and its own border, fill, and shadow take over, `done:<unit>`
+ * when the unit shows its final state, and `transition:<label>:<property>` for every CSS transition
+ * that starts on a button, which a hand-over must never start (it would show the fill and the
+ * shadow stepping to values the button already had).
+ */
+export async function recordButtons(page: Page, unit: string) {
+  await page.addInitScript((name) => {
+    const log: string[] = [];
+    (window as unknown as { __buttons: string[] }).__buttons = log;
+    const label = (element: Element) => (element.textContent ?? "").trim();
+    const inUnit = (element: Element) => element.closest(`[data-unit="${name}"]`) !== null;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const target = record.target as Element;
+        if (record.attributeName === "data-built" && target.hasAttribute("data-built") && inUnit(target)) log.push(`built:${label(target)}`);
+        if (target.getAttribute("data-unit") === name && target.getAttribute("data-entrance") === "done") log.push(`done:${name}`);
+      }
+    }).observe(document, { attributes: true, attributeFilter: ["data-built", "data-entrance"], subtree: true });
+    document.addEventListener(
+      "transitionrun",
+      (event) => {
+        const button = (event.target as Element).closest(".btn");
+        if (button && inUnit(button)) log.push(`transition:${label(button)}:${(event as TransitionEvent).propertyName}`);
+      },
+      true,
+    );
+  }, unit);
+}
+
+export const buttonLog = (page: Page) => page.evaluate(() => (window as unknown as { __buttons: string[] }).__buttons);
+
 /** Stores a value for the FX choice before the page's own script reads it. */
 export async function storeFx(page: Page, value: string) {
   await page.addInitScript(
@@ -120,13 +153,25 @@ export async function islandAtRest(page: Page) {
 }
 
 /**
- * Opens the island and waits until it is full and at rest. A laptop rests as the mini island and a
- * hover opens it; a tablet and a phone are always full, and the hover changes nothing there.
+ * Whether the island opens by a tap in this window (and by a hover in the others): below 768 px, and
+ * on the tablet and the phone project's touch screen at any width. The laptop project's mouse opens it
+ * by a hover from 768 px.
+ */
+export const onTap = (page: Page) => page.viewportSize()!.width < 768 || test.info().project.use.hasTouch === true;
+
+/**
+ * Opens the island and waits until it is full and at rest. Every window rests it as the mini island:
+ * a hover opens it where the window is 768 px wide at least with a mouse, a tap (a click, in a window
+ * that has no touch) on its one control where it is not. An island that is full already stays as it is.
  */
 export async function openIsland(page: Page) {
   await whenSettled(page);
-  await page.mouse.move(page.viewportSize()!.width / 2, 30);
-  await expect(page.locator("header")).toHaveAttribute("data-state", "full");
+  const header = page.locator("header");
+  if ((await header.getAttribute("data-state")) !== "full") {
+    if (onTap(page)) await page.getByRole("button", { name: "Open navigation" }).click();
+    else await page.mouse.move(page.viewportSize()!.width / 2, 30);
+  }
+  await expect(header).toHaveAttribute("data-state", "full");
   return islandAtRest(page);
 }
 

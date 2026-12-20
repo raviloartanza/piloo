@@ -1,12 +1,18 @@
+import type { Plan } from "@/background/frame-plan";
 import { stroke, watchDevicePixelRatio } from "./device-pixels";
 import { BAYER8, clamp } from "./loader-layout";
 import { loadPalette, u32 } from "./loader-palette";
 import { gsap } from "./motion-engine";
+import { createTickerLoop } from "./ticker-host";
 
 // 1-Bit Dithering (TOOLKIT.md) on the Contacts panel: a field of noise in two close warm tones,
 // rising toward the bottom, drifting, brightening a little under the pointer, dithered on canvas 2D
 // at one canvas pixel per cell and scaled up with `image-rendering: pixelated`. It is drawn only
-// while the panel is on screen, and rests as one still frame when motion is off.
+// while the panel is on screen, and rests as one still frame when motion is off. Its frames ride the
+// page's ticker (`createTickerLoop`) only while the panel is on screen with motion on: out of view,
+// or with motion off, the loop is not on the ticker at all. A frame reads nothing from the page and
+// makes no object: the panel's place is read when the panel is sized, comes into view, or the pointer
+// moves (at most every `REMEASURE` ms), and a scroll moves it by arithmetic.
 
 /** CSS pixels per cell, as in `DESIGN.md` (Effects): the canvas draws each cell in whole device pixels. */
 export const CELL = 4;
@@ -21,6 +27,8 @@ export const GLOW_REACH = 60;
 /** How quickly the glow follows the pointer and fades in or out, per second. */
 const FOLLOW = 10;
 const FADE = 4;
+/** The panel's place is read again after this long (ms) when the pointer moves. */
+const REMEASURE = 100;
 
 const hash = (x: number, y: number) => {
   let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -102,15 +110,33 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
   let dirty = true;
   let sinceDraw = 0;
   let stopped = false;
+  // The panel's place in the page and its size, as last read (`measureBox`).
+  let pageLeft = 0;
+  let pageTop = 0;
+  let boxWidth = 0;
+  let boxHeight = 0;
+  let measuredAt = -Infinity;
+  // The panel's own entrance was playing at the last frame, so the field rested.
+  let resting = false;
+
+  /** Reads where the panel stands in the page. Never in a frame. */
+  function measureBox() {
+    const box = host.getBoundingClientRect();
+    pageLeft = box.left + scrollX;
+    pageTop = box.top + scrollY;
+    boxWidth = box.width;
+    boxHeight = box.height;
+    measuredAt = performance.now();
+  }
 
   /** One canvas pixel per cell, each cell a whole number of device pixels, the canvas a little past the panel's edges where they do not divide. */
   function size() {
     if (stopped) return;
     const dpr = window.devicePixelRatio || 1;
     cell = stroke(CELL, dpr) / dpr;
-    const { width, height } = host.getBoundingClientRect();
-    cols = Math.max(1, Math.ceil(width / cell));
-    rows = Math.max(1, Math.ceil(height / cell));
+    measureBox();
+    cols = Math.max(1, Math.ceil(boxWidth / cell));
+    rows = Math.max(1, Math.ceil(boxHeight / cell));
     canvas.width = cols;
     canvas.height = rows;
     canvas.style.width = `${(cols * cell).toFixed(4)}px`;
@@ -119,6 +145,7 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
     pixels = new Uint32Array(image.data.buffer);
     dirty = true;
     if (!animate) draw(STILL_TIME);
+    else if (visible) loop.wake();
   }
 
   function draw(time: number) {
@@ -129,37 +156,50 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
     dirty = false;
   }
 
-  const tick = (time: number, deltaMs: number) => {
-    if (!visible || !image) return;
-    // While the panel's entrance plays, the field rests as it is.
-    if (drawn && !active()) return;
-    const dt = Math.min(0.05, deltaMs / 1000);
-    const box = host.getBoundingClientRect();
-    const near =
-      pointer.mouse &&
-      pointer.x > box.left - GLOW_REACH &&
-      pointer.x < box.right + GLOW_REACH &&
-      pointer.y > box.top - GLOW_REACH &&
-      pointer.y < box.bottom + GLOW_REACH;
-    if (near) {
-      const follow = 1 - Math.exp(-FOLLOW * dt);
-      const tx = (pointer.x - box.left) / cell;
-      const ty = (pointer.y - box.top) / cell;
-      glow.x = glow.a < 0.01 ? tx : glow.x + (tx - glow.x) * follow;
-      glow.y = glow.a < 0.01 ? ty : glow.y + (ty - glow.y) * follow;
-    }
-    glow.a += ((near ? 1 : 0) - glow.a) * Math.min(1, dt * FADE);
-    sinceDraw += dt;
-    if (sinceDraw >= 1 / FRAME_RATE || dirty) {
-      sinceDraw = 0;
-      draw(time);
-    }
-  };
+  /** The loop draws while the panel is on screen and there is a field to draw. */
+  const loop = createTickerLoop(
+    "1-bit-dithering",
+    (): Plan => (visible && image ? "run" : "rest"),
+    (dt) => {
+      // While the panel's entrance plays, the field rests as it is.
+      if (drawn && !active()) {
+        resting = true;
+        return;
+      }
+      // The entrance moved the panel: it is where it ends now.
+      if (resting) {
+        resting = false;
+        measureBox();
+      }
+      const left = pageLeft - scrollX;
+      const top = pageTop - scrollY;
+      const near =
+        pointer.mouse &&
+        pointer.x > left - GLOW_REACH &&
+        pointer.x < left + boxWidth + GLOW_REACH &&
+        pointer.y > top - GLOW_REACH &&
+        pointer.y < top + boxHeight + GLOW_REACH;
+      if (near) {
+        const follow = 1 - Math.exp(-FOLLOW * dt);
+        const tx = (pointer.x - left) / cell;
+        const ty = (pointer.y - top) / cell;
+        glow.x = glow.a < 0.01 ? tx : glow.x + (tx - glow.x) * follow;
+        glow.y = glow.a < 0.01 ? ty : glow.y + (ty - glow.y) * follow;
+      }
+      glow.a += ((near ? 1 : 0) - glow.a) * Math.min(1, dt * FADE);
+      sinceDraw += dt;
+      if (sinceDraw >= 1 / FRAME_RATE || dirty) {
+        sinceDraw = 0;
+        draw(gsap.ticker.time);
+      }
+    },
+  );
 
   const move = (event: PointerEvent) => {
     pointer.mouse = event.pointerType === "mouse";
     pointer.x = event.clientX;
     pointer.y = event.clientY;
+    if (pointer.mouse && visible && performance.now() - measuredAt >= REMEASURE) measureBox();
   };
   const leave = () => void (pointer.mouse = false);
 
@@ -169,7 +209,11 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
   const view = new IntersectionObserver(
     (entries) => {
       visible = entries.at(-1)!.isIntersecting;
-      if (visible) dirty = true;
+      if (visible) {
+        dirty = true;
+        measureBox();
+        if (animate) loop.wake();
+      } else loop.pause();
     },
     { rootMargin: "80px" },
   );
@@ -179,7 +223,6 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
   void document.fonts.ready.then(size);
 
   if (animate) {
-    gsap.ticker.add(tick);
     addEventListener("pointermove", move, { passive: true });
     document.documentElement.addEventListener("pointerleave", leave);
     addEventListener("blur", leave);
@@ -187,7 +230,7 @@ export function setupDitherPanel(host: HTMLElement, canvas: HTMLCanvasElement, {
 
   return () => {
     stopped = true;
-    gsap.ticker.remove(tick);
+    loop.pause();
     removeEventListener("pointermove", move);
     document.documentElement.removeEventListener("pointerleave", leave);
     removeEventListener("blur", leave);

@@ -263,9 +263,10 @@ html[data-motion="on"] .contacts-lead .split-mask {
 /*
  * The button's entrance, as the hero's: the frame opens from a thin line (`--g`), the fill wipes in
  * from the left (`--f`), the label slides in, and the press shadow drops in (`--s`). The real border,
- * fill, and shadow are set aside until it has played and come back, identical, when it ends.
+ * fill, and shadow are set aside until the button's own build has ended (the timeline marks it
+ * `data-built`, `handOverButton`) and come back then, identical, with no transition.
  */
-html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn {
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn:not([data-built]) {
   --a: 0;
   --g: 0;
   --f: 0;
@@ -276,7 +277,7 @@ html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn {
   box-shadow: calc(var(--s) * 4px) calc(var(--s) * 4px) 0 var(--shc);
 }
 
-html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::before {
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn:not([data-built])::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -286,7 +287,7 @@ html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::before 
   transform: scaleX(var(--f));
 }
 
-html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::after {
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn:not([data-built])::after {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -297,13 +298,8 @@ html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn::after {
   pointer-events: none;
 }
 
-html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn-in {
+html[data-motion="on"] .contacts-panel:not([data-entrance="done"]) .btn:not([data-built]) .btn-in {
   opacity: 0;
-}
-
-.contacts-panel[data-entrance="run"] .btn::before,
-.contacts-panel[data-entrance="run"] .btn::after {
-  will-change: transform, opacity;
 }
 
 /* ---- Below 1100 px the rows follow the statement ---- */

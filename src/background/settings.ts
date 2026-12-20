@@ -14,8 +14,9 @@ export const MID_CELL = [9, 16] as const;
 export const RAMP = " .:-=+*#%@";
 export const MID_OPACITY = 0.11;
 export const MID_RED_SHARE = 0.06;
-/** Near layer: this many particles, pushed by the pointer within this radius. */
+/** Near layer: this many particles, each drawn this many px across (by its seed), pushed by the pointer within this radius. */
 export const PARTICLES = 660;
+export const PARTICLE_SIZE = [1.4, 3] as const;
 export const PUSH_RADIUS = 112;
 /** Every layer shifts with scroll and pointer; the near layer moves this share of the scroll. */
 export const NEAR_SCROLL = 0.3;

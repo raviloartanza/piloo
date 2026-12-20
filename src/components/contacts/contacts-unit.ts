@@ -1,5 +1,5 @@
 import { setupDitherPanel } from "@/effects/1-bit-dithering";
-import { buildButton, ENTRANCE_EASE, FADE_DURATION } from "@/effects/entrance-choreography";
+import { buildButton, ENTRANCE_EASE, FADE_DURATION, handOverButton, takeBackButton } from "@/effects/entrance-choreography";
 import { onFinePointer } from "@/effects/fine-pointer";
 import { addFrame, drawFrame, removeFrame } from "@/effects/line-drawing";
 import { riseLines } from "@/effects/masked-rise";
@@ -11,7 +11,7 @@ import { createUnit, gsap, motionOn, onView, registerSetup, type SplitText } fro
 // 88% of the viewport and each time it comes back into view. The panel is also the host of the
 // field (1-Bit Dithering) and of the rows' hover (Stripe Wipe).
 
-/** Seconds into the timeline, as in `DESIGN.md` and the reference prototype. */
+/** Seconds into the timeline, as in `DESIGN.md`. */
 const FRAME_DURATION = 0.6;
 const DECK_AT = 0.1;
 const DECK_DURATION = 0.7;
@@ -66,8 +66,11 @@ export function setupContacts(host: HTMLElement) {
     let running: gsap.core.Timeline | undefined;
     let split: SplitText | undefined;
 
-    /** Puts every part of the entrance back to the stylesheet's values and stops what is still running. */
-    const clear = () => {
+    /**
+     * Puts every part of the entrance back to the stylesheet's values and stops what is still running.
+     * The button goes to its own border, fill, and shadow when the unit is done, and back to the start of its build otherwise.
+     */
+    const clear = (done: boolean) => {
       running?.kill();
       running = undefined;
       split?.revert();
@@ -75,6 +78,7 @@ export function setupContacts(host: HTMLElement) {
       const parts = [deck, field, ...lines, lead, button, label, rows, ...links, ...rules];
       gsap.killTweensOf(parts);
       gsap.set(parts, { clearProps: PROPS });
+      (done ? handOverButton : takeBackButton)(button);
       removeFrame(host);
     };
     const unit = createUnit("contacts-panel", host, clear);
@@ -124,7 +128,8 @@ export function setupContacts(host: HTMLElement) {
           );
         });
         running = timeline;
-        gsap.set([deck, field, lead, button, label, rows, ...links], { willChange: "transform, opacity" });
+        // The button and its label get no `will-change`: see the hero's.
+        gsap.set([deck, field, lead, rows, ...links], { willChange: "transform, opacity" });
         unit.begin();
       });
 

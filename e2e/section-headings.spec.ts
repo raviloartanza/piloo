@@ -52,7 +52,7 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
 });
 
 /**
- * The reference prototype's own boxes (`design/prototype`, `.sec-head`), read with Playwright at each width with FX off and the
+ * The boxes the section headings are drawn in, as fixed values read with Playwright at each width with FX off and the
  * scrollbars of a laptop drawn, so `vw` is 1425 px there and the title is 74.1 px. Offsets are from the heading's left and top edges.
  * `badge` is the number's paragraph (the flex item), `chip` the Red box painted inside it.
  */

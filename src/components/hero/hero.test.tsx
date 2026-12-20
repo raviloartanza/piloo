@@ -5,6 +5,7 @@ import { Hero } from "./hero";
 
 const markup = renderToStaticMarkup(<Hero />);
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, "");
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
 const attribute = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 const links = [...markup.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, tag, inner]) => ({
   tag,
@@ -25,15 +26,21 @@ describe("the hero as the server renders it", () => {
     expect(stripTags(heading[2])).toBe("Piloo");
   });
 
-  it("lists all three roles to a screen reader, whatever the bubble types", () => {
+  it("lists the five greetings to a screen reader, whatever the bubble types, with the language of each that is not English", () => {
     const line = /<p class="sr-only">(.*?)<\/p>/.exec(markup)![1];
-    expect(line).toBe("Roles: UI/UX Designer, Site Reliability Engineer, Post Sales Engineer.");
+    expect(stripTags(line)).toBe("Hello in five languages: Hello, Halo, Hola, Bonjour, Ciao.");
+    expect([...line.matchAll(/<span lang="([^"]*)">([^<]*)<\/span>/g)].map(([, lang, word]) => [lang, word])).toEqual([
+      ["id", "Halo"],
+      ["es", "Hola"],
+      ["fr", "Bonjour"],
+      ["it", "Ciao"],
+    ]);
   });
 
-  it("hides the role bubble from a screen reader and starts it on the first role", () => {
+  it("hides the bubble from a screen reader and starts it on the first greeting, with no prefix", () => {
     const bubble = /<div\b([^>]*\bdata-bubble\b[^>]*)>(.*?)<\/div><\/div>/s.exec(markup)!;
     expect(attribute(bubble[1], "aria-hidden")).toBe("true");
-    expect(stripTags(bubble[2]).replace("&#x27;", "'")).toBe("I'm a UI/UX Designer");
+    expect(stripTags(bubble[2])).toBe("Hello!");
   });
 
   it("carries the tagline", () => {

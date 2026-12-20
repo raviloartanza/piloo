@@ -8,7 +8,7 @@ import { setupHoverScramble } from "@/effects/text-scramble";
 // own rule. It plays when the footer's top reaches 88% of the viewport and each time it comes back
 // into view. Its links scramble on hover (Text Scramble), on a fine pointer only.
 
-/** Seconds into the timeline, as in the reference prototype. */
+/** Seconds into the timeline, as in `DESIGN.md`. */
 const RULE_DURATION = 0.8;
 const FILL_DURATION = 0.6;
 const BRAND_AT = 0.15;

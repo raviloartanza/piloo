@@ -21,6 +21,7 @@ function oklchToRgb(l: number, c: number, h: number): Rgb {
 }
 
 function token(name: string): Rgb {
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a token name written in this file; no visitor input reaches the pattern.
   const value = new RegExp(`--color-${name}:\\s*([^;]+);`).exec(css)![1].trim();
   if (value.startsWith("#")) return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16)) as unknown as Rgb;
   const [l, c, h] = /oklch\(([^)]+)\)/.exec(value)![1].split(/\s+/).map(Number);

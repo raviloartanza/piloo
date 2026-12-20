@@ -35,7 +35,7 @@ describe("the skyline's crest", () => {
   });
 
   it("follows the reference's waves: the same heights at the same columns, times, and seeds", () => {
-    // Read from the reference prototype's own formula (`design/prototype/src/dividers.js`).
+    // Fixed values of the wave formula: a change to the formula changes them.
     expect(crestHeight(0, 0, 0)).toBe(3);
     expect(crestHeight(10, 0, 0)).toBe(4);
     expect(crestHeight(40, 2.2, 0)).toBe(1);

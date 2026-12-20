@@ -1,10 +1,14 @@
 import { gsap } from "gsap";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BUTTON_BUILD,
+  BUTTON_BUILT,
   BUTTON_FRAME,
   BUTTON_LABEL,
   BUTTON_SHADOW,
   buildButton,
+  handOverButton,
+  takeBackButton,
   DROP_DURATION,
   fadeIn,
   ENTRANCE_EASE,
@@ -77,9 +81,35 @@ describe("the settings of the header's entrance", () => {
   });
 });
 
+/** A button of plain data that notes what is done to it, in order, with the clock of `at`. */
+function fakeButton(log: string[], at: () => number = () => 0) {
+  const marks = new Set<string>();
+  const style = {
+    transition: "",
+    removeProperty(name: string) {
+      log.push(`remove ${name} (was ${style.transition})`);
+      style.transition = "";
+    },
+  };
+  return {
+    style,
+    marks,
+    hasAttribute: (name: string) => marks.has(name),
+    setAttribute(name: string) {
+      marks.add(name);
+      log.push(`mark ${name} at ${at().toFixed(6)}`);
+    },
+    removeAttribute(name: string) {
+      marks.delete(name);
+    },
+  };
+}
+
 describe("a button building", () => {
   type Part = Record<string, number | string>;
-  const parts = () => ({ button: {} as Part, label: {} as Part });
+  const parts = () => ({ button: fakeButton([]) as unknown as Part, label: {} as Part });
+  beforeEach(() => vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: "" })));
+  afterEach(() => vi.unstubAllGlobals());
 
   it("opens its frame from a thin line, wipes its fill in, slides its label in, and drops its shadow", () => {
     const timeline = gsap.timeline({ paused: true });
@@ -121,5 +151,77 @@ describe("a button building", () => {
     buildButton(slow, {} as HTMLElement, {} as HTMLElement, 0);
     buildButton(quick, {} as HTMLElement, {} as HTMLElement, 0, 0.5);
     expect(quick.duration()).toBeLessThan(slow.duration());
+  });
+});
+
+describe("a button handed over from its build", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is handed over once, at the instant its own last tween ends, with every part of the build at its end", () => {
+    const log: string[] = [];
+    const timeline = gsap.timeline({ paused: true });
+    vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: "" }));
+    const button = fakeButton(log, () => timeline.time());
+    const label: Record<string, number | string> = {};
+    const target = button as unknown as HTMLElement & Record<string, number | string>;
+    buildButton(timeline, target, label as unknown as HTMLElement, 0.44, 0.82);
+    const ends = timeline.getChildren().map((child) => child.endTime());
+    // The hand-over is the last thing the timeline does, as late as its slowest tween.
+    const end = 0.44 + BUTTON_BUILD * 0.82;
+    expect(Math.max(...ends)).toBeCloseTo(end, 10);
+    expect(timeline.duration()).toBeCloseTo(end, 10);
+
+    timeline.seek(end - 0.001, false);
+    expect(log).toEqual([]);
+    timeline.seek(end, false);
+    expect(log.filter((entry) => entry.startsWith("mark"))).toEqual([`mark ${BUTTON_BUILT} at ${end.toFixed(6)}`]);
+    // At that instant the build has drawn its last frame: the frame, the fill, the shadow, and the label are whole.
+    expect(Number(target["--g"])).toBe(1);
+    expect(Number(target["--f"])).toBe(1);
+    expect(Number(target["--s"])).toBe(1);
+    expect(Number(label.opacity)).toBe(1);
+    expect(Number(label.x)).toBe(0);
+  });
+
+  it("never hands a button over before its own build has ended, one button after the other", () => {
+    const log: string[] = [];
+    const timeline = gsap.timeline({ paused: true });
+    vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: "" }));
+    const first = fakeButton(log, () => timeline.time());
+    const second = fakeButton(log, () => timeline.time());
+    buildButton(timeline, first as unknown as HTMLElement, {} as HTMLElement, 0.44, 0.82);
+    buildButton(timeline, second as unknown as HTMLElement, {} as HTMLElement, 0.54, 0.82);
+    timeline.seek(0.54 + BUTTON_BUILD * 0.82 - 0.01, false);
+    expect(first.marks.has(BUTTON_BUILT)).toBe(true);
+    expect(second.marks.has(BUTTON_BUILT)).toBe(false);
+    timeline.seek(timeline.duration(), false);
+    expect(second.marks.has(BUTTON_BUILT)).toBe(true);
+  });
+
+  it("takes its mark and computes its style with no transition, so no fill or shadow steps to a value it already has", () => {
+    const log: string[] = [];
+    const button = fakeButton(log);
+    vi.stubGlobal("getComputedStyle", (element: typeof button) => {
+      log.push(`style with transition ${JSON.stringify(element.style.transition)} and ${element.marks.has(BUTTON_BUILT) ? "the mark" : "no mark"}`);
+      return { backgroundColor: "" };
+    });
+    handOverButton(button as unknown as HTMLElement);
+    expect(log).toEqual([
+      `mark ${BUTTON_BUILT} at 0.000000`,
+      'style with transition "none" and the mark',
+      "remove transition (was none)",
+    ]);
+    // A second hand-over, from the final state after the timeline's own, changes nothing.
+    handOverButton(button as unknown as HTMLElement);
+    expect(log).toHaveLength(3);
+  });
+
+  it("goes back to the start of its build when taken back", () => {
+    const button = fakeButton([]);
+    vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: "" }));
+    handOverButton(button as unknown as HTMLElement);
+    expect(button.marks.has(BUTTON_BUILT)).toBe(true);
+    takeBackButton(button as unknown as HTMLElement);
+    expect(button.marks.has(BUTTON_BUILT)).toBe(false);
   });
 });

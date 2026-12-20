@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseProject, parseProjects, readProjects } from "./projects";
+import { parseProject, parseProjects, readProjects, versionedPreview } from "./projects";
 
 const FILE = "content/projects/piloo.json";
 
@@ -21,6 +22,7 @@ const piloo = {
 const withField = (path: string[], value: unknown) => {
   const copy = structuredClone(piloo) as Record<string, unknown>;
   let at = copy;
+  // nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- `path` holds literal field names of a test fixture; no visitor input reaches the loop.
   path.slice(0, -1).forEach((key) => (at = at[key] as Record<string, unknown>));
   if (value === undefined) delete at[path.at(-1)!];
   else at[path.at(-1)!] = value;
@@ -211,5 +213,67 @@ describe("readProjects", () => {
     const projects = readProjects();
     expect(projects.length).toBeGreaterThan(0);
     expect(projects[0]).toMatchObject({ slug: "piloo", name: "Piloo", host: "piloo.site", order: 1 });
+  });
+});
+
+describe("versionedPreview", () => {
+  const { preview } = parseProject(piloo, FILE);
+  const NAMES = ["preview-wide.webm", "preview-wide.jpg", "preview-tall.webm", "preview-tall.jpg"];
+  let publicDir = "";
+  const publicWith = (bytes: Record<string, string>) => {
+    publicDir = mkdtempSync(join(tmpdir(), "piloo-public-"));
+    mkdirSync(join(publicDir, "projects", "piloo"), { recursive: true });
+    for (const [name, text] of Object.entries(bytes)) writeFileSync(join(publicDir, "projects", "piloo", name), text);
+    return publicDir;
+  };
+  const recorded = (suffix = "") => Object.fromEntries(NAMES.map((name) => [name, `${name} as filmed${suffix}`]));
+  const addresses = ({ wide, tall }: typeof preview) => [wide.video, wide.poster, tall.video, tall.poster];
+  afterEach(() => publicDir && rmSync(publicDir, { recursive: true, force: true }));
+
+  it("gives each file's address a version made of the first 8 hex digits of the SHA-256 of its bytes", () => {
+    const dir = publicWith(recorded());
+    const digest = (name: string) => createHash("sha256").update(`${name} as filmed`).digest("hex").slice(0, 8);
+    expect(addresses(versionedPreview(preview, dir))).toEqual(
+      ["preview-wide.webm", "preview-wide.jpg", "preview-tall.webm", "preview-tall.jpg"].map(
+        (name) => `/projects/piloo/${name}?v=${digest(name)}`,
+      ),
+    );
+  });
+
+  it("keeps the addresses the same while the bytes are the same", () => {
+    const dir = publicWith(recorded());
+    expect(addresses(versionedPreview(preview, dir))).toEqual(addresses(versionedPreview(preview, dir)));
+    // The same bytes under another folder stay the same too: only the content decides.
+    const copy = publicWith(recorded());
+    expect(addresses(versionedPreview(preview, copy))).toEqual(addresses(versionedPreview(preview, dir)));
+  });
+
+  it("changes the address of a file whose bytes changed, and no other", () => {
+    const before = addresses(versionedPreview(preview, publicWith(recorded())));
+    const after = addresses(versionedPreview(preview, publicWith({ ...recorded(), "preview-wide.webm": "filmed again" })));
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0]).toMatch(/^\/projects\/piloo\/preview-wide\.webm\?v=[0-9a-f]{8}$/);
+    expect(after.slice(1)).toEqual(before.slice(1));
+  });
+
+  it("leaves the file part as the content file names it", () => {
+    const { wide, tall } = versionedPreview(preview, publicWith(recorded()));
+    expect([wide.video, wide.poster, tall.video, tall.poster].map((address) => address.split("?")[0])).toEqual([
+      preview.wide.video,
+      preview.wide.poster,
+      preview.tall.video,
+      preview.tall.poster,
+    ]);
+  });
+
+  it("fails on a file that is not there, naming it", () => {
+    const dir = publicWith({ ...recorded() });
+    rmSync(join(dir, "projects", "piloo", "preview-tall.jpg"));
+    expect(() => versionedPreview(preview, dir)).toThrow(/\/projects\/piloo\/preview-tall\.jpg: .*cannot be read/);
+  });
+
+  it("versions the repository's own files", () => {
+    const { wide } = versionedPreview(readProjects()[0].preview);
+    expect(wide.video).toMatch(/^\/projects\/piloo\/preview-wide\.webm\?v=[0-9a-f]{8}$/);
   });
 });

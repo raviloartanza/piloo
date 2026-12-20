@@ -112,10 +112,12 @@
   text-transform: uppercase;
 }
 
+/* The Orange separators are neither Red nor Ink mute: the note's halo (`.text-halo`, inherited) is cleared on them. */
 .foot-note b {
   padding: 0 0.35em;
   font-weight: 400;
   color: var(--color-orange);
+  text-shadow: none;
 }
 
 /* ---- The entrance's start state: only with motion on, and only until the footer's entrance has played ---- */

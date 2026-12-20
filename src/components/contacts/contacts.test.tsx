@@ -4,6 +4,7 @@ import { Contacts } from "./contacts";
 
 const markup = renderToStaticMarkup(<Contacts />);
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, "");
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
 const attribute = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 const rows = [...markup.matchAll(/<li\b[^>]*data-row[^>]*>(.*?)<\/li>/gs)].map(([, inner]) => {
   const anchor = /<a\b([^>]*)>(.*?)<\/a>/s.exec(inner)!;

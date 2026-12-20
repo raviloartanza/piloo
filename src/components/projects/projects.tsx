@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { readProjects, SLOTS, type Project } from "@/content/projects";
+import { readProjects, SLOTS, versionedPreview, type Project } from "@/content/projects";
 import { cardCursor } from "@/effects/cursor-labels";
 import { TALL_QUERY } from "@/effects/project-preview";
 import { placeInRow, wrapDistance } from "@/effects/ring-placement";
@@ -12,11 +12,12 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
  * The filled card's body (GLOSSARY.md, Preview). The poster is a picture, so the width picks which
- * one is fetched and a first load carries only that; it is the recording's first frame, and sits
- * under the `<video>`, which has no source until the script sets it (`project-preview.ts`).
+ * one is fetched and a first load carries only that; it is the recording's frame at rest (`REST_AT`), and sits
+ * under the `<video>`, which has no source until the script sets it (`project-preview.ts`). Every
+ * address carries a version made from the file's bytes, so a recording filmed again is fetched anew.
  */
 function Preview({ project }: { project: Project }) {
-  const { wide, tall } = project.preview;
+  const { wide, tall } = versionedPreview(project.preview);
   return (
     <span className="card-field card-preview">
       <picture>
@@ -59,8 +60,8 @@ function Slot({ index, project }: { index: number; project: Project | undefined 
       aria-roledescription="slide"
       aria-label={`${index + 1} of ${SLOTS}`}
       data-far={row.hidden ? "" : undefined}
-      // The live activity the island shows when this slot comes to the front (GLOSSARY.md).
-      data-front-activity={project ? `${project.name} ${project.version}` : undefined}
+      // The live activity the island shows when this slot comes to the front (GLOSSARY.md): the host of the project's address.
+      data-front-activity={project ? project.host : undefined}
       style={style}
     >
       {project ? (
@@ -115,7 +116,7 @@ export function Projects() {
         <div className="ring-foot wrap">
           <p data-counter className="ring-counter" aria-live="polite">
             <b data-count-current>01</b>
-            <span>
+            <span className="text-halo">
               {" / "}
               <span data-count-total>{pad(SLOTS)}</span>
             </span>

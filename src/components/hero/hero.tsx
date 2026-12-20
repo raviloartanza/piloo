@@ -1,9 +1,20 @@
+import { Fragment } from "react";
 import { Button } from "../button/button";
 import { Divider } from "../divider/divider";
 import { HeroEntrance } from "./hero-entrance";
 
-/** The PO's three roles, in the order the role bubble types them (`DESIGN.md`, Effects, Typewriter). */
-const roles = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engineer"] as const;
+/**
+ * The greetings the hero's bubble types, in order (`DESIGN.md`, Effects, Typewriter), and the language of each.
+ * The interface is English, so a screen reader is told the language of each greeting that is not.
+ */
+const greetings = [
+  { text: "Hello!", lang: "en" },
+  { text: "Halo!", lang: "id" },
+  { text: "Hola!", lang: "es" },
+  { text: "Bonjour!", lang: "fr" },
+  { text: "Ciao!", lang: "it" },
+] as const;
+const typed = greetings.map(({ text }) => text);
 
 /**
  * The hero (GLOSSARY.md): the first section after the island, the place the island names `00 Home`.
@@ -12,7 +23,7 @@ const roles = ["UI/UX Designer", "Site Reliability Engineer", "Post Sales Engine
  */
 export function Hero() {
   return (
-    <HeroEntrance roles={roles}>
+    <HeroEntrance greetings={typed}>
       <div className="wrap hero-grid">
         <div className="hero-copy">
           <div className="name-wrap">
@@ -20,8 +31,7 @@ export function Hero() {
               <div className="bubble-pop">
                 <span className="bubble-box">
                   <span className="bubble-line">
-                    {"I'm a "}
-                    <b data-role>{roles[0]}</b>
+                    <b data-phrase>{typed[0]}</b>
                     <i className="bubble-cursor" />
                   </span>
                 </span>
@@ -35,7 +45,16 @@ export function Hero() {
           <p data-tagline className="hero-tagline">
             From idea to production, turning concepts into meaningful digital experiences.
           </p>
-          <p className="sr-only">Roles: {roles.join(", ")}.</p>
+          <p className="sr-only">
+            Hello in five languages:{" "}
+            {greetings.map(({ text, lang }, i) => (
+              <Fragment key={text}>
+                {i > 0 && ", "}
+                {lang === "en" ? text.slice(0, -1) : <span lang={lang}>{text.slice(0, -1)}</span>}
+              </Fragment>
+            ))}
+            .
+          </p>
           <div className="hero-cta">
             <Button href="#projects" tone="red" icon="down" cursor="Go">
               Explore

@@ -138,10 +138,11 @@ export type Unit = {
  * An animated unit: a host element with a name. Its final state runs, besides at the end of its
  * entrance, when motion is off, on `focusin` inside it, when it is reached at speed, and on an
  * uncaught error. `finish` undoes whatever the entrance did to the unit's parts, and stops the
- * entrance if it is still running. The host carries `data-entrance`: absent while it waits (the CSS
+ * entrance if it is still running; it is told whether the unit is going to its final state (`true`)
+ * or back to its start state (`false`). The host carries `data-entrance`: absent while it waits (the CSS
  * start state), `run` while it plays, `done` after.
  */
-export function createUnit(name: string, host: HTMLElement, finish: () => void): Unit {
+export function createUnit(name: string, host: HTMLElement, finish: (done: boolean) => void): Unit {
   guard();
   host.dataset.unit = name;
   const unit: Unit = {
@@ -156,12 +157,12 @@ export function createUnit(name: string, host: HTMLElement, finish: () => void):
       host.dataset.entrance = "run";
     },
     final() {
-      finish();
+      finish(true);
       host.dataset.entrance = "done";
       played.add(name);
     },
     reset() {
-      finish();
+      finish(false);
       delete host.dataset.entrance;
     },
     dispose() {

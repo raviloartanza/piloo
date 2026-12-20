@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { Projects } from "./projects";
 
 const markup = renderToStaticMarkup(<Projects />);
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
 const attribute = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+// A recording's address carries a version made from its bytes, so a recording filmed again is fetched anew (`versionedPreview`).
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `name` is a literal this test passes in; no visitor input reaches the pattern.
+const VERSIONED = (name: string) => new RegExp(`^/projects/piloo/${name.replace(".", "\\.")}\\?v=[0-9a-f]{8}$`);
 const slots = [...markup.matchAll(/<li\b([^>]*)>(.*?)<\/li>/gs)].map(([, tag, inner]) => ({ tag, inner }));
 
 describe("Projects as the server renders it", () => {
@@ -34,17 +38,17 @@ describe("Projects as the server renders it", () => {
     expect(slots[0].inner).toMatch(/card-host">piloo\.site</);
   });
 
-  it("names the live activity of the filled slot, and of no other", () => {
-    expect(attribute(slots[0].tag, "data-front-activity")).toBe("Piloo v1.0.0");
+  it("names the live activity of the filled slot by the host of its address, with no name and no version, and of no other", () => {
+    expect(attribute(slots[0].tag, "data-front-activity")).toBe("piloo.site");
     slots.slice(1).forEach(({ tag }) => expect(tag).not.toContain("data-front-activity"));
   });
 
   it("fills the card's body with the poster and a recording that has no source yet", () => {
     const body = /<span class="card-field card-preview">(.*?)<\/span><\/a>/s.exec(slots[0].inner)![1];
     // The poster is a picture: the tall one under 560 px, the wide one otherwise, fetched eagerly, and described by nothing.
-    expect(body).toMatch(/<source\b[^>]*media="\(max-width: 560px\)"[^>]*srcSet="\/projects\/piloo\/preview-tall\.jpg"/);
+    expect(body).toMatch(/<source\b[^>]*media="\(max-width: 560px\)"[^>]*srcSet="\/projects\/piloo\/preview-tall\.jpg\?v=[0-9a-f]{8}"/);
     const poster = /<img\b[^>]*>/.exec(body)![0];
-    expect(attribute(poster, "src")).toBe("/projects/piloo/preview-wide.jpg");
+    expect(attribute(poster, "src")).toMatch(VERSIONED("preview-wide.jpg"));
     expect(attribute(poster, "alt")).toBe("");
     expect(attribute(poster, "loading")).toBe("eager");
     // The recording is muted, looping, inline, hidden from assistive technology, and has no controls, no place in the tab order, and no source.
@@ -55,10 +59,10 @@ describe("Projects as the server renders it", () => {
     expect(attribute(video, "aria-hidden")).toBe("true");
     expect(attribute(video, "tabindex")).toBe("-1");
     expect(video).not.toMatch(/\bcontrols\b|\bsrc=|\bautoplay\b/i);
-    expect(attribute(video, "data-wide")).toBe("/projects/piloo/preview-wide.webm");
-    expect(attribute(video, "data-tall")).toBe("/projects/piloo/preview-tall.webm");
-    expect(attribute(video, "data-wide-poster")).toBe("/projects/piloo/preview-wide.jpg");
-    expect(attribute(video, "data-tall-poster")).toBe("/projects/piloo/preview-tall.jpg");
+    expect(attribute(video, "data-wide")).toMatch(VERSIONED("preview-wide.webm"));
+    expect(attribute(video, "data-tall")).toMatch(VERSIONED("preview-tall.webm"));
+    expect(attribute(video, "data-wide-poster")).toMatch(VERSIONED("preview-wide.jpg"));
+    expect(attribute(video, "data-tall-poster")).toMatch(VERSIONED("preview-tall.jpg"));
   });
 
   it("shows the nine other slots as empty cards with a number to draw", () => {
@@ -68,6 +72,7 @@ describe("Projects as the server renders it", () => {
       expect(inner).toContain("card-empty");
       expect(inner).toContain("Empty slot");
       expect(inner).toMatch(/aria-hidden="true">--</);
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `number` is a two-digit string this loop builds; no visitor input reaches the pattern.
       expect(inner).toMatch(new RegExp(`<canvas\\b[^>]*aria-hidden="true"[^>]*data-n="${number}"`));
     });
   });
@@ -89,6 +94,12 @@ describe("Projects as the server renders it", () => {
     expect(attribute(ticks[0], "aria-hidden")).toBe("true");
     expect([...ticks[1].matchAll(/<i\b([^>]*)>/g)]).toHaveLength(10);
     expect(attribute([...ticks[1].matchAll(/<i\b([^>]*)>/g)][0][1], "data-tick")).toBe("now");
+  });
+
+  it("gives the counter's Ink mute total the halo and its White current number none", () => {
+    // Small Ink mute text straight on the background carries `.text-halo` (DESIGN.md, Accessibility); the White number needs none.
+    const counter = /<p\b[^>]*data-counter[^>]*>(.*?)<\/p>/s.exec(markup)![1];
+    expect(counter).toMatch(/^<b data-count-current="true">01<\/b><span class="text-halo"> \/ <span data-count-total="true">10<\/span><\/span>$/);
   });
 
   it("has a scroller a keyboard can reach", () => {

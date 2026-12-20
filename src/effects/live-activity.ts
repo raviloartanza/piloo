@@ -6,7 +6,7 @@
 export const LIVE_ACTIVITY = "piloo:live-activity";
 
 export type LiveActivity = {
-  /** The line the island shows and the status line repeats: `FX on`, `Piloo v1.0.0`. */
+  /** The line the island shows and the status line repeats: `FX on`, `piloo.site`. */
   text: string;
   /** Whether the line carries the north-east arrow (a link that opens). */
   icon?: boolean;

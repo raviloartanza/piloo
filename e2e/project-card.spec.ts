@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import { REST_AT } from "../src/effects/project-preview.ts";
 import { expect, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // The filled project card (DESIGN.md, Effects, Ring Carousel 3D): its preview, Tilt Card, and the two
@@ -16,6 +17,9 @@ const settled = (page: Page) => expect(page.locator("[data-projects]")).toHaveAt
 /** The screen takes the tall recording at 560 px and narrower: the phone's. */
 const tall = (name: string) => name === "phone";
 const recordingName = (name: string) => (tall(name) ? "tall" : "wide");
+/** A recording's address as the page carries it: its file, then the version made from its bytes (`versionedPreview`). */
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `kind` and `extension` are literals this spec passes in; no visitor input reaches the pattern.
+const address = (kind: "wide" | "tall", extension: "webm" | "jpg") => new RegExp(`^/projects/piloo/preview-${kind}\\.${extension}\\?v=[0-9a-f]{8}$`);
 /** The size of each recording, as recorded. */
 const SIZE = { wide: [1024, 584], tall: [540, 776] } as const;
 
@@ -104,7 +108,7 @@ test.describe("the preview", () => {
     await expect(video(page)).not.toHaveAttribute("src", /.+/);
 
     await scrollGently(page, 0.2);
-    await expect(video(page)).toHaveAttribute("src", `/projects/piloo/preview-${kind}.webm`);
+    await expect(video(page)).toHaveAttribute("src", address(kind, "webm"));
     expect(requested).toContain(`/projects/piloo/preview-${kind}.webm`);
   });
 
@@ -120,7 +124,7 @@ test.describe("the preview", () => {
     await expect(element).toHaveJSProperty("playsInline", true);
     await expect(element).toHaveJSProperty("disablePictureInPicture", true);
     await expect(element).toHaveCSS("object-fit", "cover");
-    await expect(element).toHaveAttribute("poster", /preview-(wide|tall)\.jpg$/);
+    await expect(element).toHaveAttribute("poster", /^\/projects\/piloo\/preview-(wide|tall)\.jpg\?v=[0-9a-f]{8}$/);
 
     // Tab reaches the card's link and then leaves the card: the recording is no stop.
     await showRing(page);
@@ -138,7 +142,7 @@ test.describe("the preview", () => {
     await whenSettled(page);
     await showRing(page);
     await settled(page);
-    await expect(video(page)).toHaveAttribute("src", `/projects/piloo/preview-${kind}.webm`);
+    await expect(video(page)).toHaveAttribute("src", address(kind, "webm"));
     await expectPlaying(page);
     const [width, height] = SIZE[kind];
     expect(await video(page).evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([width, height]);
@@ -197,26 +201,31 @@ test.describe("the preview", () => {
     await whenSettled(page);
     await showRing(page);
     await settled(page);
-    await expect(video(page)).toHaveAttribute("src", /preview-wide\.webm$/);
+    await expect(video(page)).toHaveAttribute("src", address("wide", "webm"));
     await page.setViewportSize({ width: 560, height: 900 });
-    await expect(video(page)).toHaveAttribute("src", /preview-tall\.webm$/);
-    await expect(video(page)).toHaveAttribute("poster", /preview-tall\.jpg$/);
+    await expect(video(page)).toHaveAttribute("src", address("tall", "webm"));
+    await expect(video(page)).toHaveAttribute("poster", address("tall", "jpg"));
     await page.setViewportSize({ width: 561, height: 900 });
-    await expect(video(page)).toHaveAttribute("src", /preview-wide\.webm$/);
+    await expect(video(page)).toHaveAttribute("src", address("wide", "webm"));
   });
 
-  test("stops on its first frame when motion goes off, and plays again when it is back", async ({ page }) => {
+  test("stops on the application at rest when motion goes off, and plays again when it is back", async ({ page }) => {
     await page.goto("/");
     await whenSettled(page);
     await showRing(page);
     await settled(page);
     await expectPlaying(page);
 
+    // The recording opens on the empty background: the frame it stops on is the poster's, at `REST_AT`, never frame 0.
+    const stopped = async () => {
+      const { playing, time } = await playback(page);
+      return !playing && Math.abs(time - REST_AT) < 0.05;
+    };
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
-    await expect.poll(async () => await playback(page)).toEqual({ playing: false, time: 0 });
+    await expect.poll(stopped).toBe(true);
     await page.waitForTimeout(500);
-    expect(await playback(page)).toEqual({ playing: false, time: 0 });
+    expect(await stopped()).toBe(true);
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
@@ -240,7 +249,7 @@ test.describe("the preview", () => {
       expect(requested.filter((path) => path.endsWith(".webm"))).toEqual([]);
       await expect(video(page)).not.toHaveAttribute("src", /.+/);
       expect((await playback(page)).playing).toBe(false);
-      // The poster is the first frame, in the card's body.
+      // The poster is the application at rest, in the card's body.
       const poster = page.locator(".card-preview img");
       await expect(poster).toBeVisible();
       expect(await poster.evaluate((image: HTMLImageElement) => image.currentSrc)).toContain(`preview-${kind}.jpg`);
@@ -437,7 +446,7 @@ test.describe("live activities", () => {
     await settled(page);
   });
 
-  test("raises `Piloo v1.0.0` when the Piloo card comes to the front, and says nothing when another card does", async ({ page }) => {
+  test("raises the host `piloo.site` when the Piloo card comes to the front, and says nothing when another card does", async ({ page }) => {
     const raised = await recordActivities(page);
     // Nothing is raised by the first placement, and none by a card that holds no project.
     await stage(page).focus();
@@ -449,7 +458,7 @@ test.describe("live activities", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(counter(page)).toHaveText("01 / 10");
     await rest(page);
-    expect(await raised()).toEqual([{ text: "Piloo v1.0.0" }]);
+    expect(await raised()).toEqual([{ text: "piloo.site" }]);
 
     // It is raised each time the card comes back to the front, whichever way.
     await page.keyboard.press("End");
@@ -458,7 +467,7 @@ test.describe("live activities", () => {
     await page.keyboard.press("ArrowRight");
     await expect(counter(page)).toHaveText("01 / 10");
     await rest(page);
-    expect(await raised()).toEqual([{ text: "Piloo v1.0.0" }, { text: "Piloo v1.0.0" }]);
+    expect(await raised()).toEqual([{ text: "piloo.site" }, { text: "piloo.site" }]);
   });
 
   test("raises `Opening piloo.site` with the north-east arrow when the card's link is opened, and not when a side card is pressed", async ({ page, context }, testInfo) => {
@@ -477,13 +486,13 @@ test.describe("live activities", () => {
     await expect(counter(page)).toHaveText("01 / 10");
     await rest(page);
     expect(opened()).toBe(0);
-    expect(await raised()).toEqual([{ text: "Piloo v1.0.0" }]);
+    expect(await raised()).toEqual([{ text: "piloo.site" }]);
 
     // The link of the front card opens, and says so once.
     const [tab] = await Promise.all([context.waitForEvent("page"), link(page).click()]);
     await tab.waitForLoadState();
     expect(tab.url()).toBe("https://piloo.site/");
-    expect(await raised()).toEqual([{ text: "Piloo v1.0.0" }, { text: "Opening piloo.site", icon: true }]);
+    expect(await raised()).toEqual([{ text: "piloo.site" }, { text: "Opening piloo.site", icon: true }]);
 
     // On a laptop the island shows it, with the arrow, in its polite status line as well.
     await expect(page.locator("header [data-status]")).toHaveText("Opening piloo.site");

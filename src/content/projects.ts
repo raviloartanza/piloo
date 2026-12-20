@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -9,7 +10,7 @@ const FOLDER = "content/projects";
 /** The ring's slots (`DESIGN.md`, Effects, Ring Carousel 3D): a project's `order` is its slot, 1 to 10. */
 export const SLOTS = 10;
 
-/** One recording of the application's first view and the picture its card shows before it plays. */
+/** One recording of what the application shows when it opens, and the picture its card shows before it plays: the application at rest. */
 export type Recording = { video: string; poster: string };
 
 export type Project = {
@@ -103,6 +104,31 @@ export function parseProject(data: unknown, file: string): Project {
   }
 
   return { slug, name, version, url, host: address!.host, preview: { wide, tall }, order: order as number };
+}
+
+/**
+ * The preview's four addresses as the page carries them: each file's address with a version made of
+ * the first 8 hex digits of the SHA-256 of its bytes (`/projects/piloo/preview-wide.webm?v=3f2a9c1e`).
+ * A recording filmed again keeps its file name, so without the version a browser, or a cache between
+ * it and the server, would keep showing the old one; with it the address changes exactly when the
+ * bytes do, and stays the same while they do not. `publicDir` is the repository's `public/` unless
+ * one is given. It runs at build time only, as `readProjects` does.
+ */
+export function versionedPreview(
+  preview: Project["preview"],
+  publicDir = join(/*turbopackIgnore: true*/ process.cwd(), "public"),
+): Project["preview"] {
+  const versioned = (address: string) => {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(/*turbopackIgnore: true*/ publicDir, address));
+    } catch (error) {
+      throw new Error(`${address}: the file cannot be read (${(error as Error).message})`);
+    }
+    return `${address}?v=${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}`;
+  };
+  const recording = ({ video, poster }: Recording): Recording => ({ video: versioned(video), poster: versioned(poster) });
+  return { wide: recording(preview.wide), tall: recording(preview.tall) };
 }
 
 /** Checks every file and the set: at most ten projects, each in a slot of its own. Returns them in slot order. */

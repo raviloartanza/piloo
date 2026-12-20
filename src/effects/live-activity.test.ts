@@ -9,12 +9,12 @@ describe("a live activity as a DOM event on the root", () => {
 
     raiseLiveActivity({ text: "FX on" }, root);
     raiseLiveActivity({ text: "Opening piloo.site", icon: true }, root);
-    raiseLiveActivity({ text: "Piloo v1.0.0" }, root);
+    raiseLiveActivity({ text: "piloo.site" }, root);
 
     expect(heard.mock.calls.map(([activity]) => activity)).toEqual([
       { text: "FX on", icon: false },
       { text: "Opening piloo.site", icon: true },
-      { text: "Piloo v1.0.0", icon: false },
+      { text: "piloo.site", icon: false },
     ]);
   });
 
@@ -33,11 +33,11 @@ describe("a live activity as a DOM event on the root", () => {
     const root = new EventTarget();
     const heard: string[] = [];
     onLiveActivity(root, ({ text }) => heard.push(text));
-    const ring = () => raiseLiveActivity({ text: "Piloo v1.0.0" }, root);
+    const ring = () => raiseLiveActivity({ text: "piloo.site" }, root);
     const fxSwitch = () => raiseLiveActivity({ text: "FX off" }, root);
     ring();
     fxSwitch();
-    expect(heard).toEqual(["Piloo v1.0.0", "FX off"]);
+    expect(heard).toEqual(["piloo.site", "FX off"]);
   });
 
   it("ignores an event with no line of text, and trims the one it shows", () => {

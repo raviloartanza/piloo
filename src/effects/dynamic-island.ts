@@ -12,20 +12,25 @@ import {
   HOVER_IN,
   HOVER_OUT,
   islandBox,
+  isFull,
   LIVE_DURATION,
-  LIVE_EXTRA,
-  LIVE_HEIGHT,
   LIVE_WAIT,
   looks,
   MAX_FRAME,
   MINI_HEIGHT,
+  navShift,
+  NOT_OPEN,
   settle,
+  stateOf,
   stepEase,
   stepSpring,
+  targetsOf,
   TOP,
   TOP_TOUCH,
-  TOUCH_HEIGHT,
+  waitsToShow,
   WIDTH_SPRING,
+  type Interaction,
+  type Layout,
   type Look,
   type Spring,
 } from "./island-springs";
@@ -35,15 +40,17 @@ import { gsap, motionOn, onFailure, registerSetup } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
 import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble, showScrambleText } from "./text-scramble";
 
-// Dynamic Island (TOOLKIT.md): the header, one floating box at the top centre. On a laptop it rests
-// as the mini island and opens into the full header on hover or keyboard focus; on a tablet and a
-// phone it is always full. Its size is not a tween: springs hold it (the opening, a live activity,
-// and the entrance, each with a width and a height, the height a little bouncier), and every
-// width, height, position, and opacity is a function of them (`island-springs.ts`), so a reversal
-// in the middle of a morph continues with its velocity. It arrives once per load out of a droplet
-// (`island-drop.ts`), a soft dither field lives behind its contents (`island-field.ts`), and a live
-// activity reshapes it for a moment (`live-activity.ts`). The markup is the full header, so a page
-// without script is complete.
+// Dynamic Island (TOOLKIT.md): the header, one floating box at the top centre. In every window it
+// rests as the mini island and opens into the full header: on hover or keyboard focus where the
+// window is 768 px wide at least and has a fine pointer that can hover (a laptop's), on a tap or
+// keyboard focus in any other (a phone's, a tablet's, any touch screen's). Its
+// size is not a tween: springs hold it (the opening and the entrance, each with a width and a height,
+// the height a little bouncier, and a live activity, which has a width only), and every width,
+// height, position, and opacity is a function of them (`island-springs.ts`), so a reversal in the middle of a morph continues with
+// its velocity. It arrives once per load out of a droplet (`island-drop.ts`), a soft dither field
+// lives behind its contents (`island-field.ts`), and a live activity reshapes it for a moment, on
+// every window (`live-activity.ts`). The markup is the full header, so a page without script is
+// complete.
 
 /** Seconds, as in `DESIGN.md` (Effects): the digits of the section's number roll in this time. */
 export const DIGIT_ROLL = 0.3;
@@ -52,13 +59,28 @@ const DIGIT_ROLL_EASE = "power3.out";
 const DIGIT_TRAVEL = 16;
 /** The mini island's room, in pixels, round its text: logo, gaps, and the island's right padding. */
 const MINI_ROOM = 60 + 8 + 18 + 16;
-/** The brand's distance from the island's inside left edge, in pixels, on a laptop. */
-const BRAND_LEFT = 14;
+/** The logo's distance from the island's inside left edge, in pixels, in every window. */
+const LOGO_LEFT = 14;
+/**
+ * Where the groups of the full island stand, in pixels from the inside's edges (`island.css`): the
+ * brand's box starts `brandLeft` from the left (a touch layout's box holds its own padding), the clock
+ * rests `clockRight` from the right and the FX switch `toolsRight`.
+ */
+const EDGES = {
+  laptop: { brandLeft: 14, clockRight: 14, toolsRight: 8 },
+  touch: { brandLeft: 0, clockRight: 14, toolsRight: 4 },
+} as const;
+/** The room between the clock and the FX switch once the clock has moved left of it. */
+const CLOCK_SPACE = 14;
 /** The scroll-progress line grows in whole cells of this many pixels, inset 8 px each side (`scaleX`). */
 const PROGRESS_CELL = 4;
 const PROGRESS_INSET = 16;
-/** The island on a laptop: 1024 px and wider with a fine pointer; otherwise it is a touch layout. */
-const TOUCH = "(max-width: 1023.98px), (pointer: coarse)";
+/** The island opens by a hover in a window 768 px wide at least that has a pointer which is fine and can hover; in any other it opens by a tap. */
+const HOVER = "(min-width: 768px) and (hover: hover) and (pointer: fine)";
+/** The laptop's layout is 1024 px and wider with no coarse pointer; any other window has the touch layout. */
+const LAPTOP = "(min-width: 1024px) and (not (pointer: coarse))";
+/** The full island has room for the clock from 900 px. */
+const CLOCK = "(min-width: 900px)";
 const FINE = "(hover: hover) and (pointer: fine)";
 /** The thin band near the middle of the viewport in which a section counts as in view. */
 const BAND = "-45% 0px -50% 0px";
@@ -84,6 +106,7 @@ export type Position = { id: string; number: string; title: string };
  */
 export function setupDynamicIsland(host: HTMLElement, positions: readonly Position[], dropCanvas: HTMLCanvasElement) {
   const part = <T extends HTMLElement>(name: string) => host.querySelector<T>(`[data-${name}]`)!;
+  const opener = part<HTMLButtonElement>("open");
   const brand = part("brand");
   const wordmark = part("wordmark");
   const mini = part("mini");
@@ -97,13 +120,13 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const liveText = part("live-text");
   const digits = [...host.querySelectorAll<HTMLElement>("[data-digit]")];
 
-  const touchQuery = matchMedia(TOUCH);
-  const fineQuery = matchMedia(FINE);
+  const queries = [matchMedia(HOVER), matchMedia(LAPTOP), matchMedia(CLOCK)] as const;
+  const [hoverQuery, laptopQuery, clockQuery] = queries;
+  const layoutNow = (): Layout => ({ laptop: laptopQuery.matches, keepsClock: clockQuery.matches });
   const springs = {
     width: createSpring(WIDTH_SPRING),
     height: createSpring(HEIGHT_SPRING),
     live: createSpring(WIDTH_SPRING),
-    liveHeight: createSpring(HEIGHT_SPRING),
     entrance: createSpring(ENTRANCE_SPRING),
     entranceHeight: createSpring(ENTRANCE_SPRING),
   };
@@ -114,20 +137,22 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const drop = createDrop(dropCanvas);
 
   // What the page and the visitor say now.
-  let touch = touchQuery.matches;
+  let layout = layoutNow();
+  let tap = !hoverQuery.matches;
   let dpr = window.devicePixelRatio || 1;
   let miniWidth = 258;
-  let touchWidth = 360;
+  let fullWidth = FULL_WIDTH;
   let liveWidth = 300;
   let shift = 64;
-  let hovered = false;
-  let focused = false;
+  // What opens the island: a hovering pointer, the keyboard's focus, a tap on the mini island (until a
+  // choice, a tap outside, or Escape).
+  const interaction: Interaction = { ...NOT_OPEN };
   let liveOn = false;
   // The entrance plays once per load: `entering` from its start to the island taking over, `entered` after.
   let entering = false;
   let entered = false;
   let seedTween: gsap.core.Tween | undefined;
-  // An activity that arrived while a laptop's island was open waits to be shown once it has shut.
+  // An activity that arrived while the island was open waits to be shown once it has shut.
   let pending: (Required<LiveActivity> & { at: number }) | null = null;
   let section = 0;
   let scrolled = 0;
@@ -140,43 +165,55 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
 
   const nameChars = Math.max(...positions.map(({ title }) => title.length));
   const highlight = setupSlidingHighlight(stage);
-  const hover = fineQuery.matches ? setupHoverScramble(host, () => context) : () => {};
+  const hover = matchMedia(FINE).matches ? setupHoverScramble(host, () => context) : () => {};
 
   // ---- geometry: the widths that depend on text are measured, never guessed (fonts, scaling)
   function measure() {
     dpr = window.devicePixelRatio || 1;
-    // The layout changes kind (a laptop window made narrow, a tablet made wide) at the resize, which
-    // comes before the media query's own event: it is handled here, once, so the island is never
-    // left in one kind's state with the other kind's size.
-    const kindChanged = touch !== touchQuery.matches;
-    touch = touchQuery.matches;
-    if (kindChanged) {
-      hovered = focused = false;
+    // The layout changes (a laptop window made narrow, a tablet made wide) at the resize, which comes
+    // before the media query's own event: it is handled here, once, so the island is never left in
+    // one layout's state with the other layout's size.
+    const now = layoutNow();
+    const opensByTap = !hoverQuery.matches;
+    const changed = layout.laptop !== now.laptop || tap !== opensByTap;
+    layout = now;
+    tap = opensByTap;
+    if (changed) {
+      Object.assign(interaction, NOT_OPEN);
+      retarget();
       all.forEach(settle);
     }
     // The corner steps, the border, and the shadow are whole device pixels at every display scaling.
-    host.style.setProperty("--u", `${onGrid(2, dpr)}px`);
+    const u = onGrid(2, dpr);
+    host.style.setProperty("--u", `${u}px`);
     host.style.setProperty("--sh", `${onGrid(3, dpr)}px`);
     const cell = digits[0].getBoundingClientRect().width || 8;
     name.style.width = `${Math.ceil(nameChars * cell)}px`;
-    if (touch) {
-      touchWidth = evenLength(Math.floor(Math.min(document.documentElement.clientWidth - 16, 640)), dpr);
-      springs.width.x = springs.width.target = 1;
-      springs.height.x = springs.height.target = 1;
-    } else {
-      const clockWidth = Math.ceil(clock.getBoundingClientRect().width);
-      const toolsWidth = Math.ceil(tools.getBoundingClientRect().width);
-      miniWidth = evenLength(Math.ceil(MINI_ROOM + (nameChars + digits.length) * cell + clockWidth), dpr);
-      shift = toolsWidth + 8;
+    fullWidth = layout.laptop ? FULL_WIDTH : evenLength(Math.floor(Math.min(document.documentElement.clientWidth - 16, FULL_WIDTH)), dpr);
+    const clockBox = clock.getBoundingClientRect();
+    const toolsWidth = Math.ceil(tools.getBoundingClientRect().width);
+    // The mini island is as wide as its text (never wider than the window lets it be).
+    miniWidth = Math.min(evenLength(Math.ceil(MINI_ROOM + (nameChars + digits.length) * cell + Math.ceil(clockBox.width)), dpr), fullWidth);
+    const edges = layout.laptop ? EDGES.laptop : EDGES.touch;
+    shift = edges.toolsRight + toolsWidth + CLOCK_SPACE - edges.clockRight;
+    // The navigation is centred in the free space between the left group (the logo and the wordmark)
+    // and the right group (the clock and the switch, or the switch alone where the full island has no
+    // clock), not in the island.
+    const inside = fullWidth - 2 * u;
+    const left = edges.brandLeft + brand.getBoundingClientRect().width;
+    const right = inside - (layout.keepsClock ? edges.clockRight + shift + clockBox.width : edges.toolsRight + tools.getBoundingClientRect().width);
+    const navX = onGrid(navShift(left, right, inside), dpr);
+    if (`${navX}px` !== host.style.getPropertyValue("--nx")) {
+      host.style.setProperty("--nx", `${navX}px`);
+      highlight.sync();
     }
-    // The live line's width is measured from its text, and the field covers the full island and, on touch, the live line under it.
+    // The live line's width is measured from its text, and the field covers the full island.
     showLine(liveText.textContent ?? "", liveLine.hasAttribute("data-icon"));
-    field.resize(touch ? touchWidth : FULL_WIDTH, touch ? TOUCH_HEIGHT + LIVE_EXTRA : FULL_HEIGHT, dpr);
+    field.resize(fullWidth, FULL_HEIGHT, dpr);
     key = "";
-    host.dataset.state = stateName();
+    host.dataset.state = stateOf(liveOn, interaction);
     host.dataset.ready = "";
     paint();
-    if (kindChanged) retarget();
     if (entered && motionOn()) field.drawNow(box.width, box.height);
   }
 
@@ -202,12 +239,17 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
         width: size(springs.width),
         height: size(springs.height),
         live: size(springs.live),
-        liveHeight: size(springs.liveHeight),
         entrance: size(springs.entrance),
         entranceHeight: size(springs.entranceHeight),
       },
-      // With motion off a live activity shows its text in the mini island's own size.
-      { touch, miniWidth, touchWidth, liveWidth: motion ? liveWidth : miniWidth, liveHeight: motion ? LIVE_HEIGHT : MINI_HEIGHT, dpr },
+      // With motion off a live activity shows its text in the width the island rests at.
+      {
+        laptop: layout.laptop,
+        miniWidth,
+        fullWidth,
+        liveWidth: motion ? liveWidth : miniWidth,
+        dpr,
+      },
     );
     const next = `${box.width}|${box.height}|${box.top}`;
     if (next !== key) {
@@ -216,13 +258,11 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
       host.style.height = `${box.height}px`;
       host.style.top = `${box.top}px`;
       host.style.setProperty("--hc", `${box.height - 2 * onGrid(2, dpr)}px`);
-      if (!touch) {
-        // The logo's corner on a whole device pixel at every display scaling, as its rows are.
-        const corner = (document.documentElement.clientWidth - box.width) / 2 + onGrid(2, dpr) + BRAND_LEFT;
-        host.style.setProperty("--bx", `${(onGrid(corner, dpr) - corner).toFixed(3)}px`);
-      }
+      // The logo's corner on a whole device pixel at every display scaling, as its rows are.
+      const corner = (document.documentElement.clientWidth - box.width) / 2 + onGrid(2, dpr) + LOGO_LEFT;
+      host.style.setProperty("--bx", `${(onGrid(corner, dpr) - corner).toFixed(3)}px`);
     }
-    const look = looks({ width: springs.width.x, live: springs.live.x, entrance: springs.entrance.x }, touch, shift);
+    const look = looks({ width: springs.width.x, live: springs.live.x, entrance: springs.entrance.x }, layout.keepsClock, shift);
     put(brand, look.brand);
     put(wordmark, look.wordmark);
     put(mini, look.mini);
@@ -284,7 +324,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   }
 
   // ---- the entrance: a droplet, then the swell. Once per load, at the signal of the page opening.
-  const restTop = () => (touch ? TOP_TOUCH : TOP);
+  const restTop = () => (layout.laptop ? TOP : TOP_TOUCH);
   /** The island takes over, White, out of the seed cell the droplet squared up into, and its fill turns Black. */
   function arrive() {
     entering = false;
@@ -295,7 +335,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     field.drawNow(box.width, box.height);
     syncField();
     // A pointer that rested where the island appears sent no event.
-    if (fine() && host.matches(":hover")) beginHover();
+    if (!tap && host.matches(":hover")) beginHover();
     const turn = () => {
       seedTween = gsap.to(host, {
         "--seed": 0,
@@ -315,7 +355,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     entering = true;
     host.style.setProperty("--seed", "1");
     markMoving();
-    const centre = restTop() + (touch ? TOUCH_HEIGHT : MINI_HEIGHT) / 2;
+    const centre = restTop() + MINI_HEIGHT / 2;
     drop.play({ groundY: centre + GROUND_BELOW, centerY: centre, onSwell: arrive });
   }
   /** The island at its final size at once: no droplet, and an entrance cut short is over. */
@@ -337,53 +377,52 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     syncField();
   }
 
-  // ---- the targets
-  const full = () => touch || hovered || focused;
-  // A live activity takes the place of the mini island on a laptop; on touch it adds a line under the full one.
-  const stateName = () => (full() ? "full" : liveOn ? "live" : "mini");
+  // ---- the targets (`island-springs.ts` says what each state is)
+  const full = () => isFull(interaction);
   function retarget() {
-    const open = full() ? 1 : 0;
-    const live = liveOn && (touch || !open) ? 1 : 0;
+    const { open, live } = targetsOf(liveOn, interaction);
     springs.width.target = springs.height.target = open;
-    springs.live.target = springs.liveHeight.target = live;
+    springs.live.target = live;
     springs.entrance.target = springs.entranceHeight.target = entered ? 1 : 0;
-    host.dataset.state = stateName();
+    host.dataset.state = stateOf(liveOn, interaction);
+    opener.setAttribute("aria-expanded", String(full()));
     start();
   }
 
   // ---- hover intent and focus
   const timers = { open: 0, shut: 0, focusShut: 0, live: 0, release: 0 };
-  const fine = () => fineQuery.matches && !touch;
   const beginHover = () => {
     clearTimeout(timers.shut);
     timers.shut = 0;
-    if (hovered || timers.open) return;
+    if (interaction.hovered || timers.open) return;
     timers.open = window.setTimeout(() => {
       timers.open = 0;
-      hovered = true;
+      interaction.hovered = true;
       retarget();
     }, HOVER_IN * 1000);
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (fine() && event.pointerType !== "touch") beginHover();
+    if (!tap && event.pointerType !== "touch") beginHover();
   };
   const onPointerLeave = () => {
     clearTimeout(timers.open);
     timers.open = 0;
-    if (!hovered || timers.shut) return;
+    if (!interaction.hovered || timers.shut) return;
     timers.shut = window.setTimeout(() => {
       timers.shut = 0;
-      hovered = false;
+      interaction.hovered = false;
       retarget();
       releasePending();
     }, HOVER_OUT * 1000);
   };
+  // Set while a script moves the focus itself, which opens nothing.
+  let moving = false;
   const focusIn = (target: Element) => {
-    if (!fine() || !target.matches(":focus-visible")) return;
+    if (moving || !target.matches(":focus-visible")) return;
     clearTimeout(timers.focusShut);
     timers.focusShut = 0;
-    if (!focused) {
-      focused = true;
+    if (!interaction.focused) {
+      interaction.focused = true;
       retarget();
     }
   };
@@ -393,18 +432,66 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     clearTimeout(timers.focusShut);
     timers.focusShut = window.setTimeout(() => {
       timers.focusShut = 0;
-      focused = false;
+      interaction.focused = false;
       retarget();
       releasePending();
     }, HOVER_OUT * 1000);
   };
+
+  // ---- a tap: where the island opens by one, the mini island is one control that opens it, and it
+  // shuts at a choice, a tap outside, Escape, or a tap on the FX switch. Each is a plain event on the
+  // host or the page.
+  /** Shuts the island at once, whatever opened it, and shows an activity that waited. */
+  function shut() {
+    clearTimeout(timers.open);
+    clearTimeout(timers.shut);
+    clearTimeout(timers.focusShut);
+    timers.open = timers.shut = timers.focusShut = 0;
+    if (!full()) return;
+    Object.assign(interaction, NOT_OPEN);
+    retarget();
+    releasePending();
+  }
+  const onClick = (event: MouseEvent) => {
+    if (!tap) return;
+    const target = event.target as Element;
+    if (target.closest("[data-open]")) {
+      if (full()) shut();
+      else {
+        interaction.opened = true;
+        retarget();
+      }
+    } else if (target.closest("a, .fx-switch")) {
+      // A section or the top chosen, or the FX switch pressed: the island shuts, and the switch's own
+      // activity (`FX on`, `FX off`) is then shown at once.
+      shut();
+    }
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (tap && interaction.opened && !host.contains(event.target as Node)) shut();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !tap || !full()) return;
+    const inside = host.contains(document.activeElement);
+    shut();
+    // Focus that was inside stays on the island's one control, which opens nothing as it receives it.
+    if (inside) {
+      moving = true;
+      opener.focus({ preventScroll: true });
+      moving = false;
+    }
+  };
+  host.addEventListener("click", onClick);
+  document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("keydown", onKeyDown);
+
   host.addEventListener("pointerenter", onPointerEnter);
   host.addEventListener("pointerleave", onPointerLeave);
   host.addEventListener("focusin", onFocusIn);
   host.addEventListener("focusout", onFocusOut);
   // A pointer already resting on the island, or focus already inside it, when the script arrives
   // sends no event of its own.
-  if (fine() && host.matches(":hover")) beginHover();
+  if (!tap && host.matches(":hover")) beginHover();
   if (host.contains(document.activeElement)) focusIn(document.activeElement!);
 
   // ---- the section in view: the number's digits roll, the name scrambles, a status line says it
@@ -482,8 +569,8 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     // Before the island has arrived there is nothing to reshape: the status line has said it.
     if (!entered) return;
     if (!queued) field.ripple();
-    // On a laptop an activity waits while the island is open, and shows once it has shut. On touch it shows at once.
-    if (!touch && (hovered || focused)) {
+    // An activity waits while the island is open, and shows once it has shut.
+    if (waitsToShow(interaction)) {
       pending = { text, icon, at: performance.now() };
       return;
     }
@@ -502,12 +589,12 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   /** Called once the island has shut: shows the activity that waited, unless it waited more than 8 s. */
   function releasePending() {
     const waiting = pending;
-    if (!waiting || hovered || focused) return;
+    if (!waiting || full()) return;
     pending = null;
     if (performance.now() - waiting.at >= LIVE_WAIT * 1000) return;
     clearTimeout(timers.release);
     timers.release = window.setTimeout(() => {
-      if (!hovered && !focused) activity(waiting, true);
+      if (!full()) activity(waiting, true);
     }, RELEASE_DELAY * 1000);
   }
   const stopLiveActivities = onLiveActivity(document.documentElement, activity);
@@ -528,7 +615,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const fieldState: FieldFrame = { morphing: false, pointer: null, width: 0, height: 0 };
   /** The pointer from the island's centre when it is a mouse near enough to lean the field. */
   function nearPointer(): Pointer | null {
-    if (touch || !fineQuery.matches || !pointer.inside || pointer.type !== "mouse") return null;
+    if (tap || !pointer.inside || pointer.type !== "mouse") return null;
     lean.x = pointer.x - document.documentElement.clientWidth / 2;
     lean.y = pointer.y - (box.top + box.height / 2);
     return Math.abs(lean.x) < box.width / 2 + LEAN_REACH.x && Math.abs(lean.y) < box.height / 2 + LEAN_REACH.y ? lean : null;
@@ -581,7 +668,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   addEventListener("resize", measure);
   const stopWatchingDpr = watchDevicePixelRatio(measure);
   // The media query can change with no resize (a pointer that turns coarse): measure sees the change.
-  touchQuery.addEventListener("change", measure);
+  queries.forEach((query) => query.addEventListener("change", measure));
 
   // The motion engine's context: a change of the FX switch or of the preference reverts the digit
   // rolls and runs this again, and with motion off the island is at its final size at once.
@@ -630,6 +717,9 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     clearTimeout(timers.focusShut);
     clearTimeout(timers.live);
     clearTimeout(timers.release);
+    host.removeEventListener("click", onClick);
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    document.removeEventListener("keydown", onKeyDown);
     host.removeEventListener("pointerenter", onPointerEnter);
     host.removeEventListener("pointerleave", onPointerLeave);
     host.removeEventListener("focusin", onFocusIn);
@@ -638,10 +728,11 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     removeEventListener("resize", measure);
     document.removeEventListener("visibilitychange", onVisible);
     document.fonts.removeEventListener("loadingdone", measure);
-    touchQuery.removeEventListener("change", measure);
+    queries.forEach((query) => query.removeEventListener("change", measure));
     stopWatchingDpr();
     for (const attribute of ["data-ready", "data-state", "data-moving", "data-in", "data-activity", "style"]) host.removeAttribute(attribute);
     for (const element of [brand, wordmark, mini, clock, stage, tools, liveLine]) element.removeAttribute("style");
+    opener.setAttribute("aria-expanded", "false");
     progress.removeAttribute("style");
   };
 }

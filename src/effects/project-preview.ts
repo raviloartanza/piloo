@@ -1,7 +1,10 @@
 // The preview of a filled project card (`DESIGN.md`, Effects, Ring Carousel 3D; GLOSSARY.md): the
-// looping screen recording of the application's first view, in the browser's own `<video>` (muted,
-// looping, inline, no controls, no canvas). The card's poster, a picture in the markup, is the first
-// frame, so the card is never empty and nothing shifts when the recording arrives.
+// looping screen recording of what the application shows when it opens, in the browser's own
+// `<video>` (muted, looping, inline, no controls, no canvas). The recording opens on the empty
+// background, so no still of the card is its first frame: the card's poster, a picture in the
+// markup, is the frame at `REST_AT`, where the application has opened and rests, so the card is
+// never empty, shows the application whenever it does not move, and nothing shifts when the
+// recording arrives.
 //
 //  - The recording is fetched late: its source is set only once Projects is within one screen of the
 //    viewport and the visitor has scrolled, pressed a key, or touched (Projects starts under a screen
@@ -10,7 +13,20 @@
 //  - It plays only while the card is drawn (the ring does not hold it back) and in the viewport (80 px
 //    early), the tab is visible, and motion is on; otherwise it pauses. A card that is not at the
 //    front, or is being dragged past, keeps playing.
-//  - With motion off it is never fetched and never plays: the poster is the first frame.
+//  - It starts on the poster's frame, `REST_AT`, so the card does not jump when it begins to play.
+//  - With motion off it is never fetched and never plays: the poster is its frame, and a recording
+//    that played before the switch goes back to it.
+
+/**
+ * The second of every recording at which the application rests, after its opening and before the loop
+ * dissolves into the empty background it starts on. The poster is cut from this frame, a recording starts
+ * playing here, and a card that stops with motion off stops here. `scripts/record-preview.ts` films
+ * the application so that it rests at this second.
+ */
+export const REST_AT = 3.2;
+
+/** The recording is on its still frame, to a frame's rounding. */
+const atRest = (video: HTMLVideoElement) => Math.abs(video.currentTime - REST_AT) < 0.05;
 
 /** Two recordings, picked by the screen's width: the tall one is the phone's. */
 export const TALL_QUERY = "(max-width: 560px)";
@@ -70,7 +86,7 @@ const recordingsOf = (video: HTMLVideoElement): Recordings => ({
  * Sets the preview up on its server-rendered `<video>`, which holds both recordings and posters in
  * `data-wide`, `data-wide-poster`, `data-tall`, and `data-tall-poster`. `near` is the element whose
  * distance from the viewport decides when the recording is fetched. With `motion` false the video is
- * left on its first frame. Returns the preview and its cleanup.
+ * left on its still frame. Returns the preview and its cleanup.
  */
 export function setupProjectPreview(video: HTMLVideoElement, { motion, near }: { motion: boolean; near: Element }): Preview {
   const recordings = recordingsOf(video);
@@ -80,9 +96,9 @@ export function setupProjectPreview(video: HTMLVideoElement, { motion, near }: {
   video.poster = chooseRecording(tall.matches, recordings).poster;
 
   if (!motion) {
-    // A recording that played before the switch goes back to its first frame.
+    // A recording that played before the switch goes back to the application at rest.
     video.pause();
-    if (video.currentTime > 0) video.currentTime = 0;
+    if (video.getAttribute("src") && !atRest(video)) video.currentTime = REST_AT;
     return { hold() {}, cleanup() {} };
   }
 
@@ -92,7 +108,7 @@ export function setupProjectPreview(video: HTMLVideoElement, { motion, near }: {
   const apply = () => {
     const play = shouldPlay({ motion, visible: state.visible, held: state.held, ready: ready(), tab: !document.hidden });
     if (play && video.paused) {
-      // The browser may refuse to play (a data saver, a policy): the card keeps its first frame.
+      // The browser may refuse to play (a data saver, a policy): the card keeps the frame at rest, where it began.
       video.play().catch(() => {});
     } else if (!play && !video.paused) video.pause();
   };
@@ -109,6 +125,14 @@ export function setupProjectPreview(video: HTMLVideoElement, { motion, near }: {
     video.preload = "auto";
     video.src = recording.video;
     video.load();
+    // The recording opens on the empty background, and the poster shows the application at rest: it starts where the
+    // poster is. A browser that has not kept the time it was given before the length was known gets it once it is.
+    video.currentTime = REST_AT;
+    const begun = () => {
+      video.removeEventListener("loadedmetadata", begun);
+      if (!atRest(video)) video.currentTime = REST_AT;
+    };
+    video.addEventListener("loadedmetadata", begun);
   };
 
   const watchPlay = new IntersectionObserver(
