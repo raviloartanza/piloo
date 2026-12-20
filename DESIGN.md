@@ -18,7 +18,7 @@ Piloo, read as it is spelled: the PO's own nickname, so the portfolio carries th
 
 ### Logo
 
-- `piloo_black.svg` on light backgrounds, `piloo_white.svg` on dark backgrounds, from the workspace's `logos/` folder.
+- The application ships `piloo_white.svg`, on dark backgrounds, copied from the workspace's `logos/` folder; `piloo_black.svg` stays in `logos/` and is not copied into the application, which has no light background.
 - Icon background: Black (`#120E0C`), with `piloo_white.svg` on it. The icons keep the logo's cells on whole pixels: the favicon sets the logo at 3/4 of its width, centred (12 px at 16 px, in cells of 3 px), since a larger logo would be cut by the rounded corners; the iOS icon at 2/3 of its width (a margin of one sixth); the link preview image as a centred 360 px square.
 - Beside the logo (the full island, the footer), the name is set as the wordmark PILOO in Antonio 700, uppercase, in the same White, its cap height 62.5% of the logo's height (10 px beside the 16 px logo of the island, 25 px beside the 40 px logo of the footer). The loader shows the logo alone, with no wordmark.
 - The loader builds the logo from the copy of `piloo_white.svg` in the application's assets: sixteen cells of 400 units on a 1600 × 1600 canvas, drawn as nine pieces (seven whole cells and two chamfer wedges). The shapes and the colour are never changed.
@@ -85,7 +85,7 @@ The loader's accent is Red (ripples, smart guides, the pen); its editor chrome (
 | Labels, nav, numbers | Departure Mono | 11 to 15 px | 400 | 1 to 1.5 | Uppercase, letter-spacing 0.08 to 0.14 em. The section number in its Red badge is 15 px, letter-spacing 0.04 em, padding 5 px 9 px 4 px, inside a paragraph 25 px tall. The island's labels are 13 px in the open island on the laptop layout (1024 px and wider, no coarse pointer), 12 px in the mini island, in a live activity, and in the open island on the touch layout, and 11 px under 560 px. Also the loader's editor chips (12 px, 10 px under 560 px, letter-spacing 0.1 em) and its size labels (9 px, 8 px under 560 px), drawn on the canvas on whole device pixels |
 | Wordmark | Antonio | Cap height 62.5% of the logo (10 px in the island, 25 px in the footer) | 700 | 1 | Uppercase, letter-spacing 0.08 em; only beside the logo |
 
-Fonts are self-hosted WOFF2 files, Latin subset: Pixelify Sans 400 and 700, Departure Mono 400, JetBrains Mono 400, 500, and 700, Antonio 700.
+Fonts are self-hosted WOFF2 files, Latin subset: Pixelify Sans 700, Departure Mono 400, JetBrains Mono 400, 500, and 700, Antonio 700.
 
 ## Layout and Spacing
 

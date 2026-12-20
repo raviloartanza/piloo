@@ -28,4 +28,8 @@ Open the site; the page opens by itself when the loader finishes. Use the naviga
 
 ## License
 
-All rights reserved.
+<!-- Kept as written: it is the workspace's license rule for every application. -->
+
+The code, the documents, and the content are under the MIT License: see [LICENSE](LICENSE).
+
+The name of the application and its logo, in every file and form that carries them, are not covered by that license. All rights in them are reserved by Ravilo Artanza Divanil.

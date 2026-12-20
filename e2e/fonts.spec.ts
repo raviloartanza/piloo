@@ -29,7 +29,7 @@ test("serves the four typefaces from its own origin as WOFF2, 250 KB or less tog
   await page.waitForLoadState("networkidle");
   const fonts = await Promise.all(received);
 
-  // Pixelify Sans 400 and 700, Departure Mono 400, JetBrains Mono 400, 500, and 700, Antonio 700.
+  // Pixelify Sans 700, Departure Mono 400, JetBrains Mono 400, 500, and 700, Antonio 700.
   expect(faces.every(({ status }) => status === "loaded")).toBe(true);
   const weights = faces.map(({ family, weight }) => `${family.replaceAll('"', "")} ${weight}`);
   expect(weights.sort()).toEqual([
@@ -38,11 +38,10 @@ test("serves the four typefaces from its own origin as WOFF2, 250 KB or less tog
     "jetbrains 400",
     "jetbrains 500",
     "jetbrains 700",
-    "pixelify 400",
     "pixelify 700",
   ]);
 
-  expect(fonts).toHaveLength(7);
+  expect(fonts).toHaveLength(6);
   for (const { url, type } of fonts) {
     expect(new URL(url).origin).toBe(origin);
     expect(url).toMatch(/\.woff2$/);
