@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, openIsland, placeHeading, scrollGently, storeFx, test, whenSettled } from "./support";
+import { expect, openIsland, painted, placeHeading, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // The Thinking Orb Cursor (DESIGN.md, Effects): on a fine pointer the pointer is a small orb of
 // particles, and over anything clickable a ring with a word beside it. What the particles do each
@@ -118,7 +118,9 @@ test.describe("the label", () => {
         beside: [box.left - (around.left + around.width / 2), box.top + box.height / 2 - (around.top + around.height / 2)],
       };
     });
-    expect(style).toMatchObject({ background: "rgb(235, 231, 223)", color: "rgb(18, 14, 12)", size: "11px", transform: "uppercase", weight: "400", opacity: "1" });
+    expect(await painted(page, style.background)).toBe("rgb(235, 231, 223)");
+    expect(await painted(page, style.color)).toBe("rgb(18, 14, 12)");
+    expect(style).toMatchObject({ size: "11px", transform: "uppercase", weight: "400", opacity: "1" });
     expect(style.family).toMatch(/departure/i);
     expect(style.beside[0]).toBeGreaterThanOrEqual(22);
     expect(style.beside[0]).toBeLessThan(30);

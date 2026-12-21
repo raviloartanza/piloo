@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { siteVersion } from "../scripts/site-version.ts";
-import { entrances, expect, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
+import { entrances, expect, painted, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // The footer (DESIGN.md: Interface Components, Effects): the logo and the wordmark, the Sections
 // and Contacts columns, and the note with the year and the version.
@@ -150,7 +150,7 @@ test.describe("the hover", () => {
       return { color: style.color, line: style.borderBottomColor };
     });
     expect(after.color).not.toBe(before);
-    expect(after.color).toBe("rgb(235, 231, 223)");
+    expect(await painted(page, after.color)).toBe("rgb(235, 231, 223)");
     expect(after.line).not.toBe("rgba(0, 0, 0, 0)");
   });
 

@@ -505,7 +505,7 @@ test.describe("the rift", () => {
         context.fillRect(0, 0, 1, 1);
         return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
       };
-      return { white: resolve("#EBE7DF"), orange: resolve("oklch(0.79 0.14 62)"), red: resolve("oklch(0.62 0.21 27)") };
+      return { white: resolve("oklch(0.93 0.012 85)"), orange: resolve("oklch(0.79 0.14 62)"), red: resolve("oklch(0.62 0.21 27)") };
     });
     const { data } = await pixelsOf(page, "canvas.rift");
     const near = (at: number, colour: number[], tolerance: number) =>

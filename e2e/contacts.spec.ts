@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { buttonLog, entrances, expect, recordButtons, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
+import { buttonLog, entrances, expect, painted, recordButtons, recordEntrances, rect, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // Contacts (DESIGN.md: Layout and Spacing, Interface Components, Effects): the statement, its
 // paragraph, the large Start a project button, and a row for each contact channel on the dithered
@@ -290,7 +290,13 @@ test.describe("the hover", () => {
       });
     // White fill, Black text, the content 12 px to the right, the arrow 3 px up and right (once the 0.3 s step has run).
     await expect.poll(async () => (await state()).arrow).toBe("3px -3px");
-    expect(await state()).toEqual({
+    const now = await state();
+    expect({
+      ...now,
+      background: await painted(page, now.background),
+      label: await painted(page, now.label),
+      address: await painted(page, now.address),
+    }).toEqual({
       background: "rgb(235, 231, 223)",
       label: "rgb(18, 14, 12)",
       address: "rgb(18, 14, 12)",
@@ -298,7 +304,7 @@ test.describe("the hover", () => {
       addressShift: "12px",
       arrow: "3px -3px",
     });
-    expect(rest).not.toBe("rgb(235, 231, 223)");
+    expect(await painted(page, rest)).not.toBe("rgb(235, 231, 223)");
     await expect(page.locator("[data-wipe-layer]")).toHaveCount(0);
     // And it goes when focus leaves.
     await page.locator("body").evaluate(() => (document.activeElement as HTMLElement).blur());

@@ -37,7 +37,7 @@ const CROSS_RATE = 3.5;
 /** The cat's greys and its few colours. */
 const COLOURS = [
   "oklch(0.47 0.008 70)", "oklch(0.62 0.008 70)", "oklch(0.76 0.008 75)", "oklch(0.66 0.008 80)", "oklch(0.8 0.008 82)", "oklch(0.91 0.01 85)",
-  "#120E0C", "oklch(0.82 0.16 72)", "oklch(0.7 0.16 58)", "#EBE7DF", "oklch(0.72 0.09 20)", "oklch(0.66 0.2 27)", "oklch(0.5 0.025 25)",
+  "oklch(0.17 0.008 50)", "oklch(0.82 0.16 72)", "oklch(0.7 0.16 58)", "oklch(0.93 0.012 85)", "oklch(0.72 0.09 20)", "oklch(0.66 0.2 27)", "oklch(0.5 0.025 25)",
   "oklch(0.74 0.12 10)", "oklch(0.34 0.075 22)",
 ];
 

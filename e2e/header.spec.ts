@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { advance, expect, islandAtRest, onHeldClock, onTap, openIsland, rect, storeFx, test, whenSettled } from "./support";
+import { advance, expect, islandAtRest, onHeldClock, onTap, openIsland, painted, rect, storeFx, test, whenSettled } from "./support";
 
 const nav = [
   ["01 Projects", "projects"],
@@ -793,11 +793,11 @@ test.describe("the section in view", () => {
     expect(Math.abs(clip.stage.top + top - clip.block.top)).toBeLessThanOrEqual(1);
     expect(Math.abs(clip.stage.top + bottom - clip.block.bottom)).toBeLessThanOrEqual(1);
     // Dark text: Black, on the Red the layer is filled with.
-    expect(clip.text).toBe("rgb(18, 14, 12)");
+    expect(await painted(page, clip.text)).toBe("rgb(18, 14, 12)");
     await expect(layer.locator("a").first()).not.toHaveAttribute("href", /.*/);
     // The real navigation stays in its own colours: it never relies on the copy to be read.
     const real = await page.locator("header nav a[href='#contacts'] [data-nav-label]").first().evaluate((e) => getComputedStyle(e).color);
-    expect(real).not.toBe("rgb(18, 14, 12)");
+    expect(await painted(page, real)).not.toBe("rgb(18, 14, 12)");
   });
 });
 

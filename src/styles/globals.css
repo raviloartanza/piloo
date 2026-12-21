@@ -3,8 +3,8 @@
 /* The colour tokens of DESIGN.md (Color). `static` writes every one to :root, used or not. */
 @theme static {
   --color-*: initial;
-  --color-black: #120e0c;
-  --color-white: #ebe7df;
+  --color-black: oklch(0.17 0.008 50);
+  --color-white: oklch(0.93 0.012 85);
   --color-panel: oklch(0.225 0.008 55);
   --color-panel-2: oklch(0.27 0.009 55);
   --color-line: oklch(0.4 0.01 60);

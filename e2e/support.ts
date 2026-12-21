@@ -182,6 +182,22 @@ export const rect = (page: Page, selector: string) =>
   });
 
 /**
+ * A CSS colour as the browser paints it, as `rgb(r, g, b)` (`rgba(r, g, b, a)` when it is not opaque).
+ * A computed colour keeps the notation the build wrote the token in (`lab()` for an
+ * `oklch()` token), so a test that names a colour by its channels reads it through this.
+ */
+export const painted = (page: Page, colour: string) =>
+  page.evaluate((css) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    context.fillStyle = "#000";
+    context.fillStyle = css;
+    context.clearRect(0, 0, 1, 1);
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
+  }, colour);
+
+/**
  * Scrolls, without animation, so that `edge` of a section's heading sits at `ratio` of the
  * viewport's height. A test that goes on to scroll in small steps waits 300 ms first, so the move
  * is not taken for the jump of the one before.

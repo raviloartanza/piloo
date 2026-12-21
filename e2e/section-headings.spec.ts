@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { entrances, expect, placeHeading, recordEntrances, scrollGently, storeFx, test, titleOpacity, whenSettled } from "./support";
+import { entrances, expect, painted, placeHeading, recordEntrances, scrollGently, storeFx, test, titleOpacity, whenSettled } from "./support";
 
 const sections = [
   { id: "projects", title: "Projects", number: "01" },
@@ -47,7 +47,7 @@ test("sets the section title in Pixelify Sans 700, the number in a Red badge", a
     return { background: style.backgroundColor, color: style.color, family: style.fontFamily };
   });
   expect(badge.family).toMatch(/departure/i);
-  expect(badge.color).toBe("rgb(18, 14, 12)");
+  expect(await painted(page, badge.color)).toBe("rgb(18, 14, 12)");
   expect(badge.background).not.toBe("rgba(0, 0, 0, 0)");
 });
 

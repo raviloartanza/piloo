@@ -1,9 +1,10 @@
-import { expect, test } from "./support";
+import sharp from "sharp";
+import { expect, painted, test } from "./support";
 
 // DESIGN.md, Color: each token's name in CSS and its value as the document gives it.
 const tokens: Record<string, string> = {
-  black: "#120E0C",
-  white: "#EBE7DF",
+  black: "oklch(0.17 0.008 50)",
+  white: "oklch(0.93 0.012 85)",
   panel: "oklch(0.225 0.008 55)",
   "panel-2": "oklch(0.27 0.009 55)",
   line: "oklch(0.4 0.01 60)",
@@ -53,3 +54,26 @@ test("makes every colour token of the design available under its name", async ({
     });
   }
 });
+
+// DESIGN.md, Color: Black and White are written in OKLCH and round to whole channels, so they must
+// show as the sRGB they were chosen for, with no channel off by one. Read from the pixels the page
+// really draws, and from the canvas the scripts resolve colours with.
+const exact = { black: [18, 14, 12], white: [235, 231, 223] } as const;
+
+for (const [name, channels] of Object.entries(exact)) {
+  test(`draws ${name} as exactly rgb(${channels.join(", ")})`, async ({ page }) => {
+    await page.goto("/");
+
+    const token = await page.evaluate((property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(), `--color-${name}`);
+    expect(await painted(page, token)).toBe(`rgb(${channels.join(", ")})`);
+
+    await page.evaluate((property) => {
+      const probe = document.createElement("div");
+      probe.id = "colour-probe";
+      probe.style.cssText = `position: fixed; left: 0; top: 0; width: 8px; height: 8px; z-index: 2147483647; background: var(${property})`;
+      document.body.append(probe);
+    }, `--color-${name}`);
+    const { data } = await sharp(await page.screenshot({ clip: { x: 0, y: 0, width: 8, height: 8 } })).raw().toBuffer({ resolveWithObject: true });
+    expect([data[0], data[1], data[2]]).toEqual(channels);
+  });
+}

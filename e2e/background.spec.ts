@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { expect, openIsland, ownLongestTask, scrollByViewport, storeFx, test } from "./support";
+import { expect, openIsland, ownLongestTask, painted, scrollByViewport, storeFx, test } from "./support";
 
 const canvas = (page: Page) => page.locator("canvas[data-background]");
 const ready = (page: Page) => expect(canvas(page)).toHaveAttribute("data-ready", "", { timeout: 20_000 });
@@ -342,8 +342,12 @@ test.describe("text on the background", () => {
       document.body.append(text);
       return getComputedStyle(text).textShadow;
     });
-    // Black of DESIGN.md is #120E0C: rgb(18, 14, 12). No blur, no spread.
-    const sides = shadow.match(/rgb\(18, 14, 12\) (-?\d+)px (-?\d+)px 0px/g) ?? [];
-    expect(sides.map((side) => side.replace("rgb(18, 14, 12) ", "")).sort()).toEqual(["-1px 0px 0px", "0px -1px 0px", "0px 1px 0px", "1px 0px 0px"]);
+    // Black of DESIGN.md is oklch(0.17 0.008 50): rgb(18, 14, 12). No blur, no spread.
+    // The computed shadow keeps the notation the build wrote the token in (`lab()`, `oklch()`), so each side's colour is read as painted.
+    const sides: string[] = [];
+    for (const [, colour, x, y] of shadow.matchAll(/([a-z-]+\([^)]*\)) (-?\d+)px (-?\d+)px 0px/g)) {
+      if ((await painted(page, colour)) === "rgb(18, 14, 12)") sides.push(`${x}px ${y}px 0px`);
+    }
+    expect(sides.sort()).toEqual(["-1px 0px 0px", "0px -1px 0px", "0px 1px 0px", "1px 0px 0px"]);
   });
 });

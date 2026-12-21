@@ -7,7 +7,7 @@ import { expect, test } from "./support";
 // the Orange separators, and large text carry none. The check reads the computed style of every
 // text of the page, at each of the three sizes the suite runs at.
 
-/** The four sides of the halo, each a Black shadow of 1 px with no blur (Black is #120E0C). */
+/** The four sides of the halo, each a Black shadow of 1 px with no blur (Black is oklch(0.17 0.008 50)). */
 const HALO = ["-1px 0px 0px", "0px -1px 0px", "0px 1px 0px", "1px 0px 0px"];
 
 /** The surfaces that carry their own opaque Panel fill, or the island's, under their text. The footer is not one: its Panel fill is translucent. */
@@ -26,6 +26,16 @@ test("gives the halo to the small Red and Ink mute texts straight on the backgro
         const value = getComputedStyle(probe).color;
         probe.remove();
         return value;
+      };
+      // A computed shadow keeps the notation the build wrote the token in (`lab()`, `oklch()`), so a side's colour is read as painted.
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const isBlack = (colour: string) => {
+        context.fillStyle = "#fff";
+        context.fillStyle = colour;
+        context.clearRect(0, 0, 1, 1);
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+        return r === 18 && g === 14 && b === 12 && a === 255;
       };
       const named: Record<string, string> = {
         "red-text": colourOf("--color-red-text"),
@@ -52,7 +62,9 @@ test("gives the halo to the small Red and Ink mute texts straight on the backgro
           small: size < 24 && !(bold && size >= 18.66),
           surface: Boolean(element.closest(surfaces)),
           part: element.closest(".ring-counter") ? "counter" : element.closest("footer[data-footer]") ? "footer" : "other",
-          sides: (style.textShadow.match(/rgb\(18, 14, 12\) -?\d+px -?\d+px 0px(?= |,|$)/g) ?? []).map((side) => side.replace("rgb(18, 14, 12) ", "")),
+          sides: [...style.textShadow.matchAll(/([a-z-]+\([^)]*\)) (-?\d+)px (-?\d+)px 0px(?= |,|$)/g)]
+            .filter(([, colour]) => isBlack(colour))
+            .map(([, , x, y]) => `${x}px ${y}px 0px`),
         });
       }
       return found;

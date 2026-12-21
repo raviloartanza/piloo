@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, islandAtRest, storeFx, test, whenSettled } from "./support";
+import { expect, islandAtRest, painted, storeFx, test, whenSettled } from "./support";
 import { siteVersion } from "../scripts/site-version.ts";
 
 const description =
@@ -34,10 +34,9 @@ test("is a dark English page with the title and description of the site", async 
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
     "dark",
   );
-  // Black of DESIGN.md: #120E0C.
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-    "rgb(18, 14, 12)",
-  );
+  // Black of DESIGN.md: oklch(0.17 0.008 50).
+  const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await painted(page, background)).toBe("rgb(18, 14, 12)");
 });
 
 test("carries the favicon as an SVG on a rounded square of Black", async ({ page }) => {
