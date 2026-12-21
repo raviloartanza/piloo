@@ -55,7 +55,7 @@ describe("the footer as the server renders it", () => {
   });
 
   it("gives the column titles and the note the halo, as the Panel fill under them is translucent", () => {
-    // Small Red and Ink mute text carries `.text-halo` (DESIGN.md, Accessibility); the Orange separators are cleared in the stylesheet.
+    // Small Red and Ink mute text carries `.text-halo` (DESIGN.md, Accessibility); the Red light separators are cleared in the stylesheet.
     expect([...markup.matchAll(/<h4 class="text-halo">/g)]).toHaveLength(2);
     expect(markup).toMatch(/<p class="foot-note text-halo">/);
   });

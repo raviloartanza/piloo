@@ -301,7 +301,7 @@ export function createFilm(face: string) {
   }
 
   // ---- the editor's marks
-  /** Selection: an Orange outline, four handles, a size label. */
+  /** Selection: a Red light outline, four handles, a size label. */
   function drawSelection(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, ids: number[]) {
     let x0 = 1e9;
     let y0 = 1e9;
@@ -321,13 +321,13 @@ export function createFilm(face: string) {
     q.forEach((p, n) => (n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
     g.closePath();
     g.lineWidth = layout.lw;
-    g.strokeStyle = col("orange");
+    g.strokeStyle = col("redLight");
     g.stroke();
     const handle = layout.u(layout.narrow ? 6 : 7);
     for (const p of q) {
       const x = Math.round(p[0] - handle / 2);
       const y = Math.round(p[1] - handle / 2);
-      g.fillStyle = col("orange");
+      g.fillStyle = col("redLight");
       g.fillRect(x, y, handle, handle);
       g.strokeStyle = col("black");
       g.strokeRect(x + 0.5, y + 0.5, handle - 1, handle - 1);
@@ -337,7 +337,7 @@ export function createFilm(face: string) {
     const labelWidth = textWidth(g, label, size, 0);
     const cx = (q[2][0] + q[3][0]) / 2;
     const top = Math.max(q[2][1], q[3][1]) + handle + layout.u(6);
-    g.fillStyle = col("orange");
+    g.fillStyle = col("redLight");
     g.fillRect(Math.round(cx - labelWidth / 2 - layout.u(4)), Math.round(top), Math.round(labelWidth + layout.u(8)), size + layout.u(6));
     text(g, label, cx, top + size + layout.u(2), size, col("black"), "center", 0);
   }
@@ -434,7 +434,7 @@ export function createFilm(face: string) {
     }
   }
 
-  /** The marquee: a dither of Orange inside an Orange outline, from where the cursor pressed to where it is. */
+  /** The marquee: a dither of Red light inside a Red light outline, from where the cursor pressed to where it is. */
   function drawMarquee(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, t: number, cursor: Point) {
     if (t < MARQUEE.from || t >= MARQUEE.to + 0.1) return;
     g.globalAlpha = Math.max(0.001, 1 - Math.max(0, t - MARQUEE.to) / 0.1);
@@ -445,11 +445,11 @@ export function createFilm(face: string) {
     const x1 = Math.round(Math.max(A[0], B[0]));
     const y1 = Math.round(Math.max(A[1], B[1]));
     ditherMask(g, ditherCell(layout), [x0, y0, x1, y1], 0.16, () => {
-      g.fillStyle = col("orange");
+      g.fillStyle = col("redLight");
       g.fillRect(x0, y0, x1 - x0, y1 - y0);
     });
     g.lineWidth = layout.lw;
-    g.strokeStyle = col("orange");
+    g.strokeStyle = col("redLight");
     g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
     g.globalAlpha = 1;
   }

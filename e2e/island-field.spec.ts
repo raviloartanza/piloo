@@ -108,7 +108,7 @@ test.describe("the field", () => {
     }
   });
 
-  test("is dimmer in the hero than in Projects, and warmer in Contacts", async ({ page }) => {
+  test("is dimmer in the hero than in Projects, and lighter in Contacts", async ({ page }) => {
     await onHeldClock(page);
     const toneAt = async (id: "top" | "projects" | "contacts") => {
       await showSection(page, id);
@@ -117,7 +117,7 @@ test.describe("the field", () => {
     const hero = await toneAt("top");
     const projects = await toneAt("projects");
     const contacts = await toneAt("contacts");
-    // Black moved 0.085 toward the mix in the hero, 0.115 in Projects (Red) and Contacts (Orange).
+    // Black moved 0.085 toward the mix in the hero, 0.115 in Projects (Red) and Contacts (Red light).
     expect(projects[0]).toBeGreaterThan(hero[0]);
     expect(contacts[1]).toBeGreaterThan(projects[1]);
     expect(contacts[0]).toBeGreaterThanOrEqual(projects[0] - 1);

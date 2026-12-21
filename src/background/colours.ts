@@ -21,7 +21,7 @@ export function readColours() {
   return {
     ink: read("--color-white"),
     red: read("--color-red"),
-    orange: read("--color-orange"),
+    redLight: read("--color-red-light"),
     inkDim: read("--color-ink-dim"),
     inkMute: read("--color-ink-mute"),
   };

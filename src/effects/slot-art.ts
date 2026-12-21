@@ -156,7 +156,7 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
     ink: token("--color-white"),
     dim: token("--color-ink-mute"),
     red: token("--color-red"),
-    orange: token("--color-orange"),
+    redLight: token("--color-red-light"),
   };
   const monoFace = token("--font-jetbrains");
   const pixelFace = token("--font-pixelify");
@@ -185,7 +185,7 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
     return found;
   };
 
-  type Sprites = { ink: Sheet; dim: Sheet; red: Sheet; orange: Sheet };
+  type Sprites = { ink: Sheet; dim: Sheet; red: Sheet; redLight: Sheet };
   type State = Card & {
     art: SlotArt;
     label: string;
@@ -214,7 +214,7 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
       ink: sheet(colours.ink, dpr),
       dim: sheet(colours.dim, dpr),
       red: sheet(colours.red, dpr),
-      orange: sheet(colours.orange, dpr),
+      redLight: sheet(colours.redLight, dpr),
     };
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -256,7 +256,7 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
     if (!cell || !sprites) return;
     const { cols, rows, mask } = cell;
     g.clearRect(0, 0, s.art.canvas.width, s.art.canvas.height);
-    const { ink, dim, red, orange } = sprites;
+    const { ink, dim, red, redLight } = sprites;
     const reveal = s.art.reveal;
     for (let cy = 0; cy < rows; cy++) {
       for (let cx = 0; cx < cols; cx++) {
@@ -270,7 +270,7 @@ export function setupSlotArt(canvases: HTMLCanvasElement[], { still }: { still: 
         if (m > 0.12) {
           const value = Math.min(1, m * (0.55 + flow * 0.75) + 0.1);
           index = Math.min(9, Math.max(1, Math.floor(value * 9.99)));
-          sprite = m > 0.8 ? (index > 7 ? red : index > 5 ? orange : ink) : flow > 0.62 ? orange : red;
+          sprite = m > 0.8 ? (index > 7 ? red : index > 5 ? redLight : ink) : flow > 0.62 ? redLight : red;
           if (m < 0.45 && flow < 0.4) sprite = dim;
         } else {
           const dust = flow + hash(cx, cy) * 0.35 - 0.2;

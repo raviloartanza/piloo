@@ -8,7 +8,7 @@ import { blockFor, createRiftPlan } from "./rift-plan";
 /** The three colours of the heat, as the browser resolves them (0 to 1 per channel). */
 const HEAT_COLOURS: HeatColours = {
   white: [235 / 255, 231 / 255, 223 / 255],
-  orange: [240 / 255, 170 / 255, 90 / 255],
+  redLight: [254 / 255, 156 / 255, 145 / 255],
   red: [230 / 255, 70 / 255, 60 / 255],
 };
 
@@ -37,7 +37,7 @@ const frame = (t: number, seed = 5) => {
   return { plan, calls, blits: calls.filter((c) => c.op === "blit"), fills: calls.filter((c) => c.op === "fill") };
 };
 const covered = (blits: Call[]) => blits.reduce((sum, { box }) => sum + box[2] * box[3], 0);
-/** The colours the rift may draw: the heat bands, and the crack's blend from White to Orange. */
+/** The colours the rift may draw: the heat bands, and the crack's blend from White to Red light. */
 const channel = (style: string) => style.match(/\d+/g)!.map(Number);
 
 describe("the first frame", () => {
@@ -90,16 +90,16 @@ describe("a frame in the middle of the opening", () => {
     expect(plan.total).toBeGreaterThan(2200);
   });
 
-  it("paints in White, Orange, and Red, and the blend of White to Orange of the crack, and in no other colour", () => {
-    const [white, orange, red] = [HEAT_COLOURS.white, HEAT_COLOURS.orange, HEAT_COLOURS.red].map((c) => c.map((v) => Math.round(v * 255)));
+  it("paints in White, Red light, and Red, and the blend of White to Red light of the crack, and in no other colour", () => {
+    const [white, redLight, red] = [HEAT_COLOURS.white, HEAT_COLOURS.redLight, HEAT_COLOURS.red].map((c) => c.map((v) => Math.round(v * 255)));
     const seen = new Set(fills.map(({ style }) => style));
     expect(seen.size).toBeGreaterThanOrEqual(3);
     for (const style of seen) {
       const [r, g, b] = channel(style);
       const between = (a: number[], c: number[]) =>
         [r, g, b].every((v, i) => v >= Math.min(a[i], c[i]) && v <= Math.max(a[i], c[i]));
-      // Either one of the three colours or on the way from White to Orange.
-      expect(between(white, orange) || (r === red[0] && g === red[1] && b === red[2])).toBe(true);
+      // Either one of the three colours or on the way from White to Red light.
+      expect(between(white, redLight) || (r === red[0] && g === red[1] && b === red[2])).toBe(true);
     }
   });
 });

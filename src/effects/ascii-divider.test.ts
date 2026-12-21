@@ -70,9 +70,9 @@ describe("the glyphs and their colours", () => {
     }
   });
 
-  it("puts the densest glyphs on top in Red, then Orange, then Ink mute fading down", () => {
+  it("puts the densest glyphs on top in Red, then Red light, then Ink mute fading down", () => {
     expect(tierOf(0)).toMatchObject({ colour: "red", alpha: 0.95 });
-    expect(tierOf(1)).toMatchObject({ colour: "orange", alpha: 0.7 });
+    expect(tierOf(1)).toMatchObject({ colour: "redLight", alpha: 0.7 });
     expect(tierOf(2)).toMatchObject({ colour: "inkMute", alpha: 0.55 });
     expect(tierOf(3)).toMatchObject({ colour: "inkMute", alpha: 0.32 });
     // The cells under the fourth are as faint as the fourth.

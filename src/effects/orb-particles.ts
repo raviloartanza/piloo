@@ -48,8 +48,8 @@ const MIN_DEVICE_SIDE = 2;
 
 export type OrbMode = "globe" | "ring" | "text";
 
-/** The colour a particle is drawn in: an index into the palette `drawOrb` is given (ink, ink dim, red, orange). */
-export const Tone = { Ink: 0, InkDim: 1, Red: 2, Orange: 3 } as const;
+/** The colour a particle is drawn in: an index into the palette `drawOrb` is given (ink, ink dim, red, red light). */
+export const Tone = { Ink: 0, InkDim: 1, Red: 2, RedLight: 3 } as const;
 
 export type Orb = {
   /** Each particle's fixed place on the unit sphere. */
@@ -108,7 +108,7 @@ export function createOrb(): Orb {
     orb.ux[i] = Math.cos(around) * r;
     orb.uy[i] = y;
     orb.uz[i] = Math.sin(around) * r;
-    orb.tone[i] = i % 11 === 0 ? Tone.Orange : i % 7 === 0 ? Tone.Red : Tone.Ink;
+    orb.tone[i] = i % 11 === 0 ? Tone.RedLight : i % 7 === 0 ? Tone.Red : Tone.Ink;
   }
   return orb;
 }

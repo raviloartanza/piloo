@@ -4,7 +4,7 @@ import { expect, test } from "./support";
 // sits straight on the background carries a hard 1 px Black halo on all four sides, and so does
 // the footer's, whose Panel fill is 78% and lets the background through. Text on an opaque Panel
 // (the project cards, the Contacts panel, the bubbles) or in the header, White and Ink dim text,
-// the Orange separators, and large text carry none. The check reads the computed style of every
+// the Red light separators, and large text carry none. The check reads the computed style of every
 // text of the page, at each of the three sizes the suite runs at.
 
 /** The four sides of the halo, each a Black shadow of 1 px with no blur (Black is oklch(0.17 0.008 50)). */
@@ -43,7 +43,7 @@ test("gives the halo to the small Red and Ink mute texts straight on the backgro
         "ink-mute": colourOf("--color-ink-mute"),
         "ink-dim": colourOf("--color-ink-dim"),
         white: colourOf("--color-white"),
-        orange: colourOf("--color-orange"),
+        redLight: colourOf("--color-red-light"),
       };
       const found: Text[] = [];
       for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
@@ -72,11 +72,11 @@ test("gives the halo to the small Red and Ink mute texts straight on the backgro
     [PANEL_SURFACES],
   );
 
-  // The sweep sees the page's texts: the counter's and the footer's, the Red and Ink mute ones on Panel it must leave alone, and the Orange separators.
+  // The sweep sees the page's texts: the counter's and the footer's, the Red and Ink mute ones on Panel it must leave alone, and the Red light separators.
   expect(texts.length).toBeGreaterThan(40);
   expect(texts.some((entry) => entry.colour === "red-text" && entry.surface)).toBe(true);
   expect(texts.some((entry) => entry.colour === "ink-mute" && entry.surface)).toBe(true);
-  expect(texts.filter((entry) => entry.part === "footer" && entry.colour === "orange").map((entry) => entry.text)).toEqual(["·", "·"]);
+  expect(texts.filter((entry) => entry.part === "footer" && entry.colour === "redLight").map((entry) => entry.text)).toEqual(["·", "·"]);
 
   const wantsHalo = (entry: Text) => ["red-text", "red", "ink-mute"].includes(entry.colour ?? "") && entry.small && !entry.surface;
   for (const entry of texts) {

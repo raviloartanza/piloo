@@ -43,7 +43,7 @@
 }
 
 .ring-ticks i[data-tick="now"] {
-  background: var(--color-orange);
+  background: var(--color-red-light);
 }
 
 /*
@@ -253,16 +253,17 @@
   cursor: pointer;
 }
 
+/* A state moves the card's own neutrals only (STACK.md, Colour): the border from Line to White and the shadow from Line dim to Line, as the outlined button lifts. */
 .card-link:focus-visible {
-  border-color: var(--color-red);
-  box-shadow: 9px 9px 0 var(--color-red-dim);
+  border-color: var(--color-white);
+  box-shadow: 9px 9px 0 var(--color-line);
   outline-offset: 5px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .card-link:hover {
-    border-color: var(--color-red);
-    box-shadow: 9px 9px 0 var(--color-red-dim);
+    border-color: var(--color-white);
+    box-shadow: 9px 9px 0 var(--color-line);
   }
 }
 

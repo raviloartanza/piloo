@@ -70,7 +70,7 @@ export function cellRect(xs: number[], ys: number[], col: number, row: number, p
 }
 
 type Fill = {
-  /** Orange cells under a Black label on a filled button; White cells with a Black copy of the label on an outlined one. */
+  /** Red light cells under a Black label on a filled button; White cells with a Black copy of the label on an outlined one. */
   outlined: boolean;
 };
 
@@ -165,7 +165,7 @@ export function setupPixelFill(button: HTMLElement, { outlined }: Fill) {
     const previous = diagonals;
     diagonals = Array.from({ length: count }, () => ({ value: previous.length ? (on ? 1 : 0) : 0 }));
     gap = staggerFor(count);
-    fillStyle = token(outlined ? "--color-white" : "--color-orange");
+    fillStyle = token(outlined ? "--color-white" : "--color-red-light");
     xs = edges(cols, width, dpr);
     ys = edges(rows, height, dpr);
     copy = outlined ? measureLabel() : null;

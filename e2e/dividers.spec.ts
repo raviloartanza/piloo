@@ -117,7 +117,7 @@ test.describe("with FX off", () => {
       const frame = await canvas.evaluate((e) => (e as HTMLCanvasElement).toDataURL());
       await page.waitForTimeout(700);
       expect(await canvas.evaluate((e) => (e as HTMLCanvasElement).toDataURL()), selector).toBe(frame);
-      // Red on top, Orange under it, and Ink mute fading down: each at its own opacity, so a whole glyph pixel holds it exactly.
+      // Red on top, Red light under it, and Ink mute fading down: each at its own opacity, so a whole glyph pixel holds it exactly.
       const counts = await canvas.evaluate((e) => {
         const canvas = e as HTMLCanvasElement;
         const token = (name: string) => {
@@ -144,12 +144,12 @@ test.describe("with FX off", () => {
         };
         return {
           red: count("--color-red", 0.95),
-          orange: count("--color-orange", 0.7),
+          redLight: count("--color-red-light", 0.7),
           inkMute: count("--color-ink-mute", 0.55) + count("--color-ink-mute", 0.32),
         };
       });
       expect(counts.red, `${selector} red`).toBeGreaterThan(5);
-      expect(counts.orange, `${selector} orange`).toBeGreaterThan(5);
+      expect(counts.redLight, `${selector} red light`).toBeGreaterThan(5);
       expect(counts.inkMute, `${selector} ink mute`).toBeGreaterThan(5);
     }
   });

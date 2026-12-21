@@ -112,16 +112,16 @@ test.describe("a fine pointer", () => {
     await expect.poll(() => explore(page).evaluate((e) => parseFloat(e.style.getPropertyValue("--mx")))).toBeGreaterThan(1);
   });
 
-  test("fills a button with Orange pixels when the pointer is on it", async ({ page }) => {
+  test("fills a button with Red light pixels when the pointer is on it", async ({ page }) => {
     await page.goto("/");
     await settled(page);
     const box = (await explore(page).boundingBox())!;
     await expect(explore(page)).toHaveAttribute("data-fill-ready", "");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
     // The token is a CSS colour of any notation; a one-pixel canvas turns it into the numbers the fill's pixels hold.
-    const orange = await page.evaluate(() => {
+    const redLight = await page.evaluate(() => {
       const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-      context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--color-orange");
+      context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--color-red-light");
       context.fillRect(0, 0, 1, 1);
       return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     });
@@ -133,7 +133,7 @@ test.describe("a fine pointer", () => {
           return [...context.getImageData(canvas.width - 6, 6, 1, 1).data.slice(0, 3)];
         }),
       )
-      .toEqual(orange);
+      .toEqual(redLight);
   });
 });
 

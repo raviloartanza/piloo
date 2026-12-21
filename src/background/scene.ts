@@ -154,7 +154,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     uStar: { value: comets.star },
     uStarP: { value: comets.starP },
     uStarCol: { value: new Vector3(...colours.ink) },
-    uStarCol2: { value: new Vector3(...colours.orange) },
+    uStarCol2: { value: new Vector3(...colours.redLight) },
   };
   const quadMaterial = new ShaderMaterial({
     vertexShader: QUAD_VERTEX,
@@ -187,7 +187,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       uCometK: { value: comets.swell },
       uCometVis: { value: comets.visible },
       uAmb: {
-        value: [colours.inkDim, colours.red, colours.orange, colours.inkMute].map((c) => new Vector3(...c)),
+        value: [colours.inkDim, colours.red, colours.redLight, colours.inkMute].map((c) => new Vector3(...c)),
       },
     },
     depthTest: true,

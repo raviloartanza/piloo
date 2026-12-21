@@ -45,8 +45,8 @@ export function setupThinkingOrbCursor() {
 
   const g = canvas.getContext("2d")!;
   loadPalette(getComputedStyle(root));
-  // Indexed by `Tone`: ink, ink dim, red, orange.
-  const palette = [col("white"), col("inkDim"), col("red"), col("orange")];
+  // Indexed by `Tone`: ink, ink dim, red, red light.
+  const palette = [col("white"), col("inkDim"), col("red"), col("redLight")];
   const particles = createOrb();
 
   // The canvas is a whole, even number of device pixels square, so its centre is a pixel's edge.

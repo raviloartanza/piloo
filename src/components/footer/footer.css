@@ -112,11 +112,11 @@
   text-transform: uppercase;
 }
 
-/* The Orange separators are neither Red nor Ink mute: the note's halo (`.text-halo`, inherited) is cleared on them. */
+/* The Red light separators are neither Red nor Ink mute: the note's halo (`.text-halo`, inherited) is cleared on them. */
 .foot-note b {
   padding: 0 0.35em;
   font-weight: 400;
-  color: var(--color-orange);
+  color: var(--color-red-light);
   text-shadow: none;
 }
 

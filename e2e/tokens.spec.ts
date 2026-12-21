@@ -14,7 +14,7 @@ const tokens: Record<string, string> = {
   red: "oklch(0.68 0.2 27)",
   "red-text": "oklch(0.72 0.16 27)",
   "red-dim": "oklch(0.4 0.12 27)",
-  orange: "oklch(0.79 0.14 62)",
+  "red-light": "oklch(0.79 0.12 27)",
   "button-dark": "oklch(0.2 0.01 50)",
   "dither-a": "oklch(0.275 0.035 40)",
   "dither-b": "oklch(0.315 0.05 40)",

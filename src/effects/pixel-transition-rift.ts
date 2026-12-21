@@ -5,13 +5,13 @@ import { FLICKER_EVERY, HEAT, blockFor, createRiftPlan, heatBand, ms, type Crack
 // Pixel Transition, rift form (TOOLKIT.md): a canvas 2D over the page, the size of the screen in
 // device pixels, that holds the cover as a bitmap of its own (the loader's last frame, drawn by the
 // loader) and breaks it into square blocks, from the centre outward, behind a ragged stepped edge:
-// first the crack, then the opening, its lip burning through White, Orange, and Red. A block is
+// first the crack, then the opening, its lip burning through White, Red light, and Red. A block is
 // copied from the bitmap with `drawImage`, so the crack opens on exactly what was on screen. The
 // plan is `rift-plan.ts`; this module paints it and runs it. Under motion off there is no rift.
 
-/** White and Orange are the page's own; the heat's Red is a stronger one than the page's Red token, as in the reference. */
+/** White and Red light are the page's own; the heat's Red is a stronger one than the page's Red token, as in the reference. */
 const HEAT_RED = "oklch(0.62 0.21 27)";
-const TOKENS = { white: "--color-white", orange: "--color-orange" };
+const TOKENS = { white: "--color-white", redLight: "--color-red-light" };
 /** How many blocks of heat a lip carries: the band's width in blocks. */
 const LIP = 11;
 const FLICKER_MS = ms(FLICKER_EVERY);
@@ -26,7 +26,7 @@ const SPARKS = [
 ] as const;
 
 export type Rgb = readonly [number, number, number];
-export type HeatColours = { white: Rgb; orange: Rgb; red: Rgb };
+export type HeatColours = { white: Rgb; redLight: Rgb; red: Rgb };
 
 const css = (r: number, g: number, b: number) => `rgb(${r} ${g} ${b})`;
 
@@ -34,9 +34,9 @@ const css = (r: number, g: number, b: number) => `rgb(${r} ${g} ${b})`;
  * Paints the frames of a plan with a given set of colours. It keeps the strings of the colours it
  * has made, and creates no object while it draws.
  */
-export function createPainter({ white, orange, red }: HeatColours) {
+export function createPainter({ white, redLight, red }: HeatColours) {
   const byte = (c: Rgb): [number, number, number] => [Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255)];
-  const band = [null, css(...byte(white)), css(...byte(orange)), css(...byte(red))];
+  const band = [null, css(...byte(white)), css(...byte(redLight)), css(...byte(red))];
   const blends = new Map<number, string>();
   const box = new Int32Array(4);
   let target: CanvasRenderingContext2D;
@@ -48,15 +48,15 @@ export function createPainter({ white, orange, red }: HeatColours) {
   /** Whether a block of the crack line is born and still on the cover: not yet under the gap. */
   const live = (c: CrackBlock) => c.t <= now && !(plan.open[c.i] && c.y >= plan.ylo[c.i] - plan.shU[c.i] && c.y <= plan.yhi[c.i] + plan.shD[c.i]);
 
-  /** The crack line: White-hot as it appears, settling to Orange, with a flare back to White now and then. */
+  /** The crack line: White-hot as it appears, settling to Red light, with a flare back to White now and then. */
   function lineColour(age: number, block: CrackBlock, t: number) {
     const slot = Math.floor(t / FLICKER_MS + hash(block.n * 5 + 1) * 4);
     let m = smooth(70, 330, age);
     if (age > 330 && hash(block.n * 11 + slot * 313) < 0.2) m *= 0.2;
     const k = m * (block.branch ? 1 : 0.85);
-    const r = Math.round((white[0] + (orange[0] - white[0]) * k) * 255);
-    const g = Math.round((white[1] + (orange[1] - white[1]) * k) * 255);
-    const b = Math.round((white[2] + (orange[2] - white[2]) * k) * 255);
+    const r = Math.round((white[0] + (redLight[0] - white[0]) * k) * 255);
+    const g = Math.round((white[1] + (redLight[1] - white[1]) * k) * 255);
+    const b = Math.round((white[2] + (redLight[2] - white[2]) * k) * 255);
     const key = (r << 16) | (g << 8) | b;
     let made = blends.get(key);
     if (made === undefined) blends.set(key, (made = css(r, g, b)));
@@ -119,7 +119,7 @@ export function createPainter({ white, orange, red }: HeatColours) {
         if (h > 0.22) continue;
         const v = c.y + dv;
         if (open[c.i] && v >= ylo[c.i] - shU[c.i] && v <= yhi[c.i] + shD[c.i]) continue;
-        fill(c.u, v, v + 1, band[h < 0.07 ? HEAT.orange : HEAT.red]!);
+        fill(c.u, v, v + 1, band[h < 0.07 ? HEAT.redLight : HEAT.red]!);
       }
     }
     for (let n = 0; n < cells.length; n++) {
@@ -131,7 +131,7 @@ export function createPainter({ white, orange, red }: HeatColours) {
       const a = 1 - t / SPARK_MS;
       for (let n = 0; n < SPARKS.length; n++) {
         const [du, dv] = SPARKS[n];
-        if (hash(du * 5 + dv * 11 + Math.floor(t / 40)) < a * 1.1) fill(du, dv, dv + 1, band[HEAT.orange]!);
+        if (hash(du * 5 + dv * 11 + Math.floor(t / 40)) < a * 1.1) fill(du, dv, dv + 1, band[HEAT.redLight]!);
       }
     }
   }
@@ -177,7 +177,7 @@ export function createRift({ layout, black, paint, seed = (Math.random() * 1e9) 
   const style = getComputedStyle(document.documentElement);
   const painter = createPainter({
     white: resolveColour(style.getPropertyValue(TOKENS.white).trim()),
-    orange: resolveColour(style.getPropertyValue(TOKENS.orange).trim()),
+    redLight: resolveColour(style.getPropertyValue(TOKENS.redLight).trim()),
     red: resolveColour(HEAT_RED),
   });
 

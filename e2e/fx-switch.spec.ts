@@ -1,7 +1,8 @@
+import type { Page } from "@playwright/test";
 import { FX_KEY } from "../src/effects/pre-paint.ts";
-import { expect, openIsland, storeFx, test } from "./support";
+import { expect, openIsland, painted, storeFx, test, whenSettled } from "./support";
 
-const stored = (page: import("@playwright/test").Page) =>
+const stored = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), FX_KEY);
 
 test.describe("FX switch", () => {
@@ -94,7 +95,7 @@ test.describe("FX switch", () => {
     });
   }
 
-  test("shows the focus outline of every control: 2 px solid Orange", async ({ page }) => {
+  test("shows the focus outline of every control: 2 px solid Red light", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("switch", { name: "FX animations" }).focus();
     await page.keyboard.press("Shift+Tab");
@@ -105,6 +106,67 @@ test.describe("FX switch", () => {
     expect(outline.width).toBe("2px");
     expect(outline.style).toBe("solid");
     expect(outline.color).not.toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+// A state moves a colour's lightness only (STACK.md, Colour): the off switch's ring lightens from Ink mute to White, and the on switch's Red track keeps its Red.
+test.describe("FX switch ring", () => {
+  const fxSwitch = (page: Page) => page.getByRole("switch", { name: "FX animations" });
+  /** The ring is the track's inset shadow: its colour, as painted. */
+  const ring = async (page: Page) =>
+    painted(
+      page,
+      await page.locator("[data-fx-track]").evaluate((track) => {
+        const { boxShadow } = getComputedStyle(track);
+        return boxShadow.slice(0, boxShadow.search(/\s-?[\d.]+px/));
+      }),
+    );
+  /** The track's own transitions have ended, so a ring that was going to change has changed. */
+  const transitions = (page: Page) =>
+    page.locator("[data-fx-track]").evaluate((track) => Promise.all(track.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  const token = async (page: Page, name: string) =>
+    painted(page, await page.evaluate((property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(), name));
+
+  test("goes from Ink mute to White on hover when off", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "laptop", "a fine pointer is the laptop's");
+    await storeFx(page, "off");
+    await page.goto("/");
+    await openIsland(page);
+    await expect(fxSwitch(page)).toHaveAttribute("aria-checked", "false");
+    expect(await ring(page)).toBe(await token(page, "--color-ink-mute"));
+    await fxSwitch(page).hover();
+    await expect.poll(() => ring(page)).toBe(await token(page, "--color-white"));
+  });
+
+  test("goes from Ink mute to White on keyboard focus when off", async ({ page }) => {
+    await storeFx(page, "off");
+    await page.goto("/");
+    await whenSettled(page);
+    expect(await ring(page)).toBe(await token(page, "--color-ink-mute"));
+    await fxSwitch(page).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(fxSwitch(page)).toBeFocused();
+    await expect.poll(() => ring(page)).toBe(await token(page, "--color-white"));
+  });
+
+  test("keeps the Red track on hover and on focus when on", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await whenSettled(page);
+    const red = await token(page, "--color-red");
+    await expect.poll(() => ring(page)).toBe(red);
+    if (testInfo.project.name === "laptop") {
+      await openIsland(page);
+      await fxSwitch(page).hover();
+      await transitions(page);
+      expect(await ring(page)).toBe(red);
+    }
+    await fxSwitch(page).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(fxSwitch(page)).toBeFocused();
+    await transitions(page);
+    expect(await ring(page)).toBe(red);
   });
 });
 

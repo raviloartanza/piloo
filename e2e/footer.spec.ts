@@ -76,20 +76,20 @@ test("ends with the note: the year of the build, Piloo, the version of the relea
   expect(siteVersion()).toMatch(/^v\d+\.\d+\.\d+$/);
 });
 
-test("sets the note's dots in Orange and the column titles in Red", async ({ page }) => {
+test("sets the note's dots in Red light and the column titles in Red", async ({ page }) => {
   await page.goto("/");
   const dots = await footer(page).locator(".foot-note b").evaluateAll((all) => all.map((e) => getComputedStyle(e).color));
   expect(dots).toHaveLength(2);
   expect(new Set(dots).size).toBe(1);
-  const orange = await page.evaluate(() => {
+  const redLight = await page.evaluate(() => {
     const probe = document.createElement("i");
-    probe.style.color = "var(--color-orange)";
+    probe.style.color = "var(--color-red-light)";
     document.body.append(probe);
     const colour = getComputedStyle(probe).color;
     probe.remove();
     return colour;
   });
-  expect(dots[0]).toBe(orange);
+  expect(dots[0]).toBe(redLight);
 });
 
 test("switches its layout at the widths of the reference: one column at 1100 px and below, a closer gap between the columns at 560 px and below", async ({ page }, testInfo) => {

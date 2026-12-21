@@ -33,7 +33,7 @@ const luminance = ([r, g, b]: Rgb) => {
 };
 const contrast = (a: Rgb, b: Rgb) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
-const colours: Colours = { base: token("black"), red: token("red"), orange: token("orange") };
+const colours: Colours = { base: token("black"), red: token("red"), redLight: token("red-light") };
 const sections = [
   { name: "the hero", share: 0.5, strength: STRENGTH.hero },
   { name: "Projects", share: 0, strength: STRENGTH.projects },
@@ -49,11 +49,11 @@ describe("the field's strength and tone (DESIGN.md, Effects, 1-Bit Dithering)", 
     expect(FIELD_FPS).toBe(22);
   });
 
-  it("makes every lit cell one dim warm tone: Black moved a little way toward Red, neutral, or Orange", () => {
+  it("makes every lit cell one dim warm tone: Black moved a little way toward Red, neutral, or Red light", () => {
     const projects = fieldTone(colours, 0, STRENGTH.projects);
     const contacts = fieldTone(colours, 1, STRENGTH.contacts);
     const hero = fieldTone(colours, 0.5, STRENGTH.hero);
-    // Redder in Projects, warmer toward Orange in Contacts, and always close to Black.
+    // Redder in Projects, lighter toward Red light in Contacts, and always close to Black.
     expect(projects[0] - projects[1]).toBeGreaterThan(contacts[0] - contacts[1]);
     expect(contacts[1]).toBeGreaterThan(projects[1]);
     for (const tone of [projects, contacts, hero]) {
@@ -82,9 +82,9 @@ describe("the island's text on the field's brightest cell", () => {
     }
   }
 
-  it("keeps the live line's arrow, in Orange, above 3:1", () => {
+  it("keeps the live line's arrow, in Red light, above 3:1", () => {
     for (const { share, strength } of sections) {
-      expect(contrast(token("orange"), fieldTone(colours, share, strength))).toBeGreaterThanOrEqual(3);
+      expect(contrast(token("red-light"), fieldTone(colours, share, strength))).toBeGreaterThanOrEqual(3);
     }
   });
 });

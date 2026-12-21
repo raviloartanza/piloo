@@ -190,10 +190,10 @@ describe("the opening", () => {
 });
 
 describe("the heat bands of the lip", () => {
-  // White nearest the gap, then Orange, then Red, then the cover (DESIGN.md, Effects, Pixel Transition).
+  // White nearest the gap, then Red light, then Red, then the cover (DESIGN.md, Effects, Pixel Transition).
   const NONE = 0;
   const WHITE = 1;
-  const ORANGE = 2;
+  const RED_LIGHT = 2;
   const RED = 3;
   const sweep = (k: number, age = 1000) => {
     const seen = new Set<number>();
@@ -203,20 +203,20 @@ describe("the heat bands of the lip", () => {
 
   it("is White at the gap and Red or the cover well away from it", () => {
     expect(sweep(0)).toEqual(new Set([WHITE]));
-    for (const band of sweep(9)) expect([NONE, RED, ORANGE]).toContain(band);
+    for (const band of sweep(9)) expect([NONE, RED, RED_LIGHT]).toContain(band);
     expect(sweep(9).has(WHITE)).toBe(false);
     expect(sweep(13)).toEqual(new Set([NONE]));
   });
 
-  it("reads White, then Orange, then Red, outward", () => {
+  it("reads White, then Red light, then Red, outward", () => {
     const share = (k: number, band: number) => {
       let hits = 0;
       for (let idx = 0; idx < 400; idx++) if (heatBand(k, idx, 1000, 0) === band) hits++;
       return hits / 400;
     };
-    expect(share(3, ORANGE)).toBeGreaterThan(0.6);
+    expect(share(3, RED_LIGHT)).toBeGreaterThan(0.6);
     expect(share(5.5, RED)).toBeGreaterThan(0.6);
-    expect(share(2.5, WHITE) + share(2.5, ORANGE)).toBeGreaterThan(0.95);
+    expect(share(2.5, WHITE) + share(2.5, RED_LIGHT)).toBeGreaterThan(0.95);
   });
 
   it("burns narrower while a column is young, and a block of it re-rolls about every 110 ms", () => {

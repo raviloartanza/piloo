@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { REST_AT } from "../src/effects/project-preview.ts";
-import { expect, scrollGently, storeFx, test, whenSettled } from "./support";
+import { expect, painted, scrollGently, storeFx, test, whenSettled } from "./support";
 
 // The filled project card (DESIGN.md, Effects, Ring Carousel 3D): its preview, Tilt Card, and the two
 // live activities the ring raises. The ring and the island are reached through their DOM and the
@@ -259,16 +259,18 @@ test.describe("the preview", () => {
 });
 
 test.describe("hover and focus", () => {
-  /** The colour of a token, as the browser writes it. */
-  const token = (page: Page, name: string) =>
-    page.evaluate((property) => {
-      const probe = document.createElement("i");
-      probe.style.color = `var(${property})`;
-      document.body.append(probe);
-      const colour = getComputedStyle(probe).color;
-      probe.remove();
-      return colour;
-    }, name);
+  /** A token's colour as the browser paints it (`painted`): a computed colour is `lab()` or `oklch()`, never `rgb()`. */
+  const token = async (page: Page, name: string) =>
+    painted(page, await page.evaluate((property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(), name));
+
+  /** The card's border and its shadow's colour, each as painted: a state moves only these two neutrals, never the card's hue. */
+  const style = (page: Page) =>
+    card(page, 0)
+      .evaluate((e) => {
+        const { borderTopColor, boxShadow } = getComputedStyle(e);
+        return { border: borderTopColor, shadow: boxShadow, shadowColour: boxShadow.slice(0, boxShadow.search(/\s-?[\d.]+px/)) };
+      })
+      .then(async ({ border, shadow, shadowColour }) => ({ border: await painted(page, border), shadow, shadowColour: await painted(page, shadowColour) }));
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
@@ -277,29 +279,29 @@ test.describe("hover and focus", () => {
     await settled(page);
   });
 
-  test("turn the border Red and the shadow 9 px 9 px in Red dim on a fine pointer", async ({ page }, testInfo) => {
+  test("turn the border White and the shadow 9 px 9 px Line on a fine pointer", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "laptop", "a fine pointer is the laptop's");
-    const style = () => card(page, 0).evaluate((e) => ({ border: getComputedStyle(e).borderTopColor, shadow: getComputedStyle(e).boxShadow }));
     // The card's own transition settles first (the shadow eases in as the page opens).
-    await expect.poll(async () => (await style()).shadow).toContain("6px 6px");
-    expect((await style()).border).not.toBe(await token(page, "--color-red"));
+    await expect.poll(async () => (await style(page)).shadow).toContain("6px 6px");
+    const rest = await style(page);
+    expect(rest.border).toBe(await token(page, "--color-line"));
+    expect(rest.shadowColour).toBe(await token(page, "--color-line-dim"));
 
     await link(page).hover();
-    await expect.poll(async () => (await style()).border).toBe(await token(page, "--color-red"));
-    const hovered = await style();
+    await expect.poll(async () => (await style(page)).border).toBe(await token(page, "--color-white"));
+    const hovered = await style(page);
     expect(hovered.shadow).toContain("9px 9px");
-    expect(hovered.shadow).toContain(await token(page, "--color-red-dim"));
+    expect(hovered.shadowColour).toBe(await token(page, "--color-line"));
   });
 
-  test("turn the border Red and the shadow 9 px 9 px in Red dim on keyboard focus", async ({ page }) => {
+  test("turn the border White and the shadow 9 px 9 px Line on keyboard focus", async ({ page }) => {
     await stage(page).focus();
     await page.keyboard.press("Tab");
     await expect(link(page)).toBeFocused();
-    const style = () => card(page, 0).evaluate((e) => ({ border: getComputedStyle(e).borderTopColor, shadow: getComputedStyle(e).boxShadow }));
-    await expect.poll(async () => (await style()).border).toBe(await token(page, "--color-red"));
-    const focused = await style();
+    await expect.poll(async () => (await style(page)).border).toBe(await token(page, "--color-white"));
+    const focused = await style(page);
     expect(focused.shadow).toContain("9px 9px");
-    expect(focused.shadow).toContain(await token(page, "--color-red-dim"));
+    expect(focused.shadowColour).toBe(await token(page, "--color-line"));
   });
 });
 

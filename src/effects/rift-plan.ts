@@ -52,9 +52,9 @@ const vnoise = (x: number, seed: number) => {
 };
 
 /** What a block of the lip burns as. */
-export const HEAT = { none: 0, white: 1, orange: 2, red: 3 } as const;
+export const HEAT = { none: 0, white: 1, redLight: 2, red: 3 } as const;
 /** The outer edge of each colour, in blocks from the gap (jittered per block). */
-const BAND = { white: 1.9, orange: 4.2, red: 7 };
+const BAND = { white: 1.9, redLight: 4.2, red: 7 };
 /** How often, in seconds, a block of the lip, of the crack line, or of its embers re-rolls; by how many blocks at most a band edge strays; and the share of blocks just ahead of the fire that glow. */
 export const FLICKER_EVERY = 0.11;
 const FLICKER_MS = ms(FLICKER_EVERY);
@@ -63,7 +63,7 @@ const EMBER = 0.075;
 
 /**
  * What the block `k` blocks from the gap burns as, `idx` being its place on the lip, `age` ms after
- * its column opened, at `t` ms: White nearest the gap, then Orange, then Red, then the cover, with
+ * its column opened, at `t` ms: White nearest the gap, then Red light, then Red, then the cover, with
  * a few embers just beyond. A young column burns narrow, and the edges flicker block by block.
  */
 export function heatBand(k: number, idx: number, age: number, t: number) {
@@ -71,9 +71,9 @@ export function heatBand(k: number, idx: number, age: number, t: number) {
   const slot = Math.floor(t / FLICKER_MS + hash(idx * 5 + 3) * 4);
   const reach = (k + (hash(idx * 3 + 17) * 2 - 1) * 0.9 + (hash(idx * 13 + slot * 977) - 0.5) * FLICKER) / spread;
   if (reach < BAND.white) return HEAT.white;
-  if (reach < BAND.orange) return HEAT.orange;
+  if (reach < BAND.redLight) return HEAT.redLight;
   if (reach < BAND.red) return HEAT.red;
-  if (reach < BAND.red + 2.6 && hash(idx * 17 + Math.floor(t / 170) * 331) < EMBER) return hash(idx * 19 + 5) < 0.3 ? HEAT.orange : HEAT.red;
+  if (reach < BAND.red + 2.6 && hash(idx * 17 + Math.floor(t / 170) * 331) < EMBER) return hash(idx * 19 + 5) < 0.3 ? HEAT.redLight : HEAT.red;
   return HEAT.none;
 }
 

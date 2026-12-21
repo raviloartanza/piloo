@@ -315,7 +315,7 @@ html[data-motion="off"] .nav-label {
 
 /* The keyboard focus ring, drawn again above the block. */
 .highlight-copy a.focus {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-red-light);
   outline-offset: -2px;
 }
 
@@ -384,7 +384,7 @@ html[data-motion] .island-live {
   flex: none;
   width: 1.05em;
   height: 1.05em;
-  color: var(--color-orange);
+  color: var(--color-red-light);
 }
 
 .island-live:not([data-icon]) .live-arrow {
@@ -463,9 +463,9 @@ html[data-motion] .island-live {
     background-color 0.2s ease-out;
 }
 
-.fx-switch:hover .fx-track,
-.fx-switch:focus-visible .fx-track {
-  box-shadow: inset 0 0 0 1px var(--color-red);
+/* Off, the ring lightens from Ink mute to White; on, the track stays Red (a ring of another hue would change it). */
+html:not([data-motion="on"]) .fx-switch:is(:hover, :focus-visible) .fx-track {
+  box-shadow: inset 0 0 0 1px var(--color-white);
 }
 
 html[data-motion="on"] .fx-track {

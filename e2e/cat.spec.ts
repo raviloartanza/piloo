@@ -74,7 +74,7 @@ test.describe("on the laptop", () => {
     expect(total).toBeLessThanOrEqual(400 * 1024);
   });
 
-  onLaptop("is reached by Tab after the hero's buttons, wears the dashed Orange outline, and reacts to a press", async (page) => {
+  onLaptop("is reached by Tab after the hero's buttons, wears the dashed Red light outline, and reacts to a press", async (page) => {
     await page.goto("/");
     await landed(page);
     const order: string[] = [];
@@ -98,16 +98,16 @@ test.describe("on the laptop", () => {
     expect(outline.outlineStyle).toBe("dashed");
     expect(outline.outlineWidth).toBe("2px");
     expect(outline.outlineOffset).toBe("2px");
-    // The same Orange as every other outline.
-    const orange = await page.evaluate(() => {
+    // The same Red light as every other outline.
+    const redLight = await page.evaluate(() => {
       const probe = document.createElement("i");
-      probe.style.color = "var(--color-orange)";
+      probe.style.color = "var(--color-red-light)";
       document.body.append(probe);
       const colour = getComputedStyle(probe).color;
       probe.remove();
       return colour;
     });
-    expect(outline.outlineColor).toBe(orange);
+    expect(outline.outlineColor).toBe(redLight);
 
     // Enter on the focused button is a press: the cat answers with a bubble, which is a decoration
     // (a screen reader hears the button's name, not the bubble) and takes no pointer.

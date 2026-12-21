@@ -94,8 +94,8 @@
 /* Without the pixel fill (script not run yet, or no script) a fine pointer gets the plain fill. Touch has none. */
 @media (hover: hover) and (pointer: fine) {
   .btn:not([data-fill-ready]):is(:hover, :focus-visible) {
-    background: var(--color-orange);
-    border-color: var(--color-orange);
+    background: var(--color-red-light);
+    border-color: var(--color-red-light);
     color: var(--color-black);
   }
 

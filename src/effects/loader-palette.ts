@@ -10,7 +10,7 @@ const TOKENS = {
   white: "--color-white",
   red: "--color-red",
   redDim: "--color-red-dim",
-  orange: "--color-orange",
+  redLight: "--color-red-light",
   panel: "--color-panel",
   panel2: "--color-panel-2",
   line: "--color-line",

@@ -41,9 +41,9 @@ describe("the orb's settings", () => {
     expect(orb.uy.filter((y) => y > 0)).toHaveLength(COUNT / 2);
   });
 
-  it("colours a few particles red and orange, and the rest ink", () => {
+  it("colours a few particles red and red light, and the rest ink", () => {
     const { tone } = createOrb();
-    expect(tone.filter((t) => t === Tone.Orange).length).toBeGreaterThan(0);
+    expect(tone.filter((t) => t === Tone.RedLight).length).toBeGreaterThan(0);
     expect(tone.filter((t) => t === Tone.Red).length).toBeGreaterThan(0);
     expect(tone.filter((t) => t === Tone.Ink).length).toBeGreaterThan(COUNT / 2);
   });
@@ -191,7 +191,7 @@ function recorder() {
   };
   return { g: g as unknown as CanvasRenderingContext2D, fills };
 }
-const PALETTE = ["ink", "ink dim", "red", "orange"];
+const PALETTE = ["ink", "ink dim", "red", "red light"];
 
 describe("drawing", () => {
   it("is under a hundred fillRect calls, each on whole device pixels, at any display scaling", () => {
@@ -228,8 +228,8 @@ describe("drawing", () => {
     run(orb, "text", 3, false);
     const { g, fills } = recorder();
     drawOrb(g, orb, { dpr: 1, centre: 48 }, PALETTE);
-    // Orange, 5.5 px right of the centre: its 2 px square starts at 48 + 5.5 - 1 = 52.5, which is the pixel 52.
-    expect(fills.find((fill) => fill.style === "orange")).toMatchObject({ x: 52, y: 47, w: 2, h: 2 });
+    // Red light, 5.5 px right of the centre: its 2 px square starts at 48 + 5.5 - 1 = 52.5, which is the pixel 52.
+    expect(fills.find((fill) => fill.style === "red light")).toMatchObject({ x: 52, y: 47, w: 2, h: 2 });
   });
 
   it("leaves out the particles that have faded", () => {

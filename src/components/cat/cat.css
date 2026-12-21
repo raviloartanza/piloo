@@ -22,7 +22,7 @@
 }
 
 .cat-hit:focus-visible {
-  outline: 2px dashed var(--color-orange);
+  outline: 2px dashed var(--color-red-light);
   outline-offset: 2px;
 }
 

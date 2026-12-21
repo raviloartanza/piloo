@@ -6,7 +6,7 @@ import { gsap } from "./motion-engine";
 // The ASCII dividers (`DESIGN.md`, Layout and Spacing, ASCII dividers; Effects, Entrance
 // Choreography): an 84 px band across the page, at the bottom of the hero and between Projects and
 // Contacts. It is a skyline of glyphs from the ramp `@%#*+=-:.` on 9 × 14 cells, five rows, whose
-// crest rolls slowly: the densest glyphs on top in Red, fading down through Orange to Ink mute. It
+// crest rolls slowly: the densest glyphs on top in Red, fading down through Red light to Ink mute. It
 // is drawn on canvas 2D, only while it is on screen, and is one still frame with motion off. The
 // entrance prints it from left to right, its front edge ten columns soft.
 
@@ -51,7 +51,7 @@ export function crestHeight(column: number, time: number, seed: number) {
 
 const TIERS = [
   { glyphs: "@#%", colour: "red", alpha: 0.95 },
-  { glyphs: "%#*", colour: "orange", alpha: 0.7 },
+  { glyphs: "%#*", colour: "redLight", alpha: 0.7 },
   { glyphs: "*+=", colour: "inkMute", alpha: 0.55 },
   { glyphs: "-:.", colour: "inkMute", alpha: 0.32 },
 ] as const;
@@ -126,7 +126,7 @@ export function setupDivider(canvas: HTMLCanvasElement, { animate, seed }: { ani
   const context = canvas.getContext("2d")!;
   const style = getComputedStyle(document.documentElement);
   loadPalette(style);
-  const colours = { red: col("red"), orange: col("orange"), inkMute: col("inkMute") };
+  const colours = { red: col("red"), redLight: col("redLight"), inkMute: col("inkMute") };
   const font = `400 ${FONT_SIZE}px ${style.getPropertyValue("--font-jetbrains").trim()}`;
 
   let width = 0;

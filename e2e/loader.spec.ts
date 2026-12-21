@@ -493,7 +493,7 @@ test.describe("the rift", () => {
     expect(lasted).toBeLessThan(4.4 + 0.1);
   });
 
-  test("burns its lip in White, Orange, and Red, and breaks the cover into Black blocks and nothing else", async ({ page }) => {
+  test("burns its lip in White, Red light, and Red, and breaks the cover into Black blocks and nothing else", async ({ page }) => {
     await begin(page);
     await untilRift(page);
     await advance(page, 1.6);
@@ -505,21 +505,21 @@ test.describe("the rift", () => {
         context.fillRect(0, 0, 1, 1);
         return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
       };
-      return { white: resolve("oklch(0.93 0.012 85)"), orange: resolve("oklch(0.79 0.14 62)"), red: resolve("oklch(0.62 0.21 27)") };
+      return { white: resolve("oklch(0.93 0.012 85)"), redLight: resolve("oklch(0.79 0.12 27)"), red: resolve("oklch(0.62 0.21 27)") };
     });
     const { data } = await pixelsOf(page, "canvas.rift");
     const near = (at: number, colour: number[], tolerance: number) =>
       Math.abs(data[at] - colour[0]) + Math.abs(data[at + 1] - colour[1]) + Math.abs(data[at + 2] - colour[2]) < tolerance;
-    // The crack's blend from White to Orange: a point on the line between them.
+    // The crack's blend from White to Red light: a point on the line between them.
     const onLine = (at: number) => {
-      const [a, b] = [heat.white, heat.orange];
+      const [a, b] = [heat.white, heat.redLight];
       const span = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       const length = span[0] ** 2 + span[1] ** 2 + span[2] ** 2;
       const k = Math.max(0, Math.min(1, ((data[at] - a[0]) * span[0] + (data[at + 1] - a[1]) * span[1] + (data[at + 2] - a[2]) * span[2]) / length));
       return near(at, [a[0] + span[0] * k, a[1] + span[1] * k, a[2] + span[2] * k], 6);
     };
     let white = 0;
-    let orange = 0;
+    let redLight = 0;
     let red = 0;
     let black = 0;
     let gap = 0;
@@ -529,13 +529,13 @@ test.describe("the rift", () => {
       else if (data[at + 3] !== 255) stray++;
       else if (near(at, [0x12, 0x0e, 0x0c], 4)) black++;
       else if (near(at, heat.white, 6)) white++;
-      else if (near(at, heat.orange, 6)) orange++;
+      else if (near(at, heat.redLight, 6)) redLight++;
       else if (near(at, heat.red, 6)) red++;
       else if (!onLine(at)) stray++;
     }
     expect(stray, "pixels that are half see-through or of another colour").toBe(0);
     expect(white).toBeGreaterThan(500);
-    expect(orange).toBeGreaterThan(500);
+    expect(redLight).toBeGreaterThan(500);
     expect(red).toBeGreaterThan(500);
     // The cover still holds most of the screen, and the page shows through where it has broken.
     expect(black).toBeGreaterThan(gap);

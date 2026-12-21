@@ -14,7 +14,7 @@
   --color-red: oklch(0.68 0.2 27);
   --color-red-text: oklch(0.72 0.16 27);
   --color-red-dim: oklch(0.4 0.12 27);
-  --color-orange: oklch(0.79 0.14 62);
+  --color-red-light: oklch(0.79 0.12 27);
   --color-button-dark: oklch(0.2 0.01 50);
   --color-dither-a: oklch(0.275 0.035 40);
   --color-dither-b: oklch(0.315 0.05 40);
@@ -54,7 +54,7 @@
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-red-light);
   outline-offset: 3px;
 }
 

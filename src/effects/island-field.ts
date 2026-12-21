@@ -4,10 +4,10 @@ import { BAYER8, clamp } from "./loader-layout";
 // 1-Bit Dithering (TOOLKIT.md) behind the Dynamic Island's contents, in canvas 2D: a slow drifting
 // value noise is compared with the 8 by 8 Bayer matrix, one canvas pixel per cell, written with
 // `putImageData` at about 22 frames a second and scaled up with `image-rendering: pixelated`. It
-// has two colours only: the page's Black and one dim warm tone made of the Red and Orange tokens at
+// has two colours only: the page's Black and one dim warm tone made of the Red and Red light tokens at
 // a low strength, so every lit cell is the same colour and the text above it always has the same,
-// known contrast. The tone follows the section in view (the hero neutral, Projects warmer Red,
-// Contacts warmer Orange); a live activity sends one soft ripple through it; it drifts faster while
+// known contrast. The tone follows the section in view (the hero neutral, Projects Red,
+// Contacts Red light); a live activity sends one soft ripple through it; it drifts faster while
 // the island morphs and settles after; on a fine pointer it leans a little toward the pointer. It
 // draws nothing while the island or the tab is not visible, and with FX off it is one still frame.
 
@@ -28,22 +28,22 @@ const MAX_STEP = 0.1;
 const RIPPLE = { duration: 1.0, reach: 300, width: 15, amplitude: 0.55 } as const;
 
 type Rgb = readonly [number, number, number];
-export type Colours = { base: Rgb; red: Rgb; orange: Rgb };
+export type Colours = { base: Rgb; red: Rgb; redLight: Rgb };
 
 type Channels = [number, number, number];
 
-/** Writes into `out` the colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
-function toneInto(out: Channels, { base, red, orange }: Colours, orangeShare: number, strength: number) {
+/** Writes into `out` the colour of every lit cell: the Black moved `strength` of the way to the Red-to-Red light mix at `redLightShare`. */
+function toneInto(out: Channels, { base, red, redLight }: Colours, redLightShare: number, strength: number) {
   for (let c = 0; c < 3; c++) {
-    const warm = red[c] + (orange[c] - red[c]) * orangeShare;
+    const warm = red[c] + (redLight[c] - red[c]) * redLightShare;
     out[c] = Math.round(base[c] + (warm - base[c]) * strength);
   }
   return out;
 }
 
-/** The colour of every lit cell: the Black moved `strength` of the way to the Red-to-Orange mix at `orangeShare`. */
-export const fieldTone = (colours: Colours, orangeShare: number, strength: number): Rgb =>
-  toneInto([0, 0, 0], colours, orangeShare, strength);
+/** The colour of every lit cell: the Black moved `strength` of the way to the Red-to-Red light mix at `redLightShare`. */
+export const fieldTone = (colours: Colours, redLightShare: number, strength: number): Rgb =>
+  toneInto([0, 0, 0], colours, redLightShare, strength);
 
 // A value noise on a periodic 128 by 128 lattice, hashed once: the work per cell is four table reads.
 const LATTICE = 128;
@@ -77,8 +77,8 @@ const smooth = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Where the tone sits between Red (0) and Orange (1), and how strong it is, for a section. */
-const toneOf = (tone: Tone) => ({ orange: tone === "projects" ? 0 : tone === "contacts" ? 1 : 0.5, strength: STRENGTH[tone] });
+/** Where the tone sits between Red (0) and Red light (1), and how strong it is, for a section. */
+const toneOf = (tone: Tone) => ({ redLight: tone === "projects" ? 0 : tone === "contacts" ? 1 : 0.5, strength: STRENGTH[tone] });
 
 export type Pointer = { x: number; y: number };
 
@@ -103,7 +103,7 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
   let still = false;
   let drawn = false;
   const lit: Channels = [0, 0, 0];
-  const current: { orange: number; strength: number } = { orange: 0.5, strength: STRENGTH.hero };
+  const current: { redLight: number; strength: number } = { redLight: 0.5, strength: STRENGTH.hero };
   const goal = { ...current };
   // The ripples in flight, as their ages, the oldest first (at most two); a frame writes their rings in place.
   const ripples: number[] = [];
@@ -116,7 +116,7 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
 
   function draw(width: number, height: number) {
     if (!image || !pixels) return;
-    toneInto(lit, palette, current.orange, current.strength);
+    toneInto(lit, palette, current.redLight, current.strength);
     const litPixel = pack(lit[0], lit[1], lit[2]);
     const basePixel = pack(palette.base[0], palette.base[1], palette.base[2]);
     // Only the cells the island shows, and a margin for the next frames of a growing island, are
@@ -169,7 +169,7 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
 
   /** One still frame at the tone of the section in view, with the pointer, the ripples, and the morph let go. */
   function paintStill() {
-    current.orange = goal.orange;
+    current.redLight = goal.redLight;
     current.strength = goal.strength;
     draw(0, 0);
   }
@@ -205,10 +205,10 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
     /** The tone of the section in view; `now` puts it there at once instead of crossfading. */
     setTone(tone: Tone, now: boolean) {
       const next = toneOf(tone);
-      goal.orange = next.orange;
+      goal.redLight = next.redLight;
       goal.strength = next.strength;
       if (now) {
-        current.orange = goal.orange;
+        current.redLight = goal.redLight;
         current.strength = goal.strength;
       }
       if (still) paintStill();
@@ -241,7 +241,7 @@ export function createField(canvas: HTMLCanvasElement, colours: Colours) {
       boost += ((morphing ? 1 : 0) - boost) * (1 - Math.exp(-step * (morphing ? 9 : 2.2)));
       time += step * (1 + MORPH_BOOST * boost);
       const follow = 1 - Math.exp(-step * 2.6);
-      current.orange += (goal.orange - current.orange) * follow;
+      current.redLight += (goal.redLight - current.redLight) * follow;
       current.strength += (goal.strength - current.strength) * follow;
       for (let i = 0; i < ripples.length; i++) ripples[i] += step;
       // The oldest is first, so the ones that are over are at the front.

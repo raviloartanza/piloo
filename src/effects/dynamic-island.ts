@@ -133,7 +133,7 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
   const all: Spring[] = Object.values(springs);
 
   loadPalette(getComputedStyle(document.documentElement));
-  const field = createField(part<HTMLCanvasElement>("field"), { base: channels("black"), red: channels("red"), orange: channels("orange") });
+  const field = createField(part<HTMLCanvasElement>("field"), { base: channels("black"), red: channels("red"), redLight: channels("redLight") });
   const drop = createDrop(dropCanvas);
 
   // What the page and the visitor say now.
