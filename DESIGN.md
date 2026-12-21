@@ -19,7 +19,7 @@ Piloo, read as it is spelled: the PO's own nickname, so the portfolio carries th
 ### Logo
 
 - The application ships `piloo_white.svg`, on dark backgrounds, copied from the workspace's `logos/` folder; `piloo_black.svg` stays in `logos/` and is not copied into the application, which has no light background.
-- Icon background: Black (`#120E0C`), with `piloo_white.svg` on it. The icons keep the logo's cells on whole pixels: the favicon sets the logo at 3/4 of its width, centred (12 px at 16 px, in cells of 3 px), since a larger logo would be cut by the rounded corners; the iOS icon at 2/3 of its width (a margin of one sixth); the link preview image as a centred 360 px square.
+- Icon background: Black, written `#120E0C` in the icons, with `piloo_white.svg` on it. The icons keep the logo's cells on whole pixels: the favicon sets the logo at 3/4 of its width, centred (12 px at 16 px, in cells of 3 px), since a larger logo would be cut by the rounded corners; the iOS icon at 2/3 of its width (a margin of one sixth); the link preview image as a centred 360 px square.
 - Beside the logo (the full island, the footer), the name is set as the wordmark PILOO in Antonio 700, uppercase, in the same White, its cap height 62.5% of the logo's height (10 px beside the 16 px logo of the island, 25 px beside the 40 px logo of the footer). The loader shows the logo alone, with no wordmark.
 - The loader builds the logo from the copy of `piloo_white.svg` in the application's assets: sixteen cells of 400 units on a 1600 × 1600 canvas, drawn as nine pieces (seven whole cells and two chamfer wedges). The shapes and the colour are never changed.
 
@@ -56,9 +56,10 @@ Dark only (`color-scheme: dark`).
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Black | `#120E0C` (`oklch(0.17 0.008 50)`) | Page background; text on red, orange, and white fills |
-| White | `#EBE7DF` (`oklch(0.93 0.012 85)`) | Main text, borders of the outlined button, light fills |
+| Black | `oklch(0.17 0.008 50)` | Page background; text on red, orange, and white fills |
+| White | `oklch(0.93 0.012 85)` | Main text, borders of the outlined button, light fills |
 | Panel | `oklch(0.225 0.008 55)` | Cards, panels, bubbles, the loader's ground tones |
+| Panel 2 | `oklch(0.27 0.009 55)` | The keycap of the loader's tool chip |
 | Line | `oklch(0.4 0.01 60)` | Borders and offset shadows |
 | Line dim | `oklch(0.3 0.008 60)` | Quiet rules and dividers; the outlined button's shadow |
 | Ink dim | `oklch(0.77 0.012 80)` | Secondary text, nav labels |
