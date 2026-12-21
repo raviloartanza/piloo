@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Language | TypeScript, strict mode | Workspace standard |
 | Framework | Next.js, App Router, `output: 'standalone'` | Workspace standard. The site is one statically rendered page; it has no server route |
-| Styling | Tailwind CSS v4, through `@tailwindcss/turbopack` | Workspace standard; the tokens of `DESIGN.md` live in its CSS theme |
+| Styling | Tailwind CSS v4, through `@tailwindcss/turbopack` | Workspace standard; the tokens of `DESIGN.md` live in its CSS theme, written as `oklch()`. The build writes each one as `lab()` behind `@supports`, with a hex fallback, so the built CSS and `getComputedStyle` show `lab()` or hex, never `oklch()` or `rgb()` |
 | Runtime and packages | Node.js active LTS, npm | Workspace standard |
 | Unit and component tests | Vitest | Workspace standard |
 | End-to-end tests | Playwright | Workspace standard |
