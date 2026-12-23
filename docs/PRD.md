@@ -21,7 +21,7 @@ Piloo is the personal portfolio of Ravilo Artanza (nickname Piloo), served at `p
 - No interface language other than English, except the greetings of the hero's bubble (FR-05).
 - No payments, advertisements, or other income from the site itself; custom work is agreed by email or chat.
 - No contact form: visitors use the PO's own channels, so the site stores no visitor data.
-- No tracking script or third-party analytics.
+- No tracking of individual visitors, and no analytics besides Cloudflare Web Analytics, which counts visits for every application (the workspace's `STACK.md`, Public use).
 - No skills section: the PO's skills are not listed on the site.
 - No project detail panel or page: a project card opens the application itself.
 
