@@ -76,9 +76,7 @@ The owner, who adds each newly released application to Projects. They want an up
 
 ## Success Metrics
 
-- Monthly unique visitors to `piloo.site`, read from Cloudflare's analytics for the domain, grow over the first three months after release.
-- At least one in five visitors comes back within 30 days, read from the same source where it reports returning visitors.
-- At least two enquiries a month reach the PO through the site's contact channels, counted by the PO.
+None: the PO sets no numeric target for the site.
 
 ## Release Scope
 
