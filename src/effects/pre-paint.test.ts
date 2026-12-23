@@ -149,7 +149,7 @@ describe("the failsafe that shows every final state when the page's script fails
     expect(inline.attributes).toEqual({ "data-fx": "on" });
   });
 
-  it("ignores a script from another origin that fails to load or is blocked, such as a beacon a CDN inserts", () => {
+  it("ignores a script from another origin that fails to load or is blocked, such as a beacon a CDN inserts and an ad blocker stops", () => {
     const page = build({});
     page.raise(script("https://static.cloudflareinsights.com/beacon.min.js"));
     page.raise(script("https://piloo.example.evil.test/app.js"));
