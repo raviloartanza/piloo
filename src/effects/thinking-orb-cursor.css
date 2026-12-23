@@ -1,4 +1,4 @@
-/* The Thinking Orb Cursor (TOOLKIT.md). The orb's module imports this file, so a touch screen never fetches it. */
+/* The Thinking Orb Cursor (DESIGN.md, Effects). The orb's module imports this file, so a touch screen never fetches it. */
 
 /*
  * The orb is a manual popover, so it lives in the top layer, above the loader's cover and every z-index. A

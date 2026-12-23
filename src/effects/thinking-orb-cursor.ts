@@ -7,7 +7,7 @@ import { orbStateFor } from "./orb-target";
 import { createTickerLoop } from "./ticker-host";
 import "./thinking-orb-cursor.css";
 
-// Thinking Orb Cursor (TOOLKIT.md): on a mouse or trackpad the pointer is a small orb of square
+// Thinking Orb Cursor (DESIGN.md, Effects): on a mouse or trackpad the pointer is a small orb of square
 // particles (`orb-particles.ts`) on one canvas 2D, fixed above the page and moved by `transform` from
 // `pointermove`. Over a link or a control it tightens into a ring with a short label beside it; a
 // click throws the particles outward and they gather again; over text it shrinks to a few particles.

@@ -1,6 +1,6 @@
 import type { OrbMode } from "./orb-particles";
 
-// What lies under the pointer decides the orb's state (TOOLKIT.md, Thinking Orb Cursor): a ring with a
+// What lies under the pointer decides the orb's state (Thinking Orb Cursor, DESIGN.md, Effects): a ring with a
 // label over anything clickable, a few particles over text, the globe anywhere else.
 
 /** What a click does: links, buttons, summaries, and anything that carries a word of its own in `data-cursor`. */

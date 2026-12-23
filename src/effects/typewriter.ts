@@ -2,7 +2,7 @@ import type { Plan } from "@/background/frame-plan";
 import { motionOn } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// Typewriter (TOOLKIT.md) on the hero's bubble: a greeting that types itself, holds, erases down to
+// Typewriter (DESIGN.md, Effects) on the hero's bubble: a greeting that types itself, holds, erases down to
 // the cursor alone, and gives way to the next. The sequencing is a pure function of time, so a unit test
 // holds every case; `setupTypewriter` writes it to the bubble and keeps the bubble's tail on the
 // gap between the two o of "Piloo". Its frames ride the page's ticker (`createTickerLoop`) only

@@ -1,6 +1,6 @@
 import { gsap, motionOn } from "./motion-engine";
 
-// Text Scramble (TOOLKIT.md), built on GSAP's ScrambleTextPlugin, which the motion engine registers:
+// Text Scramble (DESIGN.md, Effects), built on GSAP's ScrambleTextPlugin, which the motion engine registers:
 // the characters of a short label cycle through random glyphs and resolve one by one, left to
 // right. It runs on hover and keyboard focus (`setupHoverScramble`) and when the island names a new
 // section (`scramble`). The real text stays in the DOM, visually hidden, for assistive technology;

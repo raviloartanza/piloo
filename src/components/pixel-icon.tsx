@@ -1,4 +1,4 @@
-// Pixel Icons (TOOLKIT.md): each icon is one symbol on a 12 × 12 grid, drawn only from whole-unit
+// Pixel Icons (DESIGN.md, Effects): each icon is one symbol on a 12 × 12 grid, drawn only from whole-unit
 // rectangles, in one hidden sprite at the top of the page; a use is a small `svg` sized in `em`, in
 // the label's own colour. The sprite holds only the icons `DESIGN.md` uses.
 

@@ -6,7 +6,7 @@ import { beginRift, cancelRift, createUnit, gsap, openPage, pageOpen, registerSe
 import { createRift, type Rift } from "./pixel-transition-rift";
 import { LOADER_KEY } from "./pre-paint";
 
-// Motion Logo Loader (TOOLKIT.md): one canvas 2D, sized to the screen in device pixels, redrawn by
+// Motion Logo Loader (DESIGN.md, Effects): one canvas 2D, sized to the screen in device pixels, redrawn by
 // one GSAP timeline whose update draws the frame for its time (`loader-film.ts`). When the film ends
 // the rift (Pixel Transition, `pixel-transition-rift.ts`) draws the film's last frame into its own
 // bitmap and opens on exactly that frame, once the page's fonts and its background scene are there;

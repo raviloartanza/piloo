@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     ".lighthouseci/**",
-    ".prototypes/**",
+    ".worktrees/**",
     "next-env.d.ts",
   ]),
   {

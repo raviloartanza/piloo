@@ -1,6 +1,6 @@
 import { gsap, SplitText } from "./motion-engine";
 
-// Masked Rise (TOOLKIT.md): the letters of a display word, or the lines of a sentence, slide up into
+// Masked Rise (DESIGN.md, Effects): the letters of a display word, or the lines of a sentence, slide up into
 // place out of a mask just below them, and the word's shadow slides out from behind it. The helpers
 // add their tweens to the unit's timeline; the unit owns the timeline and its final state.
 

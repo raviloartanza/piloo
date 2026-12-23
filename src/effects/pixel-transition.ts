@@ -2,7 +2,7 @@ import type { Plan } from "@/background/frame-plan";
 import { gsap, motionOn, subscribeMotion } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// Pixel Transition, button form (TOOLKIT.md): hovering or focusing a button fills it with small
+// Pixel Transition, button form (DESIGN.md, Effects): hovering or focusing a button fills it with small
 // square cells from its bottom-left corner to its top-right, and leaving clears them in the same
 // order. One canvas 2D per button, made on first use, drawn on whole device pixels. The rift form,
 // which opens the page from the loader, is a later ticket's. This module loads only under a fine

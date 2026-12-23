@@ -1,4 +1,4 @@
-// The particles of the Thinking Orb Cursor (TOOLKIT.md): 64 square particles on a Fibonacci sphere
+// The particles of the Thinking Orb Cursor (DESIGN.md, Effects): 64 square particles on a Fibonacci sphere
 // that turns about a tilted axis, each pulled toward a target by a damped spring. The target comes
 // from the orb's state: the sphere (a globe), an evenly spaced ring (over something clickable), or a
 // few particles circling a dot (over text). Everything is a function of the elapsed seconds the

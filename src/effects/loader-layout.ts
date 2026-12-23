@@ -2,7 +2,7 @@ import { gsap } from "gsap";
 import { snap, stroke } from "./device-pixels";
 
 // The whole-pixel layout and the small helpers of the loader's film (Motion Logo Loader in
-// `TOOLKIT.md`). The film is drawn in DEVICE pixels: the canvas is as many pixels as the screen has,
+// `DESIGN.md`, Effects). The film is drawn in DEVICE pixels: the canvas is as many pixels as the screen has,
 // so the logo's edges sit on whole pixels at any display scaling.
 
 const eases = new Map<string, gsap.EaseFunction>();

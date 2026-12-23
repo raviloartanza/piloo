@@ -2,7 +2,7 @@ import type { Plan } from "@/background/frame-plan";
 import { motionOn, subscribeMotion } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// Magnetic Button (TOOLKIT.md): a button drifts a short way toward a mouse pointer that is near it,
+// Magnetic Button (DESIGN.md, Effects): a button drifts a short way toward a mouse pointer that is near it,
 // and its label a little further, then springs back. It is written as two custom properties the
 // button's `transform` reads (`--mx`, `--my`), so nothing around it moves. This module loads only
 // under a fine hovering pointer (`docs/ARCHITECTURE.md`, Loading order).

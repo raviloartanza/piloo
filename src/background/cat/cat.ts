@@ -12,7 +12,7 @@ import { createRig } from "./rig";
 import { CAT_VERTEX } from "./shader";
 import { CAT_WIDTH } from "./width";
 
-// The cat in the background's scene (Virtual Pet, TOOLKIT.md): the model's voxels as one `Points`
+// The cat in the background's scene (Virtual Pet, DESIGN.md, Effects): the model's voxels as one `Points`
 // object in the page's own WebGL canvas, the bone rig that poses them, the walk, and the toy ball. The
 // cat belongs to the hero: its place on the fixed canvas is the hero's own box, read every frame, so
 // it scrolls with the hero like any other content, leaves the view when the hero does and is there

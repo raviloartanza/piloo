@@ -1,7 +1,7 @@
 import { CAT_WIDTH } from "../background/cat/width";
 import { gsap } from "./motion-engine";
 
-// Virtual Pet (TOOLKIT.md; DESIGN.md, Effects): the voxel cat of the hero. Its model, rig, and
+// Virtual Pet (DESIGN.md, Effects): the voxel cat of the hero. Its model, rig, and
 // behaviours are drawn and run in the background's scene (`src/background/cat/`), and only on the
 // laptop; this module is what the page owns of it and the main bundle carries: the hop-in and the
 // cat's plain entrance state. The button over the cat and its bubble load with the cat (`stage.ts`).

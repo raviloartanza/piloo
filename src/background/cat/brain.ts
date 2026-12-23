@@ -2,7 +2,7 @@ import { clamp } from "../math";
 import type { CatOut } from "./cat";
 import { HEART, S } from "./strings";
 
-// The cat's behaviours and its speech bubble (Virtual Pet, TOOLKIT.md). Every behaviour drives the
+// The cat's behaviours and its speech bubble (Virtual Pet, DESIGN.md, Effects). Every behaviour drives the
 // eyes, ears, tail, posture and mouth together: it is a short script of key poses (`poses.ts`), each
 // blended seamlessly into the next, with repeating motions (wiggle, tremble, lick, shake) switched on
 // as traits. Nothing here moves a voxel off its body part; the voxel cat is bone animation only. Blends

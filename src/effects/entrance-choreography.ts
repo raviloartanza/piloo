@@ -1,6 +1,6 @@
 import { gsap } from "./motion-engine";
 
-// Entrance Choreography (TOOLKIT.md): the helpers that build each part of a unit's timeline, and
+// Entrance Choreography (DESIGN.md, Effects): the helpers that build each part of a unit's timeline, and
 // the settings of `DESIGN.md` (Effects). A section builds its unit from them, in its own module.
 
 /**

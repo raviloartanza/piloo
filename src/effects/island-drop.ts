@@ -3,7 +3,7 @@ import { stroke } from "./device-pixels";
 import { BAYER8, clamp, ez, lerp } from "./loader-layout";
 import { col } from "./loader-palette";
 
-// The Dynamic Island's entrance (TOOLKIT.md): a White pixel-stepped droplet hangs from the top edge,
+// The Dynamic Island's entrance (DESIGN.md, Effects): a White pixel-stepped droplet hangs from the top edge,
 // swells, lets go, falls and stretches with its speed, hits the spot where the island will rest
 // (a flat squash, a damped rebound, splash droplets, two dithered rings in Red echoing the
 // loader's), and squares up into the island's seed cell. At that moment the island takes over,

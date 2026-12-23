@@ -2,7 +2,7 @@ import { onGrid, snap, watchDevicePixelRatio } from "./device-pixels";
 import { gsap, motionOn, registerSetup } from "./motion-engine";
 import { isScrambling } from "./text-scramble";
 
-// Sliding Highlight (TOOLKIT.md) on the island's navigation: one solid Red block sits behind the
+// Sliding Highlight (DESIGN.md, Effects) on the island's navigation: one solid Red block sits behind the
 // item of the section in view, moved by `translateX()` and `scaleX()` only. The block is laid out
 // from the rendered boxes of the number and the label of each item, never from guessed font
 // metrics, and measured again whenever something it depends on changes. The navigation's own text

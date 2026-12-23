@@ -1,7 +1,7 @@
 import { onGrid } from "./device-pixels";
 import { gsap, motionOn } from "./motion-engine";
 
-// Stripe Wipe (TOOLKIT.md), the window build: when a mouse rests on a link row, or keyboard focus
+// Stripe Wipe (DESIGN.md, Effects), the window build: when a mouse rests on a link row, or keyboard focus
 // reaches it, a White fill rises in 12 thin vertical strips from left to right, and the row's text
 // turns dark exactly where each strip has passed. Each strip is a fixed window holding a wiper (the
 // fill) and a dark, inert copy of the row, slid the opposite way by the same amount, so the copy

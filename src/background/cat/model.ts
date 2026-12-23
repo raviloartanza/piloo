@@ -1,6 +1,6 @@
 import { rng } from "../random";
 
-// The cat's model (Virtual Pet, TOOLKIT.md): a procedural voxel Scottish Fold, sampled once in its
+// The cat's model (Virtual Pet, DESIGN.md, Effects): a procedural voxel Scottish Fold, sampled once in its
 // sitting pose as a set of rigid voxel groups (bones): hips, torso, chest, head, two front legs, two
 // hind legs, a five-link tail and the toy ball. Every voxel belongs to one bone and never changes
 // bone; poses are bone transforms (`rig.ts`), so no voxel ever leaves its body part. Each bone is

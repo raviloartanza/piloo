@@ -6,7 +6,7 @@ import { mod, placeInRing, placeInRow, slotStep, wrapDistance } from "./ring-pla
 import { setupSlotArt, type SlotArt } from "./slot-art";
 import { createTickerLoop } from "./ticker-host";
 
-// Ring Carousel 3D (TOOLKIT.md, `DESIGN.md` Effects): the projects' ring. The position stays in a
+// Ring Carousel 3D (DESIGN.md, Effects): the projects' ring. The position stays in a
 // native scroller with scroll snap, so touch, trackpad, the arrow keys, `scrollTo`, and Tab work
 // natively; the slots are not in its flow. A sticky scene holds them in one grid cell and this
 // module writes each slot's `transform` from its signed distance to the front slot, on each scroll

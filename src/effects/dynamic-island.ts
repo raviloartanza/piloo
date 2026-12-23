@@ -40,7 +40,7 @@ import { gsap, motionOn, onFailure, registerSetup } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
 import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble, showScrambleText } from "./text-scramble";
 
-// Dynamic Island (TOOLKIT.md): the header, one floating box at the top centre. In every window it
+// Dynamic Island (DESIGN.md, Effects): the header, one floating box at the top centre. In every window it
 // rests as the mini island and opens into the full header: on hover or keyboard focus where the
 // window is 768 px wide at least and has a fine pointer that can hover (a laptop's), on a tap or
 // keyboard focus in any other (a phone's, a tablet's, any touch screen's). Its

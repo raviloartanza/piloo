@@ -1,4 +1,4 @@
-// Ring Carousel 3D (TOOLKIT.md): where each slot stands. The ten slots stand on one circle about a
+// Ring Carousel 3D (DESIGN.md, Effects): where each slot stands. The ten slots stand on one circle about a
 // vertical axis, seen from the front by a level camera; the front slot is the nearest point of the
 // ring. These are pure functions of a slot's signed distance from the front, in slots, so a unit
 // test holds every case; `ring-carousel-3d.ts` writes the results to the page.

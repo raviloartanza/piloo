@@ -1,4 +1,4 @@
-.prototypes/
+.worktrees/
 .superpowers/
 .env*
 !.env.example

@@ -2,7 +2,7 @@ import { smooth } from "@/background/math";
 import { hash, type Layout } from "./loader-layout";
 import { FLICKER_EVERY, HEAT, blockFor, createRiftPlan, heatBand, ms, type CrackBlock, type RiftPlan } from "./rift-plan";
 
-// Pixel Transition, rift form (TOOLKIT.md): a canvas 2D over the page, the size of the screen in
+// Pixel Transition, rift form (DESIGN.md, Effects): a canvas 2D over the page, the size of the screen in
 // device pixels, that holds the cover as a bitmap of its own (the loader's last frame, drawn by the
 // loader) and breaks it into square blocks, from the centre outward, behind a ragged stepped edge:
 // first the crack, then the opening, its lip burning through White, Red light, and Red. A block is

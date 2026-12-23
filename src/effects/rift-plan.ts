@@ -3,7 +3,7 @@ import { rng } from "@/background/random";
 import { snap } from "./device-pixels";
 import { hash } from "./loader-layout";
 
-// The plan of the rift (Pixel Transition, rift form, in `TOOLKIT.md`): a grid of square blocks whose
+// The plan of the rift (Pixel Transition, rift form, in `DESIGN.md`, Effects): a grid of square blocks whose
 // centre block is the centre of the screen; a crack one block thick that runs from it to both edges
 // in stuttering bursts, the right half the left one mirrored with small changes; and, behind the
 // crack, columns that open in chunks, so the gap's edge is ragged and every block still vanishes at

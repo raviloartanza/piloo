@@ -5,7 +5,7 @@ import { loadPalette, u32 } from "./loader-palette";
 import { gsap } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// 1-Bit Dithering (TOOLKIT.md) on the Contacts panel: a field of noise in two close warm tones,
+// 1-Bit Dithering (DESIGN.md, Effects) on the Contacts panel: a field of noise in two close warm tones,
 // rising toward the bottom, drifting, brightening a little under the pointer, dithered on canvas 2D
 // at one canvas pixel per cell and scaled up with `image-rendering: pixelated`. It is drawn only
 // while the panel is on screen, and rests as one still frame when motion is off. Its frames ride the

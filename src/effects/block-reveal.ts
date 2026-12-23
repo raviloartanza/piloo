@@ -1,6 +1,6 @@
 import { createUnit, gsap, onView, registerSetup } from "./motion-engine";
 
-// Block Reveal (TOOLKIT.md) on a section heading: a Red block grows across the heading, covers it,
+// Block Reveal (DESIGN.md, Effects) on a section heading: a Red block grows across the heading, covers it,
 // and retracts to the right, while the section number counts up in its badge.
 
 /** Seconds, as in `DESIGN.md` (Effects): the block grows, then retracts; the number counts. */

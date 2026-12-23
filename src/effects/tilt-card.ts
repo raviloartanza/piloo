@@ -1,7 +1,7 @@
 import { motionOn } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// Tilt Card (TOOLKIT.md): a card leans a few degrees toward a mouse pointer, the edge nearest the
+// Tilt Card (DESIGN.md, Effects): a card leans a few degrees toward a mouse pointer, the edge nearest the
 // pointer dipping away, while a faint glare follows the pointer across its face; the lean is smoothed
 // and the card goes flat again when the pointer leaves. The angles are two custom properties
 // (`--rx`, `--ry`) and the glare's place two more (`--gx`, `--gy`), which `projects.css` reads while

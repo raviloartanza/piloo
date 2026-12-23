@@ -1,7 +1,7 @@
 import { ENTRANCE_EASE } from "./entrance-choreography";
 import "./line-drawing.css";
 
-// Line Drawing (TOOLKIT.md), the frame form: a thin frame draws itself clockwise round a box, then
+// Line Drawing (DESIGN.md, Effects), the frame form: a thin frame draws itself clockwise round a box, then
 // hands over to the box's real border. Four `aria-hidden` strips on the box's edges scale from 0 to
 // 1, each from the corner where the one before ends. Only `transform` and `opacity` change.
 

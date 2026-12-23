@@ -5,7 +5,7 @@ import { SplitText } from "gsap/SplitText";
 import { FX_KEY, ownFailure, type Failure } from "./pre-paint";
 import { stepFor, type Step } from "./replay";
 
-// Text Scramble (TOOLKIT.md) is built on this plugin: 4 kB compressed, registered with the core
+// Text Scramble (DESIGN.md, Effects) is built on this plugin: 4 kB compressed, registered with the core
 // because the island's section name and its labels scramble on any device. SplitText (3.6 kB
 // compressed) is registered with it, because the hero's tagline splits the moment the page opens;
 // ScrollTrigger is the one plugin that waits (`onView`).

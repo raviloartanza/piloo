@@ -1,4 +1,4 @@
-// Ring Carousel 3D (TOOLKIT.md): what a mouse drag does when it is let go. A critically damped
+// Ring Carousel 3D (DESIGN.md, Effects): what a mouse drag does when it is let go. A critically damped
 // spring carries the scroller from where it was released to the nearest slot, so the ring never
 // rests between two. Pure, so a unit test steps it by hand.
 
