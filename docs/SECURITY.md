@@ -56,5 +56,5 @@ The application writes no logs. Requests are seen only by the host's own logs an
 - [ ] No content field is rendered as HTML (`dangerouslySetInnerHTML` is absent).
 - [ ] The content validation rejects a non-`https:` address and an unknown level or group, shown by a test.
 - [ ] The Content Security Policy and Permissions Policy headers are present on the built page and match this document.
-- [ ] The application itself makes no request outside the site's own origin when the page loads and is used (checked in the end-to-end network log); Cloudflare's beacon, added in production only, is the one exception.
+- [ ] The application itself makes no request outside the site's own origin when the page loads and is used (checked in the end-to-end network log); Cloudflare's beacon, which Cloudflare adds in transit and a local or CI build does not carry, is the one exception.
 - [ ] Stored values outside the allow-list are ignored, shown by a test.
