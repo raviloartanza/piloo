@@ -1,15 +1,15 @@
 import { gsap } from "gsap";
 import { stroke } from "./device-pixels";
-import { BAYER8, clamp, ez, lerp } from "./loader-layout";
-import { col } from "./loader-palette";
+import { BAYER8, clamp, ez, lerp } from "./draw-math";
+import { col } from "./palette";
 
 // The Dynamic Island's entrance (DESIGN.md, Effects): a White pixel-stepped droplet hangs from the top edge,
 // swells, lets go, falls and stretches with its speed, hits the spot where the island will rest
-// (a flat squash, a damped rebound, splash droplets, two dithered rings in Red echoing the
-// loader's), and squares up into the island's seed cell. At that moment the island takes over,
-// White at first, and swells into the mini island on a spring (`dynamic-island.ts`). The droplet is
-// drawn on one small canvas of whole-cell rows, so every edge is on the cell grid; its profile is
-// the loader's blob (tear 1 is a droplet, tear 0 a round blob, `u` 1 the square).
+// (a flat squash, a damped rebound, splash droplets, two dithered rings in Red), and squares up into
+// the island's seed cell. At that moment the island takes over, White at first, and swells into the
+// mini island on a spring (`dynamic-island.ts`). The droplet is drawn on one small canvas of
+// whole-cell rows, so every edge is on the cell grid; its profile is one blob (tear 1 is a droplet,
+// tear 0 a round blob, `u` 1 the square).
 
 /** Seconds, as in `DESIGN.md` (Effects, Dynamic Island): the fall, the hit, the flat squash, the island taking over, and the end of everything. */
 export const DROP_T = { fall: 0.3, hit: 0.58, flat: 0.07, swell: 0.7, end: 1.75 } as const;

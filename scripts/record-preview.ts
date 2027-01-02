@@ -12,10 +12,10 @@ import { portIsFree, portFromEnv } from "./test-port.ts";
  * Records the preview of Piloo's own card (`docs/ARCHITECTURE.md`, Preview): `npm run build` first, then
  * `npm run record-preview`. A card's preview shows what its application shows when it opens, and for Piloo that is the
  * hero's opening: the script starts the standalone build and opens it in Playwright's Chromium (which draws WebGL) as a
- * first visit does, behind the loader. The loader and the rift go by unfilmed. The film begins in the beat after the
- * rift, when only the living background is on the screen (`DESIGN.md`, Motion), then the page opens: the hero's
- * entrance, the island's droplet, and on the wide recording the cat's hop-in, and the page rests with the cat sitting.
- * It is made once for the wide recording and once for the tall one.
+ * first visit does, behind the loader. The loader goes by unfilmed and unseen: its cover is hidden. The film begins when
+ * only the living background is on the screen (`DESIGN.md`, Motion), then the page opens: the hero's entrance, the
+ * island's droplet, and on the wide recording the cat's hop-in, and the page rests with the cat sitting. It is made once
+ * for the wide recording and once for the tall one.
  *
  * The page is filmed on its own time, not the wall clock. Software WebGL makes a frame cost as long as the machine
  * likes, so a film made in real time repeats frames wherever the page was late. Here the page's clock is held
@@ -28,9 +28,10 @@ import { portIsFree, portFromEnv } from "./test-port.ts";
  * Two things make the film the same on every run, and neither is in the application. The page's random numbers come
  * from a generator seeded here, drawn from the upper part of the range, which keeps the cat's first idle behaviour
  * (3 to 6 s after it has landed) after the film is over: the cat only sits, blinks, breathes, and sways its tail. And
- * the page's beat after the rift (200 ms) is held: the page's timer for it is kept until this script runs it, so the
- * film shows the background alone for as long as the loop needs (the dissolve's target and the loop's head), and the
- * page opens on the frame this script chooses.
+ * the loader is kept from diving: it dives once the page's fonts are there, and the script holds one of them back until
+ * the film has the background alone for as long as the loop needs (the dissolve's target and the loop's head). How
+ * long the dive then takes to open the page depends on the window, so the film runs on until the hero has begun, and
+ * the loop is cut to start the lead-in before that frame.
  *
  * The loop has no seam. It starts on the background alone; at its end the full hero dissolves into that background
  * (its last `FADE_SECONDS` are the page at rest cross-faded into the frames filmed before the page opened), so the last
@@ -50,15 +51,15 @@ const FPS = 60;
 const PAGE_HZ = 60;
 /**
  * The loop: its length, the part of its end that dissolves into the background, how long the background shows alone
- * at its start once the dissolve is over, and how long the page's entrance takes (the island is done by 1.75 s,
- * `DESIGN.md`, Dynamic Island). The still frame (`REST_AT`) must fall between the entrance and the dissolve.
+ * at its start once the dissolve is over, and how long the page's entrance takes (the island's droplet starts when the
+ * loader's cover goes, about 0.4 s after the hero, and is done 1.75 s later, `DESIGN.md`, Dynamic Island). The still frame (`REST_AT`) must fall between the entrance and the dissolve.
  */
 const OPENING = openingPlan({
   fps: FPS,
   loopSeconds: 5,
   fadeSeconds: 0.8,
-  headSeconds: 0.3,
-  entranceSeconds: 1.8,
+  headSeconds: 0.2,
+  entranceSeconds: 2.2,
   restSeconds: REST_AT,
 });
 /** The loop's length in seconds, for the encoder's report. */
@@ -70,17 +71,17 @@ const LOOP_SECONDS = OPENING.length / FPS;
  */
 const SEED = 41;
 const RANDOM_FLOOR = 0.5;
-/** The beat between the rift and the page opening, in milliseconds (`src/effects/motion-logo-loader.ts`, `BEAT`; `DESIGN.md`, Motion). */
-const BEAT_MS = 200;
 /** The clock starts here: noon in Jakarta, at the start of a minute, so the island's clock shows 12:00 all through the film. */
 const CLOCK_START = new Date("2026-01-01T05:00:00Z");
 /** The clock is held this long after its start while the page loads, as the end-to-end specs hold it. */
 const LOAD_AT_MS = 1000;
-/** The page is given this long of its own time to be ready in the held beat; the loader opens the page by itself after 40 s. */
-const BEAT_WAIT_SECONDS = 10;
-/** A page that has not reached the beat after this much of its own time, or this much of the machine's, is not coming up (the loader plays 7.8 s, then the rift takes up to 4.4 s). */
+/** The page is given this long of its own time to be ready behind the finished film; the loader opens the page by itself after 20 s. */
+const BEHIND_WAIT_SECONDS = 10;
+/** A page whose loader has not finished its film after this much of its own time, or this much of the machine's, is not coming up (the film is 3 s). */
 const READY_LIMIT_SECONDS = 30;
 const READY_LIMIT_REAL_MS = 180_000;
+/** The page opens within this long of the held face being released: the dive opens it in about 0.7 s. */
+const OPEN_LIMIT_SECONDS = 3;
 /** Under 1 MB (`docs/ARCHITECTURE.md`, Preview), with room to spare. */
 const MAX_BYTES = 960_000;
 const FIRST_KILOBITS = 1400;
@@ -170,24 +171,24 @@ type PageSide = {
     now: number;
     ran: number;
     animations: number;
-    /** The page's timer for the beat after the rift has been set and is held. */
-    beat: boolean;
+    /** The loader's film is over: its progress bar is full. */
+    filmed: boolean;
     /** The hero's `data-entrance`: none before the page opens, `run` while its entrance plays, `done` after. */
     hero: string | null;
     /** The cat's speech bubble is shown. */
     spoke: boolean;
   };
-  /** Runs the held timer of the beat: the page opens. */
-  release(): void;
+  /** Gives the loader the face it waits for: it dives, and the dive opens the page. */
+  release(): Promise<void>;
 };
 
 /**
  * Runs in the page before its own scripts, with the clock already faked. It makes `requestAnimationFrame` a queue
  * that `tick` empties, so a frame of the page is drawn when the script says and not when the browser feels like it,
- * hands the page the paint timing the fake clock hides, sets CSS animations to the film's time by hand, and holds the
- * page's timer for the beat after the rift until `release` runs it.
+ * hands the page the paint timing the fake clock hides, hides the loader, sets CSS animations to the film's time by
+ * hand, and holds the wordmark's face back from the loader until `release` gives it.
  */
-function holdThePage({ beatMs }: { beatMs: number }) {
+function holdThePage() {
   let queue: [number, FrameRequestCallback][] = [];
   let next = 1;
   window.requestAnimationFrame = (callback) => {
@@ -209,20 +210,22 @@ function holdThePage({ beatMs }: { beatMs: number }) {
       ? [{ name, entryType: "paint", startTime: 0, duration: 0, toJSON: () => ({}) }]
       : byName(name, type);
 
-  // The beat: after the rift's last block only the living background shows (the root says `data-loader="rift"` and the
-  // rift's canvas is off the page), and the loader sets one timer of `beatMs` that opens the page. It is kept here, and
-  // `release` runs it when the film's lead-in is over, so the page opens on the frame the script chooses.
-  let beat: (() => void) | null = null;
-  const setTimer = window.setTimeout;
-  window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) => {
-    const onlyBackground = document.documentElement.getAttribute("data-loader") === "rift" && !document.querySelector(".rift");
-    if (typeof callback === "function" && beat === null && delay === beatMs && onlyBackground) {
-      const run = callback as (...rest: unknown[]) => void;
-      beat = () => run(...args);
-      return 0;
-    }
-    return (setTimer as (...rest: unknown[]) => number).call(window, callback, delay, ...args);
-  }) as typeof window.setTimeout;
+  // The film shows the page, not its loader: the cover is never seen, and the island, which the page keeps out of sight
+  // from the dive on, is out of sight from the start. The island arrives when the cover goes, as it does for a visitor.
+  // A constructed stylesheet, which the page's Content Security Policy does not refuse.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(".loader { visibility: hidden !important; } html[data-loader] .island { visibility: hidden !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+
+  // The loader dives once the page's fonts and its background are there, and holds its finished film until then. One of
+  // its faces is the wordmark's, which nothing else on the page asks for, so holding that one holds the loader alone.
+  let give = () => {};
+  const held = new Promise<void>((resolve) => (give = resolve));
+  const load = document.fonts.load.bind(document.fonts);
+  document.fonts.load = (font, text) => {
+    const wordmark = getComputedStyle(document.documentElement).getPropertyValue("--font-antonio").trim();
+    return font.endsWith(wordmark) ? held.then(() => load(font, text)) : load(font, text);
+  };
 
   // CSS animations and transitions follow the document's timeline, which the fake clock does not move. Once the film
   // starts (`paused` is the film's time in milliseconds) each is paused and set to where its own time says it is: one
@@ -265,41 +268,41 @@ function holdThePage({ beatMs }: { beatMs: number }) {
         now,
         ran: callbacks.length,
         animations,
-        beat: beat !== null,
+        filmed: document.querySelector("[data-loader-progress]")?.getAttribute("aria-valuenow") === "100",
         hero: document.querySelector('[data-unit="hero"]')?.getAttribute("data-entrance") ?? null,
         spoke: document.querySelector("[data-cat-bubble][data-show]") !== null,
       };
     },
-    release() {
-      const run = beat;
-      beat = null;
-      if (!run) throw new Error("There is no beat held.");
-      run();
+    async release() {
+      give();
+      await Promise.all([...document.fonts].map((face) => face.load()));
+      await document.fonts.ready;
     },
   };
 }
 
 /**
  * Films the page's opening: the background alone for `plan.lead` frames, then the page opens and rests. Returns the JPEG
- * of every frame, `plan.count` of them. The loader and the rift go by on the page's own time, unfilmed.
+ * of every frame, `plan.count` of them. The loader's film goes by on the page's own time, unfilmed.
  */
 async function film(browser: Browser, { width, height, touch, name }: Variant, plan: OpeningPlan): Promise<Buffer[]> {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
   try {
-    // A tab that has not seen the loader: the page opens as a first visit does, behind the loader and the rift.
+    // A tab that has not seen the loader: the page opens as a first visit does, behind the loader.
     await context.addInitScript(lateRandom, { seed: SEED, floor: RANDOM_FLOOR });
     const page = await context.newPage();
     const failures: string[] = [];
     page.on("pageerror", (error) => failures.push(error.message));
     // The clock first, then the queue: the queue replaces the fake `requestAnimationFrame`.
     await page.clock.install({ time: CLOCK_START });
-    await page.addInitScript(holdThePage, { beatMs: BEAT_MS });
+    await page.addInitScript(holdThePage);
     await page.clock.pauseAt(new Date(CLOCK_START.getTime() + LOAD_AT_MS));
     await page.goto(origin);
 
     // Every step of the page's clock for the whole run, so that frame n is always at the same millisecond.
     const perFrame = ticksPerFrame(PAGE_HZ, FPS);
-    const steps = clockSteps(PAGE_HZ, READY_LIMIT_SECONDS * PAGE_HZ + plan.count * perFrame);
+    const longest = (READY_LIMIT_SECONDS + BEHIND_WAIT_SECONDS + OPEN_LIMIT_SECONDS) * PAGE_HZ + plan.count * perFrame;
+    const steps = clockSteps(PAGE_HZ, longest);
     const clockOrigin = await page.evaluate(() => performance.now());
     let ticks = 0;
     let elapsed = 0;
@@ -314,39 +317,36 @@ async function film(browser: Browser, { width, height, touch, name }: Variant, p
       if (failures.length > 0) fail(`The ${name} page threw an error: ${failures[0]}`);
     };
 
-    // The page runs on its own time, as it would for a visitor: the loader's film, the rift, and then the beat, which is held.
+    // The page runs on its own time, as it would for a visitor, through the loader's film, which then holds for its fonts.
     const began = Date.now();
-    const limit = (what: string, since: number) => {
-      if ((ticks - since) / PAGE_HZ > READY_LIMIT_SECONDS || Date.now() - began > READY_LIMIT_REAL_MS) fail(`The ${name} page never reached ${what}.`);
-    };
     do {
-      limit("the beat after the rift", 0);
+      if (ticks / PAGE_HZ > READY_LIMIT_SECONDS || Date.now() - began > READY_LIMIT_REAL_MS) fail(`The ${name} page never reached the end of the loader's film.`);
       await tick(false);
-    } while (!state!.beat);
-    // Held, the page shows only the living background. It is ready when its scene has drawn a first frame (the rift waits
-    // for that only for 3 s of the page's time, which a busy machine can use up first), and on the wide one when its cat is loaded.
+    } while (!state!.filmed);
+    // It is ready when its scene has drawn a first frame, and on the wide one when its cat is loaded.
     const heldFrom = ticks;
     const ready = async () => (await page.$("canvas[data-background][data-ready]")) !== null && (width < 1024 || (await page.$("canvas[data-cat-ready]")) !== null);
     while (!(await ready())) {
-      if ((ticks - heldFrom) / PAGE_HZ > BEAT_WAIT_SECONDS) fail(`The ${name} page was not ready within ${BEAT_WAIT_SECONDS} s of the beat.`);
+      if ((ticks - heldFrom) / PAGE_HZ > BEHIND_WAIT_SECONDS) fail(`The ${name} page was not ready within ${BEHIND_WAIT_SECONDS} s of the loader's film.`);
       await tick(false);
     }
 
     const frames: Buffer[] = [];
-    for (let frame = 0; frame < plan.count; frame++) {
-      if (frame === plan.lead) {
-        // The lead-in is over: the page opens. Its entrance starts in the same moment of its own time, so the script waits (the machine's time, no frame moves) until the hero has begun.
-        await page.evaluate(() => (window as unknown as { __preview: PageSide }).__preview.release());
-        await page.waitForSelector('[data-unit="hero"][data-entrance="run"]', { state: "attached", timeout: 10_000 });
-      }
+    /** The first frame that shows the hero's entrance begun. */
+    let opened: number | null = null;
+    for (let frame = 0; opened === null || frame < opened - plan.lead + plan.count; frame++) {
+      // The lead-in is filmed: the loader gets its face and dives.
+      if (frame === plan.lead) await page.evaluate(() => (window as unknown as { __preview: PageSide }).__preview.release());
       // The page draws every frame it owes between two frames of the film; the film keeps the last of them.
       for (let i = 0; i < perFrame; i++) await tick(true);
-      if (frame < plan.lead && state!.hero !== null) fail(`The ${name} film's frame ${frame} shows the hero before the page opened.`);
+      if (opened === null && state!.hero !== null) opened = frame;
+      if (opened !== null && opened < plan.lead) fail(`The ${name} film's frame ${frame} shows the hero before the page opened.`);
+      if (opened === null && frame > plan.lead + OPEN_LIMIT_SECONDS * FPS) fail(`The ${name} page did not open within ${OPEN_LIMIT_SECONDS} s of its held face.`);
       if (state!.spoke) fail(`The cat spoke in the ${name} film, at frame ${frame}: it must only sit.`);
       frames.push(await page.screenshot({ type: "jpeg", quality: SCREENSHOT_QUALITY }));
     }
     if (state!.hero !== "done") fail(`The ${name} film ends with the hero's entrance "${state!.hero}", not done.`);
-    return frames;
+    return frames.slice(opened! - plan.lead);
   } finally {
     await context.close();
   }

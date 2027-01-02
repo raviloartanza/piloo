@@ -1,6 +1,6 @@
 import type { Plan } from "@/background/frame-plan";
 import { evenLength, onGrid, snap, watchDevicePixelRatio } from "./device-pixels";
-import { col, loadPalette } from "./loader-palette";
+import { col, loadPalette } from "./palette";
 import { getMotionState, subscribeMotion } from "./motion-engine";
 import { burst, createOrb, drawOrb, SIZE, stepOrb, type OrbMode } from "./orb-particles";
 import { orbStateFor } from "./orb-target";

@@ -11,7 +11,7 @@ Piloo is the personal portfolio of Ravilo Artanza (nickname Piloo), served at `p
 - **G1.** A visitor learns who the PO is (name, a greeting, one-line pitch) from the first screen after the loader, with no scrolling.
 - **G2.** Every application the PO has released in the workspace appears in Projects as a card with its name, its address, and a looping preview of the application, and a click on it opens the application in a new tab.
 - **G3.** A visitor reaches every contact channel (email, WhatsApp, Instagram) in one click from the hero, the Contacts section, or the footer.
-- **G4.** The site is memorable: a film in which a droplet and a cursor build the logo, a header that reshapes itself like an island, a living pixel background, a resident cat, a turning ring of project cards, and an entrance for every element each time it comes into view make it an experience worth returning to, while the reduced-motion preference and the motion switch keep it calm and fully usable for anyone who wants less motion.
+- **G4.** The site is memorable: a logo film whose camera flies through the logo into the page, a header that reshapes itself like an island, a living pixel background, a resident cat, a turning ring of project cards, and an entrance for every element each time it comes into view make it an experience worth returning to, while the reduced-motion preference and the motion switch keep it calm and fully usable for anyone who wants less motion.
 
 ## Non-Goals
 
@@ -43,8 +43,8 @@ The owner, who adds each newly released application to Projects. They want an up
 
 | ID | Requirement | Persona | Priority |
 | --- | --- | --- | --- |
-| FR-01 | A motion-logo loader opens the first visit of each browser tab session: one canvas film with no words in which a droplet falls and a cursor builds the PILOO logo in a design editor, then the field sinks to plain Black and the logo is held and fades out. It lasts 7.8 s and the page then opens by itself. Later page loads in the same tab session skip it. | All | Must |
-| FR-02 | The page opens with the Pixelated Rift transition, cracking from the centre of the loader's last frame (empty Black), onto the living background; the hero and the header then arrive. | All | Must |
+| FR-01 | A motion-logo loader opens the first visit of each browser tab session: one film with no words and no sound, of the quality of a studio's logo animation, in which fast flat shapes build the PILOO logo (`DESIGN.md`, Effects). It lasts 3 s, cannot be skipped, and leads into the page by itself. Later page loads in the same tab session skip it. | All | Must |
+| FR-02 | The page opens with the dive: the camera flies through the hole in the finished logo into the live page, with no cut and no empty screen between the film, the transition, and the hero, whose entrance starts during the dive; the header then arrives. If the page is not ready when the film ends, the logo stays on screen until it is. | All | Must |
 | FR-03 | The header is a Dynamic Island fixed at the top centre. In every window it is a mini island at rest (the logo, the section in view, the Jakarta clock, a scroll-progress line) that opens into the full header, on hover or keyboard focus with a fine pointer from 768 px and on a tap otherwise: the logo and wordmark, the section navigation (01 Projects, 02 Contacts) with a highlight on the section in view, the clock, and the FX switch. A short live activity inside the island, which changes only its length, reports what the visitor did: the front project changed, a project link opened, FX switched. | All | Must |
 | FR-04 | The FX switch turns animations on and off for the whole site, and the choice persists across visits. With FX off, or under the reduced-motion preference, every element shows its final state at once and the loader is skipped. | All | Must |
 | FR-05 | The hero shows the name "Piloo", a speech bubble that cycles short greetings in several languages ("Hello!", "Halo!", "Hola!", "Bonjour!", "Ciao!"), the tagline ("From idea to production, turning concepts into meaningful digital experiences."), and two buttons: Explore (to Projects) and Start a project (to email). | Prospective client, Hiring manager | Must |
@@ -55,7 +55,7 @@ The owner, who adds each newly released application to Projects. They want an up
 | FR-11 | Contacts shows the "Open for new projects" statement, one paragraph ("Websites, web apps and full-stack apps, from idea to production. Tell me what you need designed, built or run."), a Start a project button, and one row each for email, WhatsApp, and Instagram, each opening that channel. | Prospective client | Must |
 | FR-12 | The footer shows the logo and wordmark, the section links, the contact links, and the copyright line. | All | Must |
 | FR-13 | On devices with a fine pointer, the cursor is the thinking orb, which turns into a labelled ring over anything clickable and shows Drag over the project ring. | All | Should |
-| FR-14 | Every element has an entrance that plays each time it comes into view, scrolling down or up, and returns to its hidden start state once it is wholly out of view. The island plays its droplet entrance once after the launch, the cat's hop-in plays once per visit, the loader and the rift once per tab session, and the background has none. | All | Should |
+| FR-14 | Every element has an entrance that plays each time it comes into view, scrolling down or up, and returns to its hidden start state once it is wholly out of view. The island plays its droplet entrance once after the launch, the cat's hop-in plays once per visit, the loader and the dive once per tab session, and the background has none. | All | Should |
 | FR-15 | Each page has a title ("Piloo \| Portfolio"), a description, a favicon and icon set derived from the logo, and a link preview image. | All | Must |
 
 ## Non-Functional Requirements
@@ -66,12 +66,12 @@ The owner, who adds each newly released application to Projects. They want an up
 | NFR-02 | Income | The site earns no money in any way: no payments, no advertisements (free hosting plan, `STACK.md`) |
 | NFR-03 | Accessibility | WCAG 2.2 AA: text contrast at least 4.5:1 (3:1 for large text), every control reachable and operable by keyboard with a visible focus style, and an Impeccable audit with no P0 or P1 finding |
 | NFR-04 | Reduced motion | Under `prefers-reduced-motion: reduce` or with FX off, no loader, no transition, no island droplet, no entrance, no cycling text, no turning ring (a flat row instead), no preview playback (its frame at rest), and the native cursor; checked by an end-to-end test for each |
-| NFR-05 | Smoothness | After the loader has launched, no main-thread task longer than 50 ms during the transition, the hero entrance, and scrolling, measured with a performance trace on a mid-range laptop |
+| NFR-05 | Smoothness | The film, the dive, the hero entrance, and scrolling run at the screen's frame rate on a mid-range laptop: no main-thread task longer than 50 ms while any of them moves, measured with a performance trace |
 | NFR-06 | Display scaling | No seam, shift, or clipped text at 100%, 125%, and 150% display scaling, and at browser zoom 90% and 110% |
 | NFR-07 | Stability | No layout shift after content appears: cumulative layout shift below 0.05. The island, the ring's cards, and the preview have reserved sizes (the island is fixed, cards keep their aspect ratio, the preview has a poster), so nothing shifts when they load |
 | NFR-08 | Browsers | The latest two versions of Chrome, Edge, Firefox, and Safari, on desktop and mobile; screens from 360 px wide |
 | NFR-09 | Weight | JavaScript sent on first load at most 400 KB compressed; fonts at most 250 KB |
-| NFR-10 | Loader length | The film lasts 7.8 s from its first frame to empty Black, the rift follows at once, and the page is open about 4 s later when the network is fast; never more than 12 s of waiting when the network is fast. A failsafe opens the page after 40 s if a script error stops it |
+| NFR-10 | Loader length | The film lasts 3 s and the dive 1 s, so the page is open about 4 s after the film starts when the network is fast; never more than 8 s of waiting when the network is fast. A failsafe opens the page after 20 s if a script error stops it |
 | NFR-11 | Without script | With JavaScript off, every section's content is visible and each contact channel shows as readable text; the island shows as the full header and the ring as a plain row of cards |
 
 ## Success Metrics

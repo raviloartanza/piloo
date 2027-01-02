@@ -35,8 +35,8 @@ import {
   type Spring,
 } from "./island-springs";
 import { onLiveActivity, raiseLiveActivity, type LiveActivity } from "./live-activity";
-import { channels, loadPalette } from "./loader-palette";
-import { gsap, motionOn, onFailure, registerSetup } from "./motion-engine";
+import { channels, loadPalette } from "./palette";
+import { gsap, motionOn, onFailure, registerSetup, whenUncovered } from "./motion-engine";
 import { setupSlidingHighlight } from "./sliding-highlight";
 import { release, scramble, SECTION_DURATION, setScrambleText, setupHoverScramble, showScrambleText } from "./text-scramble";
 
@@ -680,16 +680,22 @@ export function setupDynamicIsland(host: HTMLElement, positions: readonly Positi
     // A scramble the context reverted leaves the text it started from.
     host.querySelectorAll<HTMLElement>("[data-scramble]").forEach(showScrambleText);
     field.setStill(!anim);
-    // The droplet plays once per load, when the page opens (the signal of the rift's ticket will move it);
-    // an entrance cut short by the FX switch is over, and one that played is never played again.
+    // The droplet plays once per load, when the page is open and the loader's cover is gone (the page
+    // opens in the middle of the dive, with the island still hidden); an entrance cut short by the FX
+    // switch is over, and one that played is never played again.
+    let stopWaiting = () => {};
     if (!anim || shownByFailsafe) finish();
-    else if (!entered && !entering) enter();
+    else if (!entered && !entering)
+      stopWaiting = whenUncovered(() => {
+        if (!entered && !entering) enter();
+      });
     syncField();
     // Motion turned off or on after the page opened, by the FX switch or by the system's preference,
     // is said as a live activity like any other.
     if (motionWas !== undefined && motionWas !== anim) raiseLiveActivity({ text: anim ? "FX on" : "FX off" });
     motionWas = anim;
     return () => {
+      stopWaiting();
       context = undefined;
     };
   });

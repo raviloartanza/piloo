@@ -4,8 +4,8 @@
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Loader | The film that plays on the first page load of a tab session, before the page opens: a droplet and a cursor build the logo on one canvas | Splash, preloader, intro screen, gate, terminal |
-| Rift | The Pixelated Rift form of Pixel Transition that opens the page from the loader's last frame | Crack transition, split, page transition |
+| Loader | The film that plays on the first page load of a tab session, before the page opens: flat shapes build the logo on one canvas | Splash, preloader, intro screen, gate, terminal |
+| Dive | The transition from the loader's finished logo into the page: the camera flies through the hole in the logo | Rift, zoom, portal, page transition |
 | Island | The header: one floating box at the top centre, mini at rest in every window; full on hover or focus with a fine pointer from 768 px, full on a tap otherwise | Header bar, navbar, pill, notch |
 | Divider | The ASCII band of glyphs at the foot of the hero and between Projects and Contacts (`DESIGN.md`, Layout and Spacing) | Separator, rule, wave |
 | Live activity | The short text the island shows inside itself for 1.6 s when something happens (the front project changed, a project link opened, FX switched); only the island's length changes | Toast, notification, snackbar |

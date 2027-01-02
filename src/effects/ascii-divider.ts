@@ -1,6 +1,6 @@
 import { watchDevicePixelRatio } from "./device-pixels";
-import { clamp } from "./loader-layout";
-import { col, loadPalette } from "./loader-palette";
+import { clamp } from "./draw-math";
+import { col, loadPalette } from "./palette";
 import { gsap } from "./motion-engine";
 
 // The ASCII dividers (`DESIGN.md`, Layout and Spacing, ASCII dividers; Effects, Entrance

@@ -1,516 +1,581 @@
-import { gsap } from "gsap";
-import { DROP, OPENING_END, ZOOM_OPEN, drawOpening } from "./loader-drop";
-import { createText, cutPoly, drawCursor, ditherRing, line, type CursorKind, type Point } from "./loader-editor";
-import { GROUND, Ground, ditherMask } from "./loader-ground";
-import { clamp, ditherCell, ez, lerp, type Layout } from "./loader-layout";
-import { col, mixc } from "./loader-palette";
+import { clamp, lerp, smooth } from "./draw-math";
 
-// The film (Motion Logo Loader in `DESIGN.md`, Effects): a droplet falls and swells into the first
-// cell of the logo; an editor cursor clicks it, Alt-drags copies out of it (a `+` badge, Red smart
-// guides with a distance that snaps to 0), selects two cells with a marquee and drags the pair as a
-// group, and cuts the two chamfers with the pen; the dithered field sinks to plain Black, the
-// finished logo is held, and fades out whole; the film ends on empty Black.
-//
-// Every frame is a function of the timeline's time: the cursor and the overlays are computed from
-// it, the cells and the camera are tweens of a state, so any moment can be drawn and checked on its
-// own. The schedule is in seconds and is read from the timeline (`buildFilm`) by the tests.
+// The film of Motion Logo Loader (`DESIGN.md`, Effects): what is on the screen at a time, as flat
+// polygons in device pixels. It is a pure function of the time and of the window, with no canvas, so
+// any moment can be drawn and tested; `loader-canvas.ts` draws it. The logo's geometry is counted in
+// cells: its file is sixteen cells on a square, four to a side, and the film builds it from nine
+// squares, each leaving its neighbour along one continuous stroke: up the stem from the foot, along
+// the middle bar, up the side, back along the top, and down. A red blade then cuts the two corners.
 
-/** The path of `public/piloo_white.svg`, unchanged: 1600 by 1600, four by four cells of 400. */
-export const LOGO_PATH = "M400 1600H0V1200L400 800H1200V1200H400V1600ZM400 800H0V400H400V800ZM1600 400V800H1200V400H400V0H1200L1600 400Z";
+export type Point = [number, number];
+export type Poly = Point[];
 
-/** The film's length in seconds: the fade ends at 7.45, and 0.35 s of empty Black remain. */
-export const FILM_LENGTH = 7.8;
+/** Seconds: the whole film; the first square alone; the blade; the last gaps closing; the lock; the hold. */
+export const FILM_LENGTH = 3;
+const SPLIT = 0.42;
+export const BLADE = { from: 1.43, to: 1.71 };
+/** The camera has pulled back and stands level. */
+export const SETTLED = 1.55;
+const CLOSE = { from: 1.78, to: 1.92 };
+export const LOCK = CLOSE.to;
+/** From here nothing but the slow push moves, so the page may start its heavy work. */
+export const HOLD_FROM = 1.95;
 
-const T = {
-  ...DROP,
-  /** The cursor comes in, and clicks the first cell. */
-  enter: [1.35, 1.8],
-  click: 1.88,
-  /** The two chamfers cut with the pen: its two clicks, then the cut. */
-  pen1: { a: 3.4, b: 3.6, cut: 3.62 },
-  pen2: { a: 5.16, b: 5.28, cut: 5.3 },
-  /** The hands come off: the cursor leaves the frame. */
-  away: [5.36, 5.8],
-  /** The field's density falls to Black as the second cut completes the logo. */
-  sink: [5.3, 5.85],
-  /** The finished logo, still, on plain Black. */
-  hold: [5.85, 6.65],
-  /** The whole logo's opacity falls to 0 as one piece. */
-  fade: [6.65, 7.45],
+// ---- the window
+
+export type Layout = {
+  /** The canvas in device pixels, and the ratio it draws at. */
+  Wd: number;
+  Hd: number;
+  dpr: number;
+  /** The logo's cell in whole device pixels, its top left corner, and the window's centre. */
+  C: number;
+  X0: number;
+  Y0: number;
+  cx: number;
+  cy: number;
+  portrait: boolean;
+};
+
+/** The canvas never draws at more than this many device pixels to a CSS pixel. */
+const MAX_DPR = 2;
+
+/** The logo is half the short side of the window, and 58% of the width in portrait. */
+export function layoutFor(width: number, height: number, ratio: number): Layout {
+  const dpr = Math.min(ratio || 1, MAX_DPR);
+  const Wd = Math.round(width * dpr);
+  const Hd = Math.round(height * dpr);
+  const portrait = width < height;
+  const C = Math.max(4, Math.round((Math.min(width, height) * (portrait ? 0.58 : 0.5) * dpr) / 4));
+  const X0 = Math.round((Wd - 4 * C) / 2);
+  const Y0 = Math.round((Hd - 4 * C) / 2);
+  return { Wd, Hd, dpr, C, X0, Y0, cx: X0 + 2 * C, cy: Y0 + 2 * C, portrait };
+}
+
+// ---- time curves
+
+/** A cubic Bézier ease through (0, 0) and (1, 1), as a function of 0 to 1. */
+export function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 24; i++) {
+      const mid = (low + high) / 2;
+      if (at(x1, x2, mid) < x) low = mid;
+      else high = mid;
+    }
+    return at(y1, y2, (low + high) / 2);
+  };
+}
+
+/** A smooth curve through keys `[time, value]`, never overshooting, that ends at rest. */
+export function track(keys: [number, number][]) {
+  const slopes = keys.slice(1).map((key, i) => (key[1] - keys[i][1]) / (key[0] - keys[i][0]));
+  const tangents = keys.map((_, i) => {
+    if (i === keys.length - 1) return 0;
+    if (i === 0) return slopes[0];
+    const [a, b] = [slopes[i - 1], slopes[i]];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return (t: number) => {
+    if (t <= keys[0][0]) return keys[0][1] + tangents[0] * (t - keys[0][0]);
+    const last = keys.length - 1;
+    if (t >= keys[last][0]) return keys[last][1];
+    let i = 0;
+    while (t > keys[i + 1][0]) i++;
+    const h = keys[i + 1][0] - keys[i][0];
+    const s = (t - keys[i][0]) / h;
+    return (
+      keys[i][1] * (2 * s ** 3 - 3 * s * s + 1) +
+      tangents[i] * h * (s ** 3 - 2 * s * s + s) +
+      keys[i + 1][1] * (-2 * s ** 3 + 3 * s * s) +
+      tangents[i + 1] * h * (s ** 3 - s * s)
+    );
+  };
+}
+
+// ---- the pieces
+
+type Move =
+  | { kind: "enter" }
+  /** Slides out of its neighbour, `by` cells away. */
+  | { kind: "slide"; by: Point }
+  /** Folds over the edge it shares with its neighbour: the line at `at` on the `axis`. */
+  | { kind: "fold"; axis: 0 | 1; at: number }
+  /** Swings round `pivot` from its neighbour's place, turning by `turn` radians. */
+  | { kind: "swing"; pivot: Point; turn: number };
+
+export type Piece = {
+  /** The cell it ends on. */
+  cell: Point;
+  /** When it leaves the piece before it (seconds), and how long it takes. */
+  departs: number;
+  duration: number;
+  move: Move;
+};
+
+const QUARTER = Math.PI / 2;
+
+/** In the order they appear: each leaves the one before it. */
+export const PIECES: readonly Piece[] = [
+  { cell: [0, 3], departs: 0, duration: 0.58, move: { kind: "enter" } },
+  { cell: [0, 2], departs: 0.42, duration: 0.46, move: { kind: "fold", axis: 1, at: 3 } },
+  { cell: [1, 2], departs: 0.51, duration: 0.42, move: { kind: "slide", by: [1, 0] } },
+  { cell: [2, 2], departs: 0.6, duration: 0.46, move: { kind: "fold", axis: 0, at: 2 } },
+  { cell: [3, 1], departs: 0.69, duration: 0.48, move: { kind: "swing", pivot: [2.5, 1.5], turn: -QUARTER } },
+  { cell: [3, 0], departs: 0.78, duration: 0.42, move: { kind: "slide", by: [0, -1] } },
+  { cell: [2, 0], departs: 0.86, duration: 0.46, move: { kind: "fold", axis: 0, at: 3 } },
+  { cell: [1, 0], departs: 0.95, duration: 0.42, move: { kind: "slide", by: [-1, 0] } },
+  { cell: [0, 1], departs: 1.02, duration: 0.42, move: { kind: "swing", pivot: [1.5, 1.5], turn: -QUARTER } },
+];
+
+const EASE = {
+  // A flap lifts at once, or its first frames would show it lying on its neighbour as a red square.
+  fold: bezier(0.3, 0.2, 0.12, 1),
+  slide: bezier(0.22, 0.1, 0.05, 1),
+  swing: bezier(0.34, 0, 0.08, 1),
+};
+
+const square = ([x, y]: Point): Poly => [
+  [x, y],
+  [x + 1, y],
+  [x + 1, y + 1],
+  [x, y + 1],
+];
+const centreOf = (poly: Poly): Point => [
+  poly.reduce((sum, p) => sum + p[0], 0) / poly.length,
+  poly.reduce((sum, p) => sum + p[1], 0) / poly.length,
+];
+const rotate = (poly: Poly, [px, py]: Point, angle: number): Poly => {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return poly.map(([x, y]) => [px + (x - px) * cos - (y - py) * sin, py + (x - px) * sin + (y - py) * cos]);
+};
+const shift = (poly: Poly, [dx, dy]: Point): Poly => poly.map(([x, y]) => [x + dx, y + dy]);
+const resize = (poly: Poly, factor: number): Poly => {
+  const [x, y] = centreOf(poly);
+  return poly.map((p) => [x + (p[0] - x) * factor, y + (p[1] - y) * factor]);
+};
+
+/** Where the first square comes from, in cells: along the longer side of the window, on an arc. */
+const START: Record<"landscape" | "portrait", Point> = { landscape: [-2.25, 0.55], portrait: [-0.45, 2.1] };
+
+/** The first square: it shoots in, turning, close to the camera, and brakes. Before 0 it is further back on the same curve. */
+function entry(t: number, portrait: boolean): Poly {
+  const x = Math.min(t / PIECES[0].duration, 1);
+  const left = (1 - x) ** 4;
+  const [dx, dy] = START[portrait ? "portrait" : "landscape"];
+  const body = resize(square(PIECES[0].cell), 1 + 0.5 * (1 - Math.max(0, x)) ** 3);
+  // The turn brakes a little later than the flight, so the square is still settling when it splits.
+  const turned = rotate(body, centreOf(body), -QUARTER * (1 - x) ** 3);
+  return shift(turned, portrait ? [dx * left * left, dy * left] : [dx * left, dy * left * left]);
+}
+
+/** A piece's own movement at `t`, and whether it still shows its back. */
+function moved(index: number, t: number, portrait: boolean): { poly: Poly; back: boolean } {
+  const piece = PIECES[index];
+  const { move } = piece;
+  if (move.kind === "enter") return { poly: entry(t, portrait), back: false };
+  const x = clamp((t - piece.departs) / piece.duration, 0, 1);
+  const target = square(piece.cell);
+  if (move.kind === "slide") {
+    const left = 1 - EASE.slide(x);
+    return { poly: shift(target, [-move.by[0] * left, -move.by[1] * left]), back: false };
+  }
+  if (move.kind === "swing") return { poly: rotate(target, move.pivot, move.turn * (EASE.swing(x) - 1)), back: false };
+  // A fold: a flap on a hinge, seen with a little perspective; past upright it shows its back.
+  const angle = Math.PI * (1 - EASE.fold(x));
+  const { axis, at } = move;
+  const other = axis === 0 ? 1 : 0;
+  const middle = piece.cell[other] + 0.5;
+  const poly = target.map((point) => {
+    const away = point[axis] - at;
+    const near = 1 / (1 - 0.34 * Math.abs(away) * Math.sin(angle));
+    const out: Point = [0, 0];
+    out[axis] = at + away * Math.cos(angle) * near;
+    out[other] = middle + (point[other] - middle) * near;
+    return out;
+  });
+  return { poly, back: angle > QUARTER };
+}
+
+/** The room between the pieces while they build, as a share of a cell: it closes in one stroke at the lock. */
+const GAP = 0.085;
+/** The pieces draw a little further apart just before they strike together. */
+const DRAW_APART = { from: 1.56, share: 0.6 };
+const openness = (t: number) => {
+  const drawn = 1 + DRAW_APART.share * smooth((t - DRAW_APART.from) / (CLOSE.from - DRAW_APART.from));
+  return drawn * (1 - clamp((t - CLOSE.from) / (CLOSE.to - CLOSE.from), 0, 1) ** 3);
+};
+const gapOf = (index: number, t: number): Point => {
+  const [x, y] = PIECES[index].cell;
+  const open = GAP * openness(t);
+  return [(x + 0.5 - 2) * open, (y + 0.5 - 2) * open];
 };
 
 /**
- * The camera's moves (`DESIGN.md`, Motion Logo Loader, Camera), in seconds: when each starts, how long
- * it takes, and where it ends. The zoom runs 1.75 to 2.0 to 1.4 to 1 and the roll tilts at most
- * 0.052 rad (3 degrees); the focus (`fx`, `fy`) is the point of the logo's 1600 by 1600 plane held
- * at the screen's centre.
+ * Piece `index` at `t`, in cells: its own movement, carried along by what is left of the movement of
+ * the piece it left, and set apart from it by the gap. Nothing before it has left.
  */
-const ZOOM = { open: ZOOM_OPEN, punch: 2.0, group: 1.4, settle: 1 };
-const ROLL = 0.052;
-const CAMERA = {
-  panToCopy: { at: 1.95, duration: 0.45, z: 1.7, fx: 800 },
-  panToLeft: { at: 2.4, duration: 0.7, z: 1.5, fx: 600 },
-  punchIn: { at: 3.22, duration: 0.3, z: ZOOM.punch, fx: 250 },
-  tiltIn: { at: 3.58, duration: 0.3, r: -ROLL },
-  tiltOut: { at: 3.9, duration: 0.9, r: 0 },
-  pullBack: { at: 3.72, duration: 0.78, z: ZOOM.group, fx: 800, fy: 800 },
-  settle: { at: 5.3, duration: 0.5, z: ZOOM.settle },
-};
-/** The focus the film opens on. */
-const FOCUS_OPEN = { fx: 600, fy: 1000 };
-/** The dither field under the work: it starts at `at`, takes `density` seconds to show, and spreads to its reach over `reach` seconds. */
-const FIELD = { at: 2.2, density: 0.3, reach: 1.7 };
-/** A copy fades in over `appear` seconds as it is made, and turns from Red to White over `recolor`, `recolorDelay` after it lands. */
-const COPY = { appear: 0.09, recolor: 0.35, recolorDelay: 0.04 };
-
-type Window = readonly [number, number];
-
-// ---- the logo's nine pieces: seven whole cells and the two chamfer wedges (each the kept half of a cell)
-const PIECES = [
-  { id: "r3c0", x: 0, y: 1200, wedge: false },
-  { id: "bl", x: 0, y: 800, wedge: true },
-  { id: "r2c1", x: 400, y: 800, wedge: false },
-  { id: "r2c2", x: 800, y: 800, wedge: false },
-  { id: "r1c0", x: 0, y: 400, wedge: false },
-  { id: "r0c1", x: 400, y: 0, wedge: false },
-  { id: "r0c2", x: 800, y: 0, wedge: false },
-  { id: "tr", x: 1200, y: 0, wedge: true },
-  { id: "r1c3", x: 1200, y: 400, wedge: false },
-];
-const SLOT = PIECES.map((piece): Point => [piece.x, piece.y]);
-/** The piece the droplet becomes. */
-const SEED = 2;
-const SQUARE: Point[] = [[0, 0], [400, 0], [400, 400], [0, 400]];
-
-/** The alt-drags: each copy comes out of its parent's slot and glides to its own (one tween moves the piece and the cursor). */
-const DRAGS = [
-  { ids: [3], parents: [2], from: 1.98, to: 2.28, ease: "power3.out" },
-  { ids: [1], parents: [2], from: 2.4, to: 2.66, ease: "expo.out" },
-  { ids: [4], parents: [1], from: 2.7, to: 2.92, ease: "expo.out" },
-  { ids: [0], parents: [1], from: 3.02, to: 3.24, ease: "expo.out" },
-  { ids: [5, 6], parents: [2, 3], from: 4.1, to: 4.6, ease: "power2.inOut" },
-  { ids: [7], parents: [6], from: 4.64, to: 4.82, ease: "expo.out" },
-  { ids: [8], parents: [7], from: 4.86, to: 5.04, ease: "expo.out" },
-];
-/** The pen: the piece, the two ends of the cut in the cell's own units, its clicks and its cut, the direction the cut-off half drifts. */
-const PEN = [
-  { piece: 1, A: [0, 400] as Point, B: [400, 0] as Point, ...T.pen1, dir: [-1, -1] as Point, cut1: [-1, -1, -400], from: 3.26, to: 3.8 },
-  { piece: 7, A: [0, 0] as Point, B: [400, 400] as Point, ...T.pen2, dir: [1, -1] as Point, cut1: [1, -1, 0], from: 5.06, to: 5.44 },
-];
-const MARQUEE = { from: 3.88, to: 4.04, A: [390, 780] as Point, B: [1210, 1220] as Point };
-/** Which pieces the selection box holds, in each window of time. */
-const SELECTIONS: [number, number, number[]][] = [[1.88, 1.98, [2]], [1.98, 2.38, [3]], [2.38, 2.99, [1]], [2.99, 3.02, [1]], [3.02, 3.26, [0]], [4.04, 4.1, [2, 3]], [4.1, 4.64, [5, 6]], [4.64, 4.86, [7]], [4.86, 5.06, [8]]];
-/** The tool chip beside the cursor: its window, the key, and the tool's name. */
-const CHIPS: [number, number, string, string][] = [[1.9, 3.28, "ALT", "DRAG"], [3.26, 3.8, "P", "PEN"], [3.84, 4.08, "V", "SELECT"], [4.08, 5.06, "ALT", "DRAG"], [5.06, 5.42, "P", "PEN"]];
-/** Alt is down: the cursor carries a `+`. */
-const ALT_DOWN: Window[] = [[1.98, 3.26], [4.08, 5.06]];
-const CURSORS: [number, CursorKind][] = [[1.35, "arrow"], [3.26, "pen"], [3.78, "arrow"], [5.06, "pen"], [5.38, "arrow"], [T.away[1], "none"]];
-const CLICKS = [T.click, PEN[0].a, PEN[0].b, PEN[1].a, PEN[1].b];
-/** The seconds of the click's ring, and of the cut-off half's dissolve and the guides' fade. */
-const CLICK_RING = 0.26;
-const CUT_OFF = 0.3;
-
-// ---- the film's state, which the timeline tweens
-
-type Piece = { a: number; ox: number; oy: number; c: number; cut: number };
-type Camera = { z: number; r: number; fx: number; fy: number; fd: number; fr: number; lo: number };
-export type FilmState = {
-  /** Zoom, roll, the focus held at the screen's centre, the dither field's density and reach, the logo's opacity. */
-  camera: Camera;
-  /** Each piece: opacity, offset from its slot, how red it still is (1 is White), how far its cut has gone. */
-  pieces: Piece[];
-};
-
-export function newFilmState(): FilmState {
-  const pieces = PIECES.map((piece, i): Piece => ({ a: 0, ox: 0, oy: 0, c: i === SEED ? 1 : 0, cut: piece.wedge ? 0 : 1 }));
-  for (const drag of DRAGS) {
-    drag.ids.forEach((id, k) => {
-      pieces[id].ox = SLOT[drag.parents[k]][0] - SLOT[id][0];
-      pieces[id].oy = SLOT[drag.parents[k]][1] - SLOT[id][1];
-    });
+function pose(index: number, t: number, portrait: boolean): { poly: Poly; back: boolean } | null {
+  const piece = PIECES[index];
+  if (index > 0 && t < piece.departs) return null;
+  const own = moved(index, t, portrait);
+  // Every piece before it carries it by what is left of its own way; one that has arrived carries nothing.
+  let carried: Point = [0, 0];
+  for (let i = 0; i < index; i++) {
+    const [x, y] = centreOf(moved(i, t, portrait).poly);
+    const [cx, cy] = PIECES[i].cell;
+    carried = [carried[0] + x - cx - 0.5, carried[1] + y - cy - 0.5];
   }
-  return { camera: { z: ZOOM.open, r: 0, ...FOCUS_OPEN, fd: 0, fr: 0, lo: 1 }, pieces };
+  const opening = clamp((t - (index === 0 ? SPLIT : piece.departs)) / 0.25, 0, 1);
+  const from = index === 0 ? [0, 0] : gapOf(index - 1, t);
+  const to = gapOf(index, t);
+  const gap: Point = [lerp(from[0], to[0], opening), lerp(from[1], to[1], opening)];
+  return { poly: shift(own.poly, [carried[0] + gap[0], carried[1] + gap[1]]), back: own.back };
 }
+
+// ---- the blade
+
+const BLADE_WIDTH = 0.17;
+/** The tail leaves this long after the head. */
+const BLADE_LAG = 0.075;
 
 /**
- * Builds the film's timeline: labels for the moments the tests read, a tween for each alt-drag, the
- * camera, the ground, and the exit, and a mark at the last second so the length is the film's.
+ * The blade's path in cells, one stroke of two straight cuts: in from the lower right along the top
+ * corner's cut, a tight turn above the logo, and out to the lower left along the bottom corner's.
  */
-export function buildFilm(timeline: gsap.core.Timeline, { camera, pieces }: FilmState) {
-  const to = (target: object, vars: gsap.TweenVars, at: number) => timeline.to(target, vars, at);
-  timeline.addLabel("hit", T.hit).addLabel("click", T.click).addLabel("sink", T.sink[0]).addLabel("hold", T.hold[0]).addLabel("fade", T.fade[0]);
-
-  // The cells: each alt-drag spawns its copy in its parent's place and glides it home. Red while it is made, White after it lands.
-  timeline.set(pieces[SEED], { a: 1 }, T.swellTo);
-  for (const drag of DRAGS) {
-    for (const id of drag.ids) {
-      to(pieces[id], { a: 1, duration: COPY.appear, ease: "sine.out" }, drag.from);
-      to(pieces[id], { ox: 0, oy: 0, duration: drag.to - drag.from, ease: drag.ease }, drag.from);
-      to(pieces[id], { c: 1, duration: COPY.recolor, ease: "sine.inOut" }, drag.to + COPY.recolorDelay);
-    }
+const BLADE_PATH: Point[] = (() => {
+  const points: Point[] = [[6.2, 3.2]];
+  for (let i = 0; i <= 8; i++) {
+    const s = i / 8;
+    points.push([(1 - s) ** 2 * 3.3 + 2 * s * (1 - s) * 3 + s * s * 2.7, (1 - s) ** 2 * 0.3 + s * s * 0.3]);
   }
-  for (const pen of PEN) timeline.set(pieces[pen.piece], { cut: 1 }, pen.cut);
+  points.push([-2, 5]);
+  return points;
+})();
+const BLADE_LENGTHS = BLADE_PATH.reduce<number[]>(
+  (lengths, point, i) => (i === 0 ? [0] : [...lengths, lengths[i - 1] + Math.hypot(point[0] - BLADE_PATH[i - 1][0], point[1] - BLADE_PATH[i - 1][1])]),
+  [],
+);
+const BLADE_LENGTH = BLADE_LENGTHS.at(-1)!;
 
-  // The camera follows the work: a pan to the first copy, to the left side, a punch in for the first cut with one 3 degree tilt, a pull back for the group move, a settle on the mark.
-  const move = ({ at, ...vars }: { at: number } & gsap.TweenVars) => to(camera, vars, at);
-  move({ ...CAMERA.panToCopy, ease: "sine.inOut" });
-  move({ ...CAMERA.panToLeft, ease: "sine.inOut" });
-  move({ ...CAMERA.punchIn, ease: "expo.out" });
-  move({ ...CAMERA.tiltIn, ease: "expo.out" });
-  move({ ...CAMERA.tiltOut, ease: "sine.inOut" });
-  move({ ...CAMERA.pullBack, ease: "power2.inOut" });
-  move({ ...CAMERA.settle, ease: "power3.out" });
+const along = (distance: number): Point => {
+  const d = clamp(distance, 0, BLADE_LENGTH);
+  let i = 1;
+  while (i < BLADE_LENGTHS.length - 1 && BLADE_LENGTHS[i] < d) i++;
+  const s = (d - BLADE_LENGTHS[i - 1]) / (BLADE_LENGTHS[i] - BLADE_LENGTHS[i - 1] || 1);
+  return [lerp(BLADE_PATH[i - 1][0], BLADE_PATH[i][0], s), lerp(BLADE_PATH[i - 1][1], BLADE_PATH[i][1], s)];
+};
 
-  // The ground: a calm dither field spreads from the cell as the camera pulls back, and sinks to plain Black once the logo is complete, so the hold and the fade run on it.
-  to(camera, { fd: GROUND.density, duration: FIELD.density, ease: "sine.inOut" }, FIELD.at);
-  to(camera, { fr: GROUND.reach, duration: FIELD.reach, ease: "power2.out" }, FIELD.at);
-  to(camera, { fd: 0, duration: T.sink[1] - T.sink[0], ease: "sine.inOut" }, T.sink[0]);
+const bladeEase = bezier(0.45, 0.1, 0.35, 0.95);
+const bladeAt = (t: number) => BLADE_LENGTH * bladeEase((t - BLADE.from) / (BLADE.to - BLADE.from - BLADE_LAG));
 
-  // The exit, on plain Black: after the hold the whole logo's opacity falls to 0, and the film ends on empty Black.
-  to(camera, { lo: 0, duration: T.fade[1] - T.fade[0], ease: "sine.inOut" }, T.fade[0]);
-  timeline.set({}, {}, FILM_LENGTH);
+/** The blade between its tail and its head, in cells: a sharp head and a long thin tail. */
+function blade(t: number): Poly | null {
+  if (t <= BLADE.from || t >= BLADE.to) return null;
+  const head = bladeAt(t);
+  const tail = bladeAt(t - BLADE_LAG);
+  if (head - tail < 0.05) return null;
+  const left: Poly = [];
+  const right: Poly = [];
+  for (let i = 0; i <= 48; i++) {
+    const u = i / 48;
+    const at = tail + (head - tail) * u;
+    const [x, y] = along(at);
+    const [ax, ay] = along(at - 0.04);
+    const [bx, by] = along(at + 0.04);
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    const width = (BLADE_WIDTH / 2) * Math.min(1, u * 1.6) * Math.min(1, (1 - u) * 9);
+    const [nx, ny] = [(-(by - ay) / length) * width, ((bx - ax) / length) * width];
+    left.push([x + nx, y + ny]);
+    right.unshift([x - nx, y - ny]);
+  }
+  return [...left, ...right];
 }
 
-// ---- the camera's matrix, and a point through it
+// ---- the corners the blade cuts off
 
-type Matrix = [number, number, number, number, number, number];
-/** The logo's matrix: scale `s`, roll `r`, the logo point `(fx, fy)` at the screen point `(cx, cy)`. */
-const matrixOf = (cx: number, cy: number, s: number, r: number, fx: number, fy: number): Matrix => {
-  const c = Math.cos(r) * s;
-  const n = Math.sin(r) * s;
-  return [c, n, -n, c, cx - (c * fx - n * fy), cy - (n * fx + c * fy)];
+/** The time the blade's head is at `point` of its path. */
+const bladePasses = (point: Point) => {
+  let best = BLADE.from;
+  let nearest = Infinity;
+  for (let t = BLADE.from; t <= BLADE.to; t += 0.002) {
+    const [x, y] = along(bladeAt(t));
+    const distance = Math.hypot(x - point[0], y - point[1]);
+    if (distance < nearest) [best, nearest] = [t, distance];
+  }
+  return best;
 };
-const through = (M: Matrix, x: number, y: number): Point => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
-const setMatrix = (g: CanvasRenderingContext2D, M: Matrix) => g.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
-/** Level means no roll: the logo is then on whole pixels, and its edges are snapped. */
-const level = (M: Matrix) => Math.abs(M[1]) < 1e-6 && Math.abs(M[2]) < 1e-6;
-const within = (t: number, w: Window) => t >= w[0] && t < w[1];
-const fadeWindow = (t: number, from: number, to: number, edge = 0.07) => clamp((t - from) / edge, 0, 1) * clamp((to - t) / edge, 0, 1);
 
-type Move = { from: number; to: number; target: (M: Matrix, layout: Layout) => Point; start?: (M: Matrix, layout: Layout) => Point; ease: string };
+/** Each cut: the piece, what of its square stays, what flies off, and which way. */
+const CUTS = [
+  {
+    piece: 5,
+    at: bladePasses([3.5, 0.5]),
+    keep: [
+      [3, 0],
+      [4, 1],
+      [3, 1],
+    ] as Poly,
+    off: [
+      [3, 0],
+      [4, 0],
+      [4, 1],
+    ] as Poly,
+    towards: [0.7071, -0.7071] as Point,
+    turn: 1.3,
+  },
+  {
+    piece: 1,
+    at: bladePasses([0.5, 2.5]),
+    keep: [
+      [0, 3],
+      [1, 2],
+      [1, 3],
+    ] as Poly,
+    off: [
+      [0, 2],
+      [1, 2],
+      [0, 3],
+    ] as Poly,
+    towards: [-0.7071, -0.7071] as Point,
+    turn: -1.3,
+  },
+];
 
-/** The film, drawn on a canvas in the face the chips are set in. */
-export function createFilm(face: string) {
-  const state = newFilmState();
-  const { camera, pieces } = state;
-  const ground = new Ground();
-  const { text, width: textWidth, chip } = createText(face);
-  let logo: Path2D | null = null;
-  const logoPath = () => (logo ??= new Path2D(LOGO_PATH));
-  /** Oldest first: a copy is drawn on top of the cell it was dragged from. */
-  const order = [SEED, ...DRAGS.flatMap((drag) => drag.ids)];
-  const matrix = (layout: Layout) => matrixOf(layout.cx, layout.cy, layout.k * camera.z, camera.r, camera.fx, camera.fy);
+const cutOf = (index: number, t: number) => CUTS.find((cut) => cut.piece === index && t >= cut.at);
 
-  // ---- the cursor's path: a list of moves, each from the end of the one before; its points are functions of the camera, so it stays glued to the cells it holds
-  const world = (x: number, y: number) => (M: Matrix) => through(M, x, y);
-  const screen = (x: number, y: number) => (_: Matrix, layout: Layout): Point => [x * layout.Wd, y * layout.Hd];
-  const grip = (i: number) => world(SLOT[i][0] + 250, SLOT[i][1] + 240);
-  const penPoint = (e: (typeof PEN)[number], end: "A" | "B") => world(SLOT[e.piece][0] + e[end][0], SLOT[e.piece][1] + e[end][1]);
-  const moves: Move[] = [{ from: T.enter[0], to: T.enter[1], start: screen(1.07, -0.1), target: grip(SEED), ease: "expo.out" }];
-  const move = (from: number, to: number, target: Move["target"], ease = "expo.out") => moves.push({ from, to, target, ease });
-  const [d0, d1, d2, d3, d4, d5, d6] = DRAGS;
-  move(d0.from, d0.to, grip(3), d0.ease);
-  move(2.28, 2.38, grip(2));
-  move(d1.from, d1.to, grip(1), d1.ease);
-  move(d2.from, d2.to, grip(4), d2.ease);
-  move(2.92, 3.0, grip(1));
-  move(d3.from, d3.to, grip(0), d3.ease);
-  move(PEN[0].from, PEN[0].a - 0.04, penPoint(PEN[0], "A"));
-  move(PEN[0].a + 0.02, PEN[0].b - 0.02, penPoint(PEN[0], "B"), "power3.out");
-  move(MARQUEE.from - 0.12, MARQUEE.from, world(...MARQUEE.A));
-  move(MARQUEE.from, MARQUEE.to, world(...MARQUEE.B), "power2.out");
-  move(MARQUEE.to, d4.from - 0.02, grip(3));
-  move(d4.from, d4.to, grip(6), d4.ease);
-  move(d5.from, d5.to, grip(7), d5.ease);
-  move(d6.from, d6.to, grip(8), d6.ease);
-  move(PEN[1].from, PEN[1].a - 0.02, penPoint(PEN[1], "A"));
-  move(PEN[1].a + 0.02, PEN[1].b - 0.02, penPoint(PEN[1], "B"), "power3.out");
-  move(T.away[0], T.away[1], screen(1.08, 0.62), "power3.in");
+/** Seconds a cut corner takes to fly off and vanish. */
+const FLIGHT = 0.28;
 
-  const cursorAt = (t: number, M: Matrix, layout: Layout): Point => {
-    let k = -1;
-    for (let j = 0; j < moves.length; j++) {
-      if (moves[j].from <= t) k = j;
-      else break;
-    }
-    if (k < 0) return moves[0].start!(M, layout);
-    const m = moves[k];
-    const target = m.target(M, layout);
-    if (t >= m.to) return target;
-    const start = m.start ? m.start(M, layout) : moves[k - 1].target(M, layout);
-    const f = ez(m.ease)((t - m.from) / (m.to - m.from));
-    return [lerp(start[0], target[0], f), lerp(start[1], target[1], f)];
-  };
-  const cursorKind = (t: number) => {
-    let kind: CursorKind = "none";
-    for (const [from, k] of CURSORS) if (t >= from) kind = k;
-    return kind;
-  };
+/** A cut corner flying off, in cells: fast, turning, and gone by the lock. */
+function flying(cut: (typeof CUTS)[number], t: number): Poly | null {
+  const x = (t - cut.at) / FLIGHT;
+  if (x < 0 || x >= 1) return null;
+  const far = 5 * (1 - (1 - x) ** 2);
+  const body = resize(cut.off, 1 - x * x);
+  return shift(rotate(body, centreOf(body), cut.turn * x), [cut.towards[0] * far, cut.towards[1] * far]);
+}
 
-  // ---- the cells (oldest first)
-  function drawPiece(g: CanvasRenderingContext2D, M: Matrix, i: number, color: string, snap: boolean) {
-    const piece = PIECES[i];
-    const p = pieces[i];
-    let poly: Point[] = SQUARE;
-    if (piece.wedge && p.cut < 1) poly = piece.id === "bl" ? cutPoly(poly, 1, 1, 400 * p.cut) : cutPoly(poly, -1, 1, -400 + 400 * p.cut);
-    else if (piece.wedge) poly = piece.id === "bl" ? [[0, 400], [400, 0], [400, 400]] : [[0, 0], [400, 400], [0, 400]];
-    const wx = piece.x + p.ox;
-    const wy = piece.y + p.oy;
-    g.beginPath();
-    poly.forEach((q, n) => {
-      const X = wx + q[0];
-      const Y = wy + q[1];
-      let x = M[0] * X + M[2] * Y + M[4];
-      let y = M[1] * X + M[3] * Y + M[5];
-      if (snap) {
-        x = Math.round(x);
-        y = Math.round(y);
+/** Every solid shape at `t`, in cells, White or Red, in the order of the pieces; nothing that has not left yet. */
+function solids(t: number, portrait: boolean): { white: Poly[]; red: Poly[]; keys: { white: number[]; red: number[] } } {
+  const white: Poly[] = [];
+  const red: Poly[] = [];
+  const keys = { white: [] as number[], red: [] as number[] };
+  PIECES.forEach((_, index) => {
+    const at = pose(index, t, portrait);
+    if (!at) return;
+    const cut = cutOf(index, t);
+    if (cut) {
+      const [x, y] = centreOf(at.poly);
+      const [px, py] = PIECES[index].cell;
+      const carried: Point = [x - px - 0.5, y - py - 0.5];
+      white.push(shift(cut.keep, carried));
+      keys.white.push(index);
+      const off = flying(cut, t);
+      if (off) {
+        red.push(shift(off, carried));
+        keys.red.push(PIECES.length + index);
       }
-      if (n) g.lineTo(x, y);
-      else g.moveTo(x, y);
+    } else if (at.back) {
+      red.push(at.poly);
+      keys.red.push(index);
+    } else {
+      white.push(at.poly);
+      keys.white.push(index);
+    }
+  });
+  return { white, red, keys };
+}
+
+// ---- the camera
+
+/** How close the camera is: it starts on one large square and pulls back as the logo grows, to its size. */
+const zoomTrack = (keys: [number, number][]) => track(keys.map(([time, zoom]) => [time, Math.log(zoom)]));
+const ZOOM = {
+  landscape: zoomTrack([
+    [0, 3.7],
+    [SPLIT, 3.3],
+    [0.65, 2.3],
+    [0.85, 1.75],
+    [1.05, 1.45],
+    [1.4, 1.05],
+    [SETTLED, 1],
+  ]),
+  portrait: zoomTrack([
+    [0, 3],
+    [SPLIT, 2.6],
+    [0.65, 1.85],
+    [0.85, 1.42],
+    [1.05, 1.22],
+    [1.4, 1.03],
+    [SETTLED, 1],
+  ]),
+};
+/** Where the camera looks, in cells: it follows the newest piece up the stem and along the top, and comes to the logo's centre. */
+const LOOK_X = track([
+  [0, 0.5],
+  [SPLIT, 0.6],
+  [0.65, 1.3],
+  [0.85, 2.25],
+  [1.05, 2.4],
+  [SETTLED, 2],
+]);
+const LOOK_Y = track([
+  [0, 3.4],
+  [SPLIT, 3.3],
+  [0.65, 2.8],
+  [0.85, 2.2],
+  [1.05, 1.85],
+  [SETTLED, 2],
+]);
+const ROLL = track([
+  [0, -0.13],
+  [SPLIT, -0.085],
+  [0.95, -0.03],
+  [SETTLED, 0],
+]);
+
+/** The camera nudges once at the lock, down and a little aside, in whole device pixels. */
+export function nudgeAt(t: number, dpr: number): Point {
+  const x = (t - LOCK) / 0.16;
+  if (x <= 0 || x >= 1) return [0, 0];
+  const bump = 6.75 * x * (1 - x) ** 2;
+  return [-Math.round(3 * dpr * bump) || 0, Math.round(6 * dpr * bump)];
+}
+
+/** How fast the camera pushes in while the logo holds, a share of its size a second. */
+export const PUSH_RATE = 0.018 / (FILM_LENGTH - LOCK);
+/** The camera's push at `t`: 1 until the lock, 1.018 at the film's end, then ever slower, never past 1.04. */
+export function pushAt(t: number) {
+  if (t <= LOCK) return 1;
+  if (t <= FILM_LENGTH) return 1 + PUSH_RATE * (t - LOCK);
+  return 1.018 + 0.02 * (1 - Math.exp((-PUSH_RATE * (t - FILM_LENGTH)) / 0.02));
+}
+
+/** Cells to device pixels, as the camera stands at `t`. */
+function camera(layout: Layout, t: number) {
+  const zoom = layout.C * Math.exp(ZOOM[layout.portrait ? "portrait" : "landscape"](t));
+  const x = LOOK_X(t);
+  const y = LOOK_Y(t);
+  const roll = ROLL(t);
+  const [cos, sin] = [Math.cos(roll) * zoom, Math.sin(roll) * zoom];
+  const [nx, ny] = nudgeAt(t, layout.dpr);
+  return (poly: Poly): Poly =>
+    poly.map((p) => [layout.cx + nx + (p[0] - x) * cos - (p[1] - y) * sin, layout.cy + ny + (p[0] - x) * sin + (p[1] - y) * cos]);
+}
+
+// ---- the finished logo
+
+/** The finished logo as cells: seven squares and the two corners that the blade leaves. */
+export const LOGO: Poly[] = PIECES.map((piece, index) => CUTS.find((cut) => cut.piece === index)?.keep ?? square(piece.cell));
+
+/** Rounds away from zero the same on both sides, so the logo grows evenly from its centre. */
+const even = (value: number) => Math.sign(value) * Math.round(Math.abs(value)) || 0;
+
+/**
+ * The finished logo, `push` times its size about the window's centre, every corner on a whole device
+ * pixel: each line of the grid is rounded once, and the cells on both sides of it share it.
+ */
+export function logoPolys(layout: Layout, push: number, [dx, dy]: Point = [0, 0]): Poly[] {
+  const size = layout.C * push;
+  return LOGO.map((poly) => poly.map(([x, y]) => [layout.cx + dx + even((x - 2) * size), layout.cy + dy + even((y - 2) * size)]));
+}
+
+// ---- the thin shards the hit sends out
+
+const SHARD_TIME = 0.34;
+const SHARDS: { from: Point; towards: Point; length: number; red: boolean }[] = [
+  { from: [0.85, -0.18], towards: [-0.5, -0.87], length: 1.1, red: false },
+  { from: [4.2, 0.85], towards: [0.97, -0.26], length: 1.6, red: true },
+  { from: [4.16, 2.08], towards: [0.8, 0.6], length: 1, red: false },
+  { from: [2.57, 3.2], towards: [0.26, 0.97], length: 1.35, red: true },
+  { from: [1.14, 4.14], towards: [0.71, 0.71], length: 0.9, red: false },
+  { from: [-0.18, 2.63], towards: [-0.97, 0.26], length: 1.5, red: true },
+  { from: [-0.16, 0.86], towards: [-0.87, -0.5], length: 1, red: false },
+];
+
+export type Shard = { poly: Poly; colour: "red" | "redLight" };
+
+/** Slivers that shoot out from the logo and swallow their own tails. */
+function shards(t: number): Shard[] {
+  const x = (t - LOCK) / SHARD_TIME;
+  if (x <= 0 || x >= 1) return [];
+  const head = 1 - (1 - x) ** 4;
+  const tail = x * x;
+  return SHARDS.map(({ from, towards: [dx, dy], length, red }) => {
+    const at = (share: number): Point => [from[0] + dx * length * share, from[1] + dy * length * share];
+    const [a, b] = [at(tail), at(head)];
+    const neck = at(lerp(tail, head, 0.75));
+    const width = 0.055 * (1 - x * x);
+    return {
+      poly: [a, [neck[0] - dy * width, neck[1] + dx * width], b, [neck[0] + dy * width, neck[1] - dx * width]] as Poly,
+      colour: red ? "red" : "redLight",
+    };
+  });
+}
+
+// ---- a frame
+
+/** The three trailing layers are this far apart in time. */
+const TRAIL = 0.04;
+/** A copy this close to its shape (a share of a cell) would only fringe it, and is not drawn. */
+const HIDDEN = 0.14;
+/** A copy with less area than this (in cells) is a flap seen nearly edge-on: it would be a needle, not a layer. */
+const SLIVER = 0.4;
+
+export type Frame = {
+  white: Poly[];
+  /** Red shapes that move: the backs of the folding pieces and the corners cut off. */
+  red: Poly[];
+  /** Copies of the moving shapes a moment ago: Red light, Red, and Red dim, front to back. */
+  trails: [Poly[], Poly[], Poly[]];
+  blade: Poly | null;
+  shards: Shard[];
+};
+
+const area = (poly: Poly) =>
+  Math.abs(poly.reduce((sum, [x, y], i) => sum + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y, 0)) / 2;
+
+const apart = (a: Poly, b: Poly) => a.length !== b.length || a.some((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) > HIDDEN);
+
+/** The shapes that smear with movement, in device pixels: the White ones and the Red ones. */
+export function solidsAt(layout: Layout, t: number): { white: Poly[]; red: Poly[] } {
+  if (t >= LOCK) return { white: logoPolys(layout, pushAt(t), nudgeAt(t, layout.dpr)), red: [] };
+  const view = camera(layout, t);
+  const { white, red } = solids(t, layout.portrait);
+  return { white: white.map(view), red: red.map(view) };
+}
+
+/** Everything on the screen at `t`. */
+export function frameAt(layout: Layout, t: number): Frame {
+  const view = camera(layout, t);
+  const trails: Frame["trails"] = [[], [], []];
+  // Nothing trails once the gaps close: the pieces then move as one.
+  if (t < CLOSE.from) {
+    const now = solids(t, layout.portrait);
+    const current = new Map<number, Poly>();
+    now.keys.white.forEach((key, i) => current.set(key, now.white[i]));
+    now.keys.red.forEach((key, i) => current.set(key, now.red[i]));
+    trails.forEach((layer, k) => {
+      const before = solids(t - TRAIL * (k + 1), layout.portrait);
+      const add = (key: number, cells: Poly) => {
+        const at = current.get(key);
+        // The corners that the blade sends off fly alone: a trail would make a flock of them.
+        if (at && key < PIECES.length && apart(at, cells) && area(cells) > SLIVER) layer.push(view(cells));
+      };
+      before.keys.white.forEach((key, i) => add(key, before.white[i]));
+      before.keys.red.forEach((key, i) => add(key, before.red[i]));
     });
-    g.closePath();
-    g.globalAlpha = p.a < 1 ? p.a : 1;
-    g.fillStyle = color;
-    g.fill();
-    if (!snap) {
-      g.lineWidth = 1;
-      g.strokeStyle = color;
-      g.stroke();
-    }
-    g.globalAlpha = 1;
   }
-
-  function drawMark(g: CanvasRenderingContext2D, layout: Layout, M: Matrix) {
-    if (camera.lo <= 0.001) return;
-    const snap = level(M);
-    if (snap && pieces.every((p) => p.a > 0 && Math.abs(p.ox) + Math.abs(p.oy) < 0.01 && p.c > 0.999 && p.cut > 0.999)) {
-      // The finished mark is one shape, so the fade is one even opacity.
-      setMatrix(g, M);
-      g.globalAlpha = camera.lo;
-      g.fillStyle = col("white");
-      g.fill(logoPath());
-      g.globalAlpha = 1;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      return;
-    }
-    for (const i of order) {
-      if (pieces[i].a <= 0) continue;
-      drawPiece(g, M, i, pieces[i].c >= 0.999 ? col("white") : mixc("red", "white", pieces[i].c), snap);
-    }
-  }
-
-  // ---- the editor's marks
-  /** Selection: a Red light outline, four handles, a size label. */
-  function drawSelection(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, ids: number[]) {
-    let x0 = 1e9;
-    let y0 = 1e9;
-    let x1 = -1e9;
-    let y1 = -1e9;
-    for (const i of ids) {
-      const x = SLOT[i][0] + pieces[i].ox;
-      const y = SLOT[i][1] + pieces[i].oy;
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x + 400);
-      y1 = Math.max(y1, y + 400);
-    }
-    const snap = level(M);
-    const q = [through(M, x0, y0), through(M, x1, y0), through(M, x1, y1), through(M, x0, y1)].map((p): Point => (snap ? [Math.round(p[0]) + 0.5, Math.round(p[1]) + 0.5] : p));
-    g.beginPath();
-    q.forEach((p, n) => (n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
-    g.closePath();
-    g.lineWidth = layout.lw;
-    g.strokeStyle = col("redLight");
-    g.stroke();
-    const handle = layout.u(layout.narrow ? 6 : 7);
-    for (const p of q) {
-      const x = Math.round(p[0] - handle / 2);
-      const y = Math.round(p[1] - handle / 2);
-      g.fillStyle = col("redLight");
-      g.fillRect(x, y, handle, handle);
-      g.strokeStyle = col("black");
-      g.strokeRect(x + 0.5, y + 0.5, handle - 1, handle - 1);
-    }
-    const size = layout.u(layout.narrow ? 8 : 9);
-    const label = `${Math.round(x1 - x0)} X ${Math.round(y1 - y0)}`;
-    const labelWidth = textWidth(g, label, size, 0);
-    const cx = (q[2][0] + q[3][0]) / 2;
-    const top = Math.max(q[2][1], q[3][1]) + handle + layout.u(6);
-    g.fillStyle = col("redLight");
-    g.fillRect(Math.round(cx - labelWidth / 2 - layout.u(4)), Math.round(top), Math.round(labelWidth + layout.u(8)), size + layout.u(6));
-    text(g, label, cx, top + size + layout.u(2), size, col("black"), "center", 0);
-  }
-
-  /** Red smart guides: a live distance to the snap point, then the aligned edges. */
-  function drawGuides(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, t: number) {
-    for (const drag of DRAGS) {
-      if (t < drag.from - 0.02 || t > drag.to + 0.3) continue;
-      const i = drag.ids[0];
-      const horizontal = Math.abs(SLOT[i][0] - SLOT[drag.parents[0]][0]) > 0.5;
-      const off = Math.hypot(pieces[i].ox, pieces[i].oy);
-      const red = col("red");
-      if (t <= drag.to && off > 6) {
-        const a = through(M, SLOT[i][0] + pieces[i].ox + 200, SLOT[i][1] + pieces[i].oy + 200);
-        const b = through(M, SLOT[i][0] + 200, SLOT[i][1] + 200);
-        const tick = layout.u(5);
-        const nx = horizontal ? 0 : 1;
-        const ny = horizontal ? 1 : 0;
-        line(g, layout, a, b, red);
-        for (const p of [a, b]) line(g, layout, [p[0] - nx * tick, p[1] - ny * tick], [p[0] + nx * tick, p[1] + ny * tick], red);
-        const label = String(Math.round(off / 10) * 10);
-        const size = layout.u(layout.narrow ? 8 : 9);
-        const labelWidth = textWidth(g, label, size, 0);
-        const mx = (a[0] + b[0]) / 2 + (horizontal ? 0 : layout.u(14));
-        const my = (a[1] + b[1]) / 2 - (horizontal ? layout.u(14) : 0);
-        const px = Math.round(mx - labelWidth / 2 - layout.u(4));
-        const py = Math.round(my - size - layout.u(2));
-        const pw = Math.round(labelWidth + layout.u(8));
-        const ph = size + layout.u(6);
-        g.fillStyle = col("black");
-        g.fillRect(px, py, pw, ph);
-        g.lineWidth = layout.lw;
-        g.strokeStyle = red;
-        g.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
-        text(g, label, mx, my + layout.u(1), size, red, "center", 0);
-      }
-      if (t > drag.to - 0.05) {
-        const alpha = clamp(1 - (t - drag.to) / 0.28, 0, 1);
-        if (alpha <= 0) continue;
-        let x0 = 1e9;
-        let y0 = 1e9;
-        let x1 = -1e9;
-        let y1 = -1e9;
-        drag.ids.forEach((id, k) => {
-          for (const slot of [id, drag.parents[k]]) {
-            x0 = Math.min(x0, SLOT[slot][0]);
-            y0 = Math.min(y0, SLOT[slot][1]);
-            x1 = Math.max(x1, SLOT[slot][0] + 400);
-            y1 = Math.max(y1, SLOT[slot][1] + 400);
-          }
-        });
-        const color = col("red", alpha);
-        if (horizontal) for (const y of [y0, y1]) line(g, layout, through(M, x0 - 70, y), through(M, x1 + 70, y), color);
-        else for (const x of [x0, x1]) line(g, layout, through(M, x, y0 - 70), through(M, x, y1 + 70), color);
-      }
-    }
-  }
-
-  /** The pen: its path, its two anchor squares, and the cut-off half that drifts away and dissolves. */
-  function drawPen(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, t: number, cursor: Point) {
-    const handle = layout.u(layout.narrow ? 6 : 7);
-    for (const e of PEN) {
-      if (t < e.a || t > e.cut + CUT_OFF) continue;
-      const A = through(M, SLOT[e.piece][0] + e.A[0], SLOT[e.piece][1] + e.A[1]);
-      const B = through(M, SLOT[e.piece][0] + e.B[0], SLOT[e.piece][1] + e.B[1]);
-      const alpha = t > e.cut ? clamp(1 - (t - e.cut) / CUT_OFF, 0, 1) : 1;
-      line(g, layout, A, t < e.b ? cursor : B, col("red", alpha), 2);
-      for (const p of t < e.b ? [A] : [A, B]) {
-        const x = Math.round(p[0] - handle / 2);
-        const y = Math.round(p[1] - handle / 2);
-        g.fillStyle = col("red", alpha);
-        g.fillRect(x, y, handle, handle);
-        g.strokeStyle = col("black", alpha);
-        g.lineWidth = layout.lw;
-        g.strokeRect(x + 0.5, y + 0.5, handle - 1, handle - 1);
-      }
-      if (t >= e.cut && t < e.cut + CUT_OFF) {
-        const f = (t - e.cut) / CUT_OFF;
-        const poly = cutPoly(SQUARE, e.cut1[0], e.cut1[1], e.cut1[2]);
-        const drift = 70 * ez("power2.out")(f);
-        const norm = Math.hypot(e.dir[0], e.dir[1]);
-        const points = poly.map((q) => through(M, SLOT[e.piece][0] + q[0] + (e.dir[0] / norm) * drift, SLOT[e.piece][1] + q[1] + (e.dir[1] / norm) * drift));
-        const cell = ditherCell(layout);
-        const xs = points.map((p) => p[0]);
-        const ys = points.map((p) => p[1]);
-        ditherMask(g, cell, [Math.min(...xs) - cell, Math.min(...ys) - cell, Math.max(...xs) + cell, Math.max(...ys) + cell], 1 - f, () => {
-          g.beginPath();
-          points.forEach((p, n) => (n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
-          g.closePath();
-          g.fillStyle = col("white");
-          g.fill();
-        });
-      }
-    }
-  }
-
-  /** The marquee: a dither of Red light inside a Red light outline, from where the cursor pressed to where it is. */
-  function drawMarquee(g: CanvasRenderingContext2D, layout: Layout, M: Matrix, t: number, cursor: Point) {
-    if (t < MARQUEE.from || t >= MARQUEE.to + 0.1) return;
-    g.globalAlpha = Math.max(0.001, 1 - Math.max(0, t - MARQUEE.to) / 0.1);
-    const A = through(M, ...MARQUEE.A);
-    const B = t < MARQUEE.to ? cursor : through(M, ...MARQUEE.B);
-    const x0 = Math.round(Math.min(A[0], B[0]));
-    const y0 = Math.round(Math.min(A[1], B[1]));
-    const x1 = Math.round(Math.max(A[0], B[0]));
-    const y1 = Math.round(Math.max(A[1], B[1]));
-    ditherMask(g, ditherCell(layout), [x0, y0, x1, y1], 0.16, () => {
-      g.fillStyle = col("redLight");
-      g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    });
-    g.lineWidth = layout.lw;
-    g.strokeStyle = col("redLight");
-    g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
-    g.globalAlpha = 1;
-  }
-
-  /** A small ring of Red dither around the cursor at each click. */
-  function drawClicks(g: CanvasRenderingContext2D, layout: Layout, t: number, cursor: Point) {
-    for (const click of CLICKS) {
-      const f = (t - click) / CLICK_RING;
-      if (f < 0 || f >= 1) continue;
-      ditherRing(g, layout, Math.round(cursor[0]), Math.round(cursor[1]), lerp(layout.u(4), layout.u(22), ez("power2.out")(f)), 1, 1.6 * ditherCell(layout), 1 - f, col("red"));
-    }
-  }
-
+  const cut = blade(t);
   return {
-    state,
-    /** Sizes the dither ground to the layout. */
-    resize(layout: Layout) {
-      ground.resize(layout);
-    },
-    /** Draws the frame for time `t`, from the state the timeline has set. */
-    draw(g: CanvasRenderingContext2D, layout: Layout, t: number) {
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
-      g.lineCap = "butt";
-      g.lineJoin = "miter";
-      g.fillStyle = col("black");
-      g.fillRect(0, 0, layout.Wd, layout.Hd);
-      if (camera.fd > 0.001) {
-        const radius = Math.hypot(layout.Wd, layout.Hd) / 2;
-        ground.paint(g, t, (x, y) => camera.fd * clamp((camera.fr - Math.hypot(x - layout.cx, y - layout.cy) / radius) / 0.3, 0, 1));
-      }
-      const M = matrix(layout);
-      const cursor = cursorAt(t, M, layout);
-      if (t < OPENING_END) drawOpening(g, layout, t, t < T.swellTo);
-      if (t >= T.swellTo) {
-        drawMark(g, layout, M);
-        drawGuides(g, layout, M, t);
-        for (const [from, to, ids] of SELECTIONS) {
-          if (t < from || t >= to) continue;
-          g.globalAlpha = Math.max(0.001, fadeWindow(t, from, to, 0.045));
-          drawSelection(g, layout, M, ids);
-          g.globalAlpha = 1;
-        }
-        drawPen(g, layout, M, t, cursor);
-        drawMarquee(g, layout, M, t, cursor);
-      }
-      drawClicks(g, layout, t, cursor);
-      for (const [from, to, key, label] of CHIPS) {
-        if (t < from || t >= to) continue;
-        g.globalAlpha = Math.max(0.001, fadeWindow(t, from, to, 0.09));
-        chip(g, layout, cursor, key, label);
-        g.globalAlpha = 1;
-      }
-      drawCursor(g, layout, cursor, cursorKind(t), ALT_DOWN.some((w) => within(t, w)));
-    },
-    /** The last frame: empty Black, which the page opens from. */
-    final(g: CanvasRenderingContext2D, layout: Layout) {
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
-      g.fillStyle = col("black");
-      g.fillRect(0, 0, layout.Wd, layout.Hd);
-    },
+    ...solidsAt(layout, t),
+    trails,
+    blade: cut && view(cut),
+    shards: shards(t).map((shard) => ({ ...shard, poly: view(shard.poly) })),
   };
 }

@@ -1,5 +1,5 @@
 import { stroke } from "./device-pixels";
-import { BAYER8, clamp } from "./loader-layout";
+import { BAYER8, clamp } from "./draw-math";
 
 // 1-Bit Dithering (DESIGN.md, Effects) behind the Dynamic Island's contents, in canvas 2D: a slow drifting
 // value noise is compared with the 8 by 8 Bayer matrix, one canvas pixel per cell, written with

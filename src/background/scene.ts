@@ -14,7 +14,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { motionOn, riftBegun, subscribeMotion } from "@/effects/motion-engine";
+import { diveBegun, motionOn, subscribeMotion } from "@/effects/motion-engine";
 import { blending } from "./blending";
 import { CAT_WIDTH } from "./cat/width";
 import { atlasFont, readColours } from "./colours";
@@ -35,7 +35,7 @@ import { createTrail } from "./trail";
 // the floating particles, which the pointer pushes away, and from which shooting stars are born.
 // Every layer shifts with scroll and pointer by its own depth.
 
-/** Seconds after the rift's first block (or after the scene starts, where there is no rift) before the first shooting star may start. */
+/** Seconds after the dive begins (or after the scene starts, where there is no loader) before the first shooting star may start. */
 const FIRST_STAR = 0.48;
 /** The pointer's parallax follows the pointer at this rate (a second). */
 const PARALLAX_RATE = 3;
@@ -100,7 +100,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
   let placed = false;
   let displaced = false;
   let simTime = 0;
-  let sinceRift = 0;
+  let sinceDive = 0;
   const parallax = { x: 0, y: 0 };
   // Read by the loop, the simulation and the comets every frame, so each is made once.
   const frameState: FrameState = { motion: false, dirty: true, scrollY: 0, drawnAt: -1 };
@@ -242,7 +242,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
     parallax.y = damp(parallax.y, acting ? pointer.state.ny : 0, PARALLAX_RATE, dt);
     uniforms.uPar.value.set(run ? parallax.x : 0, run ? parallax.y : 0);
     if (run) {
-      sinceRift = riftBegun() ? sinceRift + dt : 0;
+      sinceDive = diveBegun() ? sinceDive + dt : 0;
       view.width = width;
       view.height = height;
       view.parX = parallax.x;
@@ -259,7 +259,7 @@ export function setupBackground(canvas: HTMLCanvasElement, context: WebGL2Render
       }
       trail.clear();
     }
-    comets.update(dt, run, run && !document.hidden && placed && sinceRift > FIRST_STAR);
+    comets.update(dt, run, run && !document.hidden && placed && sinceDive > FIRST_STAR);
     pet?.update(dt, run);
     renderer.render(scene, camera);
     // The canvas says so once a frame with the cat in it is out.

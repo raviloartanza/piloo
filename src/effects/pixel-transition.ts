@@ -2,11 +2,10 @@ import type { Plan } from "@/background/frame-plan";
 import { gsap, motionOn, subscribeMotion } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 
-// Pixel Transition, button form (DESIGN.md, Effects): hovering or focusing a button fills it with small
-// square cells from its bottom-left corner to its top-right, and leaving clears them in the same
-// order. One canvas 2D per button, made on first use, drawn on whole device pixels. The rift form,
-// which opens the page from the loader, is a later ticket's. This module loads only under a fine
-// hovering pointer (`docs/ARCHITECTURE.md`, Loading order). One loop on the page's ticker draws every
+// Pixel Transition (DESIGN.md, Effects): hovering or focusing a button fills it with small square
+// cells from its bottom-left corner to its top-right, and leaving clears them in the same order. One
+// canvas 2D per button, made on first use, drawn on whole device pixels. This module loads only
+// under a fine hovering pointer (`docs/ARCHITECTURE.md`, Loading order). One loop on the page's ticker draws every
 // button's canvas (`createTickerLoop`), and it is on the ticker only while a canvas is to be drawn
 // again: while a fill or a clear runs, and for the frame after it. A frame makes no object.
 

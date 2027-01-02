@@ -188,34 +188,65 @@ export type SetupArgs = {
 
 // While the loader runs, the root carries `data-loader` (set by `pre-paint.ts`) and the page behind
 // it is closed: no setup starts, so no entrance plays unseen. `data-loader` is `on` while the film
-// plays and `rift` from the rift's first block to the end of the beat after it, when the cover is
-// gone and only the background shows. The loader opens the page when the rift and the beat are
-// over, or when motion goes off, an uncaught error, or the failsafe shows every final state.
+// plays and `dive` while the camera goes through the logo. The loader opens the page in the middle
+// of the dive, so the hero arrives as the camera does, and takes the cover away at its end; when
+// motion goes off, an uncaught error, or the failsafe shows every final state, it does both at once.
 
-/** Whether the page is open: the loader is not running, or was never due. */
-export const pageOpen = () => !root().hasAttribute("data-loader");
+let opened = false;
 
-/** Whether the rift has begun, or the page is open: the background's clock for its first shooting star starts here. */
-export const riftBegun = () => root().getAttribute("data-loader") !== "on";
+/** Whether the page is open: the loader has opened it, is gone, or was never due. */
+export const pageOpen = () => opened || !root().hasAttribute("data-loader");
 
-/** The film is over and the rift's first block is on the screen: the cover goes, the page stays closed. */
-export function beginRift() {
-  if (!pageOpen()) root().setAttribute("data-loader", "rift");
+/** Whether the dive has begun, or the page is open: the background's clock for its first shooting star starts here. */
+export const diveBegun = () => root().getAttribute("data-loader") !== "on";
+
+/** The film is over and the camera starts into the logo: the page starts to show, and stays closed. */
+export function beginDive() {
+  if (!pageOpen()) root().setAttribute("data-loader", "dive");
 }
 
-/** A rift cut short, the loader waiting to play again: the cover is back. */
-export function cancelRift() {
-  if (root().getAttribute("data-loader") === "rift") root().setAttribute("data-loader", "on");
+/** A dive cut short before the page opened, the loader waiting to play again: the cover is whole again. */
+export function cancelDive() {
+  if (root().getAttribute("data-loader") === "dive") root().setAttribute("data-loader", "on");
 }
 
 const waitingForPage = new Set<() => void>();
 
+/**
+ * Runs the first of the waiting starts now and each further one in a task of its own, in the order
+ * they were added, taking each from the set as its turn comes. The page opens in the middle of the
+ * dive, and all of the setups in one task would stop it for a frame or several.
+ */
+export function oneByOne(waiting: Set<() => void>) {
+  const [start] = waiting;
+  if (!start) return;
+  waiting.delete(start);
+  start();
+  if (waiting.size) setTimeout(() => oneByOne(waiting));
+}
+
 /** Opens the page: the setups that waited for it start, in the order they were registered. */
 export function openPage() {
+  opened = true;
+  oneByOne(waitingForPage);
+}
+
+const waitingForCover = new Set<() => void>();
+
+/** Opens the page, if it is not open, and takes the loader's cover away. */
+export function uncover() {
+  openPage();
   root().removeAttribute("data-loader");
-  const starts = [...waitingForPage];
-  waitingForPage.clear();
-  starts.forEach((start) => start());
+  const waiting = [...waitingForCover];
+  waitingForCover.clear();
+  waiting.forEach((run) => run());
+}
+
+/** Runs `run` once the loader's cover is gone, at once if it is. Returns what takes it back. */
+export function whenUncovered(run: () => void) {
+  if (root().hasAttribute("data-loader")) waitingForCover.add(run);
+  else run();
+  return () => void waitingForCover.delete(run);
 }
 
 /**

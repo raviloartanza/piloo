@@ -4,7 +4,7 @@
 
 ## About
 
-Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the applications they have built, and how to reach them for custom application work. It is the main application of the workspace, served at the domain itself, and the hub that leads to every other application at `<app>.piloo.site`. It is built for prospective clients and hiring managers, and it aims to be an experience worth coming back to: a loader film that builds the logo, a header that reshapes itself like an island, a living pixel background, and a resident cat.
+Piloo is the personal portfolio of Ravilo Artanza (Piloo): who they are, the applications they have built, and how to reach them for custom application work. It is the main application of the workspace, served at the domain itself, and the hub that leads to every other application at `<app>.piloo.site`. It is built for prospective clients and hiring managers, and it aims to be an experience worth coming back to: a logo film whose camera flies into the page, a header that reshapes itself like an island, a living pixel background, and a resident cat.
 
 ## Install
 

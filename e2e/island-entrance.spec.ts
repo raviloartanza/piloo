@@ -35,7 +35,7 @@ test.describe("the droplet entrance", () => {
   test("starts with the page, hands over to the island by about 0.7 s, and is gone by 1.75 s", async ({ page }) => {
     await countDrops(page);
     await opened(page);
-    // The start signal is the page opening (the rift is a later ticket): the droplet is up, the island is not.
+    // The start signal is the page opening with no cover on it: the droplet is up, the island is not.
     await expect(drop(page)).toBeVisible();
     await expect(island(page)).toHaveCSS("visibility", "hidden");
     await expect(island(page)).not.toHaveAttribute("data-in", /.*/);
@@ -163,7 +163,7 @@ test.describe("when the scripts come late", () => {
 test.describe("after the loader", () => {
   test.use({ loader: "run" });
 
-  test("is painted behind the cover while the film plays, and hides from the rift on, for the droplet", async ({ page }) => {
+  test("is painted behind the cover while the film plays, and hides from the dive on, for the droplet", async ({ page }) => {
     await countDrops(page);
     await opened(page);
     await expect(page.locator("html")).toHaveAttribute("data-loader", "on");
@@ -172,14 +172,20 @@ test.describe("after the loader", () => {
     await expect(page.locator("header img")).toBeVisible();
     expect(await shown(page)).toBe(0);
 
-    // The film ends and the rift takes the cover's place: the page is still shut, and the island stays hidden, so the gap never shows it.
+    // The film ends and the camera starts into the logo: the page starts to show, and the island stays hidden, so the window never shows it.
     for (let step = 0; step < 120 && (await page.locator("html").getAttribute("data-loader")) === "on"; step++) await advance(page, 100);
-    await expect(page.locator("html")).toHaveAttribute("data-loader", "rift");
+    await expect(page.locator("html")).toHaveAttribute("data-loader", "dive");
     await expect(island(page)).toHaveCSS("visibility", "hidden");
     expect(await shown(page)).toBe(0);
 
-    // The rift and the beat after it end and the page opens: the island is hidden, and the droplet is up, in one frame.
-    for (let step = 0; step < 120 && (await page.locator("html").getAttribute("data-loader")) !== null; step++) await advance(page, 100);
+    // The page opens in the middle of the dive, which starts the hero; the island waits for the cover to go.
+    for (let step = 0; step < 120 && (await page.locator("section#top").getAttribute("data-entrance")) === null; step++) await advance(page, 50);
+    await expect(page.locator("html")).toHaveAttribute("data-loader", "dive");
+    await expect(island(page)).toHaveCSS("visibility", "hidden");
+    expect(await shown(page)).toBe(0);
+
+    // The dive ends and the cover goes: the island is hidden, and the droplet is up, in one frame.
+    for (let step = 0; step < 120 && (await page.locator("html").getAttribute("data-loader")) !== null; step++) await advance(page, 50);
     await expect(page.locator("html")).not.toHaveAttribute("data-loader", /.*/);
     await expect(island(page)).toHaveCSS("visibility", "hidden");
     await expect(drop(page)).toBeVisible();

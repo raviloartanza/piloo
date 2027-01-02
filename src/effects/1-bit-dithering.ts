@@ -1,7 +1,7 @@
 import type { Plan } from "@/background/frame-plan";
 import { stroke, watchDevicePixelRatio } from "./device-pixels";
-import { BAYER8, clamp } from "./loader-layout";
-import { loadPalette, u32 } from "./loader-palette";
+import { BAYER8, clamp } from "./draw-math";
+import { loadPalette, u32 } from "./palette";
 import { gsap } from "./motion-engine";
 import { createTickerLoop } from "./ticker-host";
 

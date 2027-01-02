@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createContext } from "@/background/context";
-import { settleScene } from "@/background/scene-ready";
+import { backgroundReleased, settleScene } from "@/background/scene-ready";
 
 /** Calls `done` once the browser has painted the page's first content; returns the call that cancels. */
 function whenPainted(done: () => void) {
@@ -50,7 +50,8 @@ function afterFirstPaint(run: () => void) {
 
 /**
  * The background (GLOSSARY.md): one fixed canvas behind every section. The Three.js scene is a
- * chunk of its own, loaded after the first paint, so the loader and the text never wait for it; the
+ * chunk of its own, loaded after the first paint, so the text never waits for it, and, where the
+ * loader plays, not before its film holds still, so the scene's start takes no frame from it; the
  * canvas is empty and invisible until its first frame is drawn. Where there is no WebGL the page
  * stays as it is, with a plain Black behind it, and the chunk is never fetched.
  */
@@ -60,8 +61,10 @@ export function Background() {
     let stop = () => {};
     let cancelled = false;
     const start = async () => {
+      if (document.documentElement.hasAttribute("data-loader")) await backgroundReleased();
+      if (cancelled) return;
       const context = createContext(canvas.current!);
-      // No scene will be drawn: the rift does not wait for one.
+      // No scene will be drawn: the dive does not wait for one.
       if (!context) return settleScene();
       try {
         const scene = await import("@/background/scene");

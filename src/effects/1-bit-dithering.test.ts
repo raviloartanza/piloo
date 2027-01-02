@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BAYER8 } from "./loader-layout";
+import { BAYER8 } from "./draw-math";
 import {
   CELL,
   FRAME_RATE,

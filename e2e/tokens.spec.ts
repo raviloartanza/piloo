@@ -6,7 +6,6 @@ const tokens: Record<string, string> = {
   black: "oklch(0.17 0.008 50)",
   white: "oklch(0.93 0.012 85)",
   panel: "oklch(0.225 0.008 55)",
-  "panel-2": "oklch(0.27 0.009 55)",
   line: "oklch(0.4 0.01 60)",
   "line-dim": "oklch(0.3 0.008 60)",
   "ink-dim": "oklch(0.77 0.012 80)",

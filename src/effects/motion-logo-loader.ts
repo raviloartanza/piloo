@@ -1,27 +1,32 @@
-import { sceneSettledWithin } from "@/background/scene-ready";
-import { buildFilm, createFilm, FILM_LENGTH } from "./loader-film";
-import { layoutFor, type Layout } from "./loader-layout";
-import { col, loadPalette } from "./loader-palette";
-import { beginRift, cancelRift, createUnit, gsap, openPage, pageOpen, registerSetup } from "./motion-engine";
-import { createRift, type Rift } from "./pixel-transition-rift";
+import { releaseBackground, sceneSettledWithin } from "@/background/scene-ready";
+import { watchDevicePixelRatio } from "./device-pixels";
+import { createPainter } from "./loader-canvas";
+import { FILM_LENGTH, HOLD_FROM, layoutFor, pushAt, type Layout } from "./loader-film";
+import { DIVE_LENGTH, openAt, type DiveStart } from "./logo-dive";
+import { beginDive, cancelDive, createUnit, gsap, openPage, pageOpen, registerSetup, uncover } from "./motion-engine";
 import { LOADER_KEY } from "./pre-paint";
 
-// Motion Logo Loader (DESIGN.md, Effects): one canvas 2D, sized to the screen in device pixels, redrawn by
-// one GSAP timeline whose update draws the frame for its time (`loader-film.ts`). When the film ends
-// the rift (Pixel Transition, `pixel-transition-rift.ts`) draws the film's last frame into its own
-// bitmap and opens on exactly that frame, once the page's fonts and its background scene are there;
-// the page opens a beat after the rift's last block, and the hero and the island start together.
+// Motion Logo Loader and Logo Dive (DESIGN.md, Effects): one canvas, sized to the screen in device
+// pixels, redrawn by one GSAP tween whose value is the film's time in seconds. The film
+// (`loader-film.ts`) runs to its end and holds; once the page's fonts and its background are there
+// the camera goes through the logo (`logo-dive.ts`) and the canvas is left empty where the page
+// shows. The page opens in the middle of the dive, which starts the hero; the cover goes, and the
+// page is usable, when the dive has ended.
 
-/** Seconds the film waits for Departure Mono, the face of the editor's chips, and never longer. */
-const FONT_WAIT = 1.5;
-/** Seconds the rift waits for the background scene after the film, and never longer: a scene that starts and does not draw gives way to the empty background. */
+/** Seconds the dive waits for the background scene after the film, and never longer: a scene that starts and does not draw gives way to the empty background. */
 const SCENE_WAIT = 3;
+/** Seconds before the film's end at which the page's readiness is asked, so that a ready page is dived into with no wait at all. */
+const ASK_EARLY = 0.1;
 /** Seconds after which the page opens whatever happens, in case the film cannot finish. */
-const FAILSAFE = 40;
+const FAILSAFE = 20;
 /** The progress bar reports the film's progress in steps of this many percent. */
 const STEP = 5;
-/** Seconds between the rift's last block and the page opening, in which only the living background shows (`DESIGN.md`, Motion). */
-const BEAT = 0.2;
+/** The moments of motion blur a frame takes at most, and what a screen that cannot keep up takes. */
+const MOMENTS = 51;
+const FEWER_MOMENTS = 15;
+/** This many late frames (over this many seconds each) and the blur takes fewer moments. */
+const LATE = 1 / 40;
+const LATE_FRAMES = 4;
 
 /** What the loader's markup holds (`components/loader/loader.tsx`). */
 const CANVAS = "canvas";
@@ -31,12 +36,10 @@ const PROGRESS = "[data-loader-progress]";
 const pageBehind = (loader: Element) => [...document.body.children].filter((element) => element !== loader && element.tagName !== "SCRIPT");
 
 /**
- * What the rift waits for, besides the film: the faces of the first screen (the name, the tagline
- * and the buttons, the wordmark, the island's labels), and the background scene, where there is one,
- * for `SCENE_WAIT` at most. A font task that fails does not hold the page: the 40 s failsafe is the
- * only limit on the faces.
+ * The faces of the first screen (the name, the tagline and the buttons, the wordmark, the island's
+ * labels). A font task that fails does not hold the page: the failsafe is the only limit on them.
  */
-function pageReady(style: CSSStyleDeclaration) {
+function fontsLoaded(style: CSSStyleDeclaration) {
   const face = (variable: string) => style.getPropertyValue(variable).trim();
   const faces = [
     `700 100px ${face("--font-pixelify")}`,
@@ -46,8 +49,17 @@ function pageReady(style: CSSStyleDeclaration) {
     `400 12px ${face("--font-departure")}`,
     `700 22px ${face("--font-antonio")}`,
   ];
-  const fonts = Promise.all(faces.map((font) => document.fonts.load(font))).then(() => document.fonts.ready);
-  return Promise.allSettled([fonts, sceneSettledWithin(SCENE_WAIT)]);
+  return Promise.all(faces.map((font) => document.fonts.load(font))).then(() => document.fonts.ready);
+}
+
+/**
+ * A page opened at an anchor is dived into at that section. The browser scrolls there by itself, but
+ * on a narrow window its scroll can stop short, when it runs before the page has its final layout.
+ * Nothing else moves the page behind the cover, so the place is set here, before the window opens.
+ */
+function goToAnchor() {
+  const id = location.hash.slice(1);
+  if (id) document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
 }
 
 /** Sets up the loader inside `host`: its canvas and its progress bar. Returns the cleanup. */
@@ -56,17 +68,19 @@ export function setupMotionLogoLoader(host: HTMLElement) {
   const progressBar = host.querySelector<HTMLElement>(PROGRESS)!;
 
   return registerSetup(
-    ({ anim, ctx }) => {
+    ({ anim }) => {
       // Not due this load (seen in this tab, or motion off from the start), or the page is already open.
       if (pageOpen()) return;
 
       let stop = () => {};
       let behind: Element[] = [];
-      // The film is over, or cut short: the page opens, and nothing of the loader keeps running.
+      let opened = false;
+      // The loader is over, or cut short: the page opens, and nothing of it keeps running.
       const unit = createUnit("loader", host, () => {
         stop();
         behind.forEach((element) => ((element as HTMLElement).inert = false));
-        openPage();
+        releaseBackground();
+        uncover();
       });
 
       // The preference came on while the loader was running: the page opens at once.
@@ -80,72 +94,20 @@ export function setupMotionLogoLoader(host: HTMLElement) {
       behind.forEach((element) => ((element as HTMLElement).inert = true));
 
       const style = getComputedStyle(document.documentElement);
-      const face = style.getPropertyValue("--font-departure").trim();
-      loadPalette(style);
-      const film = createFilm(face);
-      const timeline = gsap.timeline({ paused: true });
-      let context: CanvasRenderingContext2D | null = null;
-      let layout: Layout | null = null;
+      const fonts = fontsLoaded(style);
+      const clock = { time: 0 };
+      let layout: Layout;
+      let opensAt = 0;
       let closed = false;
-      /** The film is over, whether it ran to its end or a frame of it could not be drawn: the screen holds its last frame. */
-      let over = false;
+      let dive: { from: number; start: DiveStart } | null = null;
+      /** The film's time when the page was found ready, once it has been. */
+      let readyAt: number | null = null;
+      let asked = false;
       let percent = -1;
-      let rift: Rift | undefined;
-      let beat = 0;
+      let previous = 0;
+      let late = 0;
 
-      const render = () => {
-        if (!context || !layout || closed) return;
-        try {
-          if (over || timeline.time() >= FILM_LENGTH) film.final(context, layout);
-          else film.draw(context, layout, timeline.time());
-        } catch (error) {
-          // A frame that cannot be drawn must not hold the page shut: the film ends here, on its last frame.
-          console.error(error);
-          endFilm(false);
-          return;
-        }
-        const steps = Math.round((timeline.progress() * 100) / STEP) * STEP;
-        if (steps !== percent) {
-          percent = steps;
-          progressBar.setAttribute("aria-valuenow", String(steps));
-        }
-      };
-
-      /** Sizes the canvas in whole device pixels; its CSS size is exactly that many device pixels. */
-      const fit = () => {
-        layout = layoutFor(host.clientWidth || innerWidth, host.clientHeight || innerHeight, devicePixelRatio);
-        canvas.width = layout.Wd;
-        canvas.height = layout.Hd;
-        canvas.style.width = `${layout.Wd / layout.dpr}px`;
-        canvas.style.height = `${layout.Hd / layout.dpr}px`;
-        film.resize(layout);
-        render();
-      };
-      // A resize, and a change of the screen's pixel ratio (browser zoom, a window moved to another screen).
-      let watching: MediaQueryList | null = null;
-      const onRatio = () => {
-        fit();
-        watch();
-      };
-      const watch = () => {
-        watching = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
-        watching.addEventListener("change", onRatio, { once: true });
-      };
-      addEventListener("resize", fit);
-      watch();
-
-      const failsafe = window.setTimeout(unit.final, FAILSAFE * 1000);
-      stop = () => {
-        closed = true;
-        timeline.kill();
-        clearTimeout(failsafe);
-        clearTimeout(beat);
-        rift?.dispose();
-        removeEventListener("resize", fit);
-        watching?.removeEventListener("change", onRatio);
-      };
-
-      /** The page opens: the hero and the island start together. The film counts as seen only when it ran to its end. */
+      /** The page counts the film as seen only when it ran to its end. */
       const finish = (completed: boolean) => {
         if (completed) {
           try {
@@ -157,57 +119,97 @@ export function setupMotionLogoLoader(host: HTMLElement) {
         unit.final();
       };
 
-      /** The rift draws the film's last frame into its bitmap and opens the page from it, then the beat passes. */
-      const openFromRift = (completed: boolean) => {
-        const now = layout!;
-        rift = createRift({ layout: now, black: col("black"), paint: (g) => film.final(g, now) });
-        rift.open(beginRift).then(
-          () => void (beat = window.setTimeout(() => finish(completed), BEAT * 1000)),
-          (error) => {
-            // A frame of the rift that cannot be drawn must not hold the page shut either.
-            console.error(error);
-            finish(false);
-          },
-        );
-      };
+      let painter: ReturnType<typeof createPainter>;
 
-      /**
-       * The film is over: it ran to its end (`completed`), or a frame could not be drawn and it ends
-       * on its last frame, which the screen shows now. The rift then waits for the page's fonts and
-       * its background scene, and opens on that last frame.
-       */
-      const endFilm = (completed: boolean) => {
-        if (over || closed) return;
-        over = true;
-        if (!completed) {
-          timeline.pause();
-          render();
-        }
-        void pageReady(style).then(() => {
-          if (!closed) openFromRift(completed);
-        });
-      };
-
-      // The film starts once its face is there, or after a short wait, so it never draws a stand-in face for long.
-      const face400 = Promise.race([
-        document.fonts.load(`400 12px ${face}`).catch(() => {}),
-        new Promise((resolve) => setTimeout(resolve, FONT_WAIT * 1000)),
-      ]);
-      void face400.then(() => {
+      const draw = () => {
         if (closed) return;
-        // After the wait, so a canvas that is not drawn yet is not an opaque rectangle of the wrong Black.
-        context = canvas.getContext("2d", { alpha: false })!;
-        ctx.add(() => {
-          timeline.eventCallback("onUpdate", render).eventCallback("onComplete", () => endFilm(true));
-          buildFilm(timeline, film.state);
-          fit();
-          timeline.play(0);
+        const { time } = clock;
+        const most = late < LATE_FRAMES ? MOMENTS : FEWER_MOMENTS;
+        try {
+          if (time >= HOLD_FROM) releaseBackground();
+          if (!asked && time >= FILM_LENGTH - ASK_EARLY) {
+            asked = true;
+            void Promise.allSettled([fonts, sceneSettledWithin(SCENE_WAIT + ASK_EARLY)]).then(() => (readyAt = clock.time));
+          }
+          if (!dive && readyAt !== null && time >= FILM_LENGTH) {
+            // A page that was ready before the film ended is dived into from its very end.
+            const from = readyAt < FILM_LENGTH ? FILM_LENGTH : time;
+            const push = pushAt(from);
+            dive = { from, start: { push, rate: (push - pushAt(from - 0.01)) / 0.01 } };
+            goToAnchor();
+            beginDive();
+          }
+          if (dive) {
+            const u = time - dive.from;
+            if (u >= DIVE_LENGTH) return finish(true);
+            if (!opened && u >= opensAt) {
+              opened = true;
+              openPage();
+            }
+            painter.dive(layout, u, dive.start, most);
+          } else painter.film(layout, time, most);
+        } catch (error) {
+          // A frame that cannot be drawn must not hold the page shut.
+          console.error(error);
+          finish(false);
+          return;
+        }
+        const steps = Math.min(100, Math.round(((time / FILM_LENGTH) * 100) / STEP) * STEP);
+        if (steps !== percent) {
+          percent = steps;
+          progressBar.setAttribute("aria-valuenow", String(steps));
+        }
+      };
+
+      /** Sizes the canvas in whole device pixels; its CSS size is exactly that many device pixels. */
+      const fit = () => {
+        layout = layoutFor(host.clientWidth || innerWidth, host.clientHeight || innerHeight, devicePixelRatio);
+        opensAt = openAt(layout);
+        canvas.width = layout.Wd;
+        canvas.height = layout.Hd;
+        canvas.style.width = `${layout.Wd / layout.dpr}px`;
+        canvas.style.height = `${layout.Hd / layout.dpr}px`;
+        draw();
+      };
+
+      const failsafe = window.setTimeout(unit.final, FAILSAFE * 1000);
+      let tween: gsap.core.Tween | undefined;
+      let stopWatching = () => {};
+      stop = () => {
+        closed = true;
+        tween?.kill();
+        clearTimeout(failsafe);
+        removeEventListener("resize", fit);
+        stopWatching();
+      };
+
+      try {
+        painter = createPainter(canvas, style);
+        addEventListener("resize", fit);
+        // Browser zoom, or a window moved to another screen.
+        stopWatching = watchDevicePixelRatio(fit);
+        fit();
+        tween = gsap.to(clock, {
+          time: FAILSAFE,
+          duration: FAILSAFE,
+          ease: "none",
+          onUpdate: () => {
+            const passed = clock.time - previous;
+            previous = clock.time;
+            late = passed > LATE ? late + 1 : late < LATE_FRAMES ? Math.max(0, late - 1) : late;
+            draw();
+          },
         });
-      });
+      } catch (error) {
+        console.error(error);
+        finish(false);
+      }
 
       return () => {
         stop();
-        cancelRift();
+        // Interrupted after the page had opened behind the dive: it stays open, and the cover goes.
+        if (opened) uncover();
+        else cancelDive();
         behind.forEach((element) => ((element as HTMLElement).inert = false));
         // Interrupted, not finished: the loader waits again, and the next setup runs it from the start.
         // Without the state the unit holds, `dispose` would reset it, and a reset opens the page.

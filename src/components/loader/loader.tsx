@@ -5,12 +5,10 @@ import { setupMotionLogoLoader } from "@/effects/motion-logo-loader";
 
 /**
  * The loader (GLOSSARY.md): the film that plays on the first load of a tab session, on plain Black
- * over the page. Its markup is in the server HTML, so the page never shows before it, and the
- * stylesheet shows it only while the root says the loader plays (`data-loader`). The film is one
- * canvas, drawn by the effect, and has no words; the one thing assistive technology gets is a
- * visually hidden progress bar. When the film ends, the rift takes the cover's place: the effect
- * puts its own canvas on the page, and the root's `data-loader` turns from `on` to `rift`, which
- * hides this markup.
+ * over the page, and the dive from its last frame into the page. Its markup is in the server HTML,
+ * so the page never shows before it, and the stylesheet shows it only while the root says the
+ * loader plays (`data-loader`). Film and dive are one canvas, drawn by the effect, with no words;
+ * the one thing assistive technology gets is a visually hidden progress bar.
  */
 export function Loader() {
   const host = useRef<HTMLDivElement>(null);
